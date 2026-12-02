@@ -17,6 +17,8 @@ Regras (decisão de 2026-11-16, no Brain):
 - Cada mudança fica na nota: o frontmatter, a tabela e uma linha no 📝 Log do dia. Antes de trocar
   o cronograma, a nota inteira vai para `~/.harness/estudo/versoes/<Plano>/` (as 20 últimas), para
   desfazer à mão se um agente gravar o que não devia.
+- v1.8.0: o `nivel` (o que o Pedro já sabe do tema) e as `horas_semana` ficam no frontmatter, para o
+  agente de estudo montar a proposta do cronograma (study_proposals.py). Plano sem as chaves vale igual.
 
 Reiniciar (v1.8.0, decisão de 2026-12-02): o plano volta ao início para ser estudado de novo do zero.
 
@@ -60,6 +62,8 @@ RESET_KEY = "reiniciado"
 MAX_WEEKS = 106  # dois anos inteiros, com folga
 MAX_DAYS = 2 * 366
 TEXT_MAX = 300
+LEVEL_MAX = 300
+MAX_HOURS = 80
 GOAL_MAX = 8000
 KEEP_VERSIONS = 20
 SCHEDULE_HEADING = "## 🗓️ Cronograma"
@@ -99,6 +103,20 @@ def parse_day(value: object, label: str) -> date:
         return date.fromisoformat(raw)
     except ValueError:
         raise problem from None
+
+
+def clean_hours(value: object) -> str:
+    """Horas por semana: vazio ou um número de 0,5 a 80 (com vírgula ou ponto), guardado com ponto."""
+    raw = str(value if value is not None else "").strip().replace(",", ".")
+    if not raw:
+        return ""
+    try:
+        hours = float(raw)
+    except ValueError:
+        raise PlanError(f"horas por semana: use um número (veio «{raw}»)") from None
+    if not 0 < hours <= MAX_HOURS:
+        raise PlanError(f"horas por semana vão de 0,5 a {MAX_HOURS}")
+    return f"{hours:g}"
 
 
 def check_period(start: date, end: date) -> None:
@@ -321,7 +339,7 @@ def _with_newline(text: str) -> str:
     return text if text.endswith("\n") else text + "\n"
 
 
-def new_note(name: str, tema: str, start: date, end: date, goal: str, today: date) -> str:
+def new_note(name: str, tema: str, start: date, end: date, goal: str, today: date, nivel: str = "", horas: str = "") -> str:
     """A nota de um plano novo, no formato do T-projeto do vault, com a seção do cronograma."""
     goal_lines = [f"> {line}".rstrip() for line in goal.strip().split("\n")] if goal.strip() else ["> > [!todo] preencher"]
     lines = [
@@ -330,6 +348,8 @@ def new_note(name: str, tema: str, start: date, end: date, goal: str, today: dat
         "status: ativo",
         f"{PLAN_KEY}: {ACTIVE}",
         f"tema: {_yaml(tema)}",
+        f"nivel: {_yaml(nivel)}",
+        f"horas_semana: {horas}",
         "area: ",
         f"inicio: {start.isoformat()}",
         f"prazo: {end.isoformat()}",
@@ -615,6 +635,8 @@ class StudyPlans:
             "estado": meta.get(PLAN_KEY, "").strip(),
             "em_foco": note.name == focus,
             "tema": meta.get("tema", "").strip(),
+            "nivel": meta.get("nivel", "").strip(),
+            "horas_semana": meta.get("horas_semana", "").strip(),
             "inicio": meta.get("inicio", "").strip(),
             "fim": meta.get("prazo", "").strip(),
             "atualizado": meta.get("atualizado", "").strip(),
@@ -685,8 +707,10 @@ class StudyPlans:
         self._set_focus(note.name)
         return note.name
 
-    def create(self, name: str, tema: str = "", inicio: str = "", fim: str = "", objetivo: str = "") -> dict:
+    def create(self, name: str, tema: str = "", inicio: str = "", fim: str = "", objetivo: str = "", nivel: str = "", horas_semana: object = "") -> dict:
         title = clean_plan_name(name)
+        level = clean_text(nivel, LEVEL_MAX)
+        hours = clean_hours(horas_semana)
         start = parse_day(inicio, "início do plano")
         end = parse_day(fim, "fim do plano")
         check_period(start, end)
@@ -703,12 +727,22 @@ class StudyPlans:
             if same is not None:
                 raise PlanError(f"já existe uma nota «{same.stem}» no Brain ({self.vault.rel(same)}): o título é o identificador, escolha outro nome")
             folder.mkdir(parents=True)
-            write_atomic(folder / f"{title}.md", new_note(title, tema, start, end, goal, self._today()))
+            write_atomic(folder / f"{title}.md", new_note(title, tema, start, end, goal, self._today(), level, hours))
             if self.focus() is None:
                 self._set_focus(title)
         return self.get(title)
 
-    def update(self, name: str, *, tema: str | None = None, inicio: str | None = None, fim: str | None = None, objetivo: str | None = None) -> dict:
+    def update(
+        self,
+        name: str,
+        *,
+        tema: str | None = None,
+        inicio: str | None = None,
+        fim: str | None = None,
+        objetivo: str | None = None,
+        nivel: str | None = None,
+        horas_semana: object = None,
+    ) -> dict:
         with self._lock:
             note = self._need(name)
             text = note.path.read_text(encoding="utf-8")
@@ -732,6 +766,14 @@ class StudyPlans:
             if tema is not None and clean_text(tema, 160) != meta.get("tema", "").strip():
                 text = set_frontmatter(text, "tema", _yaml(clean_text(tema, 160)))
                 changed.append("tema")
+            if nivel is not None and clean_text(nivel, LEVEL_MAX) != meta.get("nivel", "").strip():
+                text = set_frontmatter(text, "nivel", _yaml(clean_text(nivel, LEVEL_MAX)))
+                changed.append("nível")
+            if horas_semana is not None:
+                hours = clean_hours(horas_semana)
+                if hours != meta.get("horas_semana", "").strip():
+                    text = set_frontmatter(text, "horas_semana", hours)
+                    changed.append("horas por semana")
             if objetivo is not None:
                 goal = "\n".join(" ".join(line.split()) for line in str(objetivo).strip().split("\n"))[:GOAL_MAX]
                 if goal != goal_of(split_frontmatter(text)[1]):
@@ -759,7 +801,8 @@ class StudyPlans:
                 self._refocus(note.name)
         return self.get(note.name)
 
-    def write_schedule(self, name: str, weeks: object, quem: str = "Pedro") -> dict:
+    def write_schedule(self, name: str, weeks: object, quem: str = "Pedro", log: str | None = None) -> dict:
+        """Troca o cronograma. `log` troca a linha do 📝 Log (a proposta aplicada diz de quem veio)."""
         clean = clean_weeks(weeks)
         with self._lock:
             note = self._need(name)
@@ -769,7 +812,7 @@ class StudyPlans:
                 self._keep_version(note, text)
                 who = " ".join(str(quem or "Pedro").split())[:60] or "Pedro"
                 author = f"pela {WHO}" if who == "Pedro" else f"por {who}, o agente de estudo"
-                new = self._log(self._touch(new), f"- Cronograma do plano atualizado {author} ({len(clean)} semanas).")
+                new = self._log(self._touch(new), log or f"- Cronograma do plano atualizado {author} ({len(clean)} semanas).")
                 write_atomic(note.path, _with_newline(new))
         return self.get(note.name)
 

@@ -372,12 +372,15 @@ class Hub:
         Escrevem no vault sem pedir aprovação: é o Pedro estudando com o agente de estudo.
 
         v1.4.0: vários planos de estudo. Cada ferramenta aceita `plano`; sem ele vale o plano da
-        sessão (a que o Estudo abriu) ou o plano em foco na aba. estudo_cronograma grava a tabela do
-        cronograma de um plano (o Pedro aprova antes, na conversa)."""
+        sessão (a que o Estudo abriu) ou o plano em foco na aba.
+
+        v1.8.0: o agente não grava mais o cronograma: estudo_proposta guarda a proposta, que o Pedro
+        revisa semana a semana na aba Planos e aplica (ou descarta) lá (study_proposals.py)."""
         study = getattr(self, "study_map", None)
         if study is None:
             return []
         plans = getattr(self, "study_plans", None)
+        proposals = getattr(self, "study_proposals", None)
         try:
             if plans is None:
                 study.project_note()
@@ -428,8 +431,12 @@ class Hub:
                 current = next((w for w in weeks if w["atual"]), None)
                 now = (f"Hoje ({plan['hoje']}) é a semana {current['numero']} ({current['inicio']} a {current['fim']}): {current['foco']}. Entrega: {current['entrega']}."
                        if current else f"Hoje ({plan['hoje']}) está fora das semanas do cronograma.")  # fmt: skip
-                rows = [f"- Semana {w['numero']} · {w['inicio']} a {w['fim']} · {w['foco'] or '(sem foco)'}" + (f" · entrega: {w['entrega']}" if w["entrega"] else "") + (" ← agora" if w["atual"] else "") for w in weeks]
+                manual = proposals.manual_weeks(plan["projeto"], weeks) if proposals is not None else set()
+                rows = [f"- Semana {w['numero']} · {w['inicio']} a {w['fim']} · {w['foco'] or '(sem foco)'}" + (f" · entrega: {w['entrega']}" if w["entrega"] else "")
+                        + (" ✍ escrita pelo Pedro" if w["inicio"] in manual else "") + (" ← agora" if w["atual"] else "") for w in weeks]  # fmt: skip
                 body = now + "\n\nCronograma:\n" + "\n".join(rows)
+                if manual:
+                    body += "\n\n✍ = semana que o Pedro escreveu à mão: ao propor, preserve o foco e a entrega dela, a não ser que ele peça para mudar."
             text = f"{head}\n{body}"
             if plans is not None and not str(args.get("plano") or "").strip():
                 others = [p for p in plans.list(detail=False) if p["nome"] != plan["projeto"]]
@@ -437,19 +444,20 @@ class Hub:
                     text += "\n\nOutros planos:\n" + "\n".join(f"- {describe(p)}" for p in others)
             return text
 
-        def cronograma(args: dict, ctx: Context) -> str:
-            if plans is None:
+        def proposta(args: dict, ctx: Context) -> str:
+            if proposals is None:
                 raise StudyError("os planos de estudo não estão disponíveis")
-            name = str(args.get("plano") or "").strip()
-            note = plans.find(name)
+            name = str(args.get("plano") or "").strip() or str(ctx.plano or "")
+            note = plans.find(name) if name else None
             if note is None:
-                raise StudyError(f"plano de estudos não encontrado: {name}")
-            plan = plans.write_schedule(note.name, args.get("semanas"), quem=ctx.who)
-            self.publish({"type": "estudo.mudou"})
-            self.on_brain_change(note.name)
-            weeks = plan["cronograma"]
+                raise StudyError(f"plano de estudos não encontrado: {name or '(vazio)'}")
+            review = proposals.save(note.name, args.get("semanas"), str(args.get("resumo") or ""), autor=ctx.who)
+            weeks = review["semanas"]
+            held = sum(1 for w in weeks if not w["marcada"])
             span = f", de {weeks[0]['inicio']} a {weeks[-1]['fim']}" if weeks else ""
-            return f"Cronograma de «{plan['nome']}» gravado na nota do plano ({plan['caminho']}): {len(weeks)} semana(s){span}. Ele já aparece na aba Planos do Estudo."
+            note_held = f" {held} semana(s) trocam o que o Pedro escreveu ou mudou e vêm desmarcadas para ele decidir." if held else ""
+            return (f"Proposta de cronograma de «{review['plano']}» guardada: {len(weeks)} semana(s){span}. Nada foi gravado no plano: "
+                    f"o Pedro revisa na aba Estudo › Planos, edita o que quiser e aplica ou descarta.{note_held} Avise o Pedro que a proposta está lá.")  # fmt: skip
 
         def conceitos(args: dict, ctx: Context) -> str:
             mine = target(args, ctx)
@@ -505,12 +513,14 @@ class Hub:
             Tool("estudo_conceito_novo", "Cria um conceito no mapa de um plano de estudos (nota em conceitos/ do plano), com um resumo curto e os conceitos relacionados (a ligação vale dos dois lados).",
                  _schema({"nome": {"type": "string"}, "resumo": {"type": "string"}, "relacionados": {"type": "array", "items": {"type": "string"}}, "plano": plano_prop}, ["nome"]), novo),
         ]  # fmt: skip
-        if plans is not None:
+        if plans is not None and proposals is not None:
             tools.append(
-                Tool("estudo_cronograma", "Grava o cronograma de um plano de estudos na nota dele no Brain: troca a tabela inteira pelas semanas dadas (em ordem, sem cruzar datas). "
-                     "Use só depois de o Pedro aprovar a proposta na conversa; a versão anterior da nota fica guardada na MÊTIS.",
-                     _schema({"plano": {"type": "string", "description": "Nome do plano de estudos (obrigatório)."},
-                              "semanas": {"type": "array", "items": week_item, "maxItems": 106}}, ["plano", "semanas"]), cronograma)  # fmt: skip
+                Tool("estudo_proposta", "Manda a proposta de cronograma de um plano de estudos para a revisão do Pedro na aba Planos (não grava no plano: ele edita, aplica ou descarta lá). "
+                     "Semanas em ordem, sem cruzar datas, dentro do período; preserve as semanas que o Pedro escreveu à mão (✍ em estudo_plano), a não ser que ele peça para mudar. "
+                     "Uma proposta nova troca a anterior que ele ainda não revisou.",
+                     _schema({"plano": {"type": "string", "description": "Nome do plano de estudos. Vazio: o plano desta sessão."},
+                              "resumo": {"type": "string", "description": "as etapas do plano e o porquê da ordem, em até 6 linhas"},
+                              "semanas": {"type": "array", "items": week_item, "minItems": 1, "maxItems": 106}}, ["semanas"]), proposta)  # fmt: skip
             )
         return tools
 

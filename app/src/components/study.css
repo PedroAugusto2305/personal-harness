@@ -958,3 +958,71 @@
 .sp-reset-list li {
   margin: 2px 0;
 }
+
+/* v1.8.0: a proposta do agente de estudo para o cronograma, para o Pedro revisar antes de aplicar. */
+.sp-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sp-ask label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sp-proposal-wait {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px dashed var(--line2);
+  border-radius: 8px;
+  color: var(--mut);
+}
+.sp-proposal {
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--acc);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--acc) 5%, var(--side));
+}
+.sp-proposal .study-map-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sp-proposal-table td:first-child,
+.sp-proposal-table th:first-child {
+  width: 28px;
+  text-align: center;
+}
+.sp-proposal-table input[type="checkbox"],
+.sp-leftover input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
+.sp-proposal-table tr[data-off="true"] input:not([type="checkbox"]) {
+  opacity: 0.55;
+}
+.sp-proposal-now td {
+  padding-top: 0;
+  color: var(--fnt);
+  border-top: none;
+}
+.sp-proposal-now .badge {
+  margin-right: 4px;
+}
+.sp-leftover {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.sp-leftover-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mut);
+}

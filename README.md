@@ -12,6 +12,8 @@ OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de v
 
 **Também na 1.8.0:** dá para reiniciar um plano de estudos do zero, pelo **reiniciar** do cartão na aba Planos do Estudo, com confirmação. O progresso de cada conceito (domínio, respostas, revisões), as perguntas do agente, os minutos do Pomodoro do plano e as conversas abertas dele saem; o nome, o tema, o objetivo, o foco e a entrega das semanas e as notas dos conceitos ficam. O que havia vai para uma nota de histórico na pasta do plano, o cronograma pode recomeçar na semana de hoje e o agente de estudo começa do início.
 
+**Também na 1.8.0:** o agente de estudo (o Platão) gera ou reorganiza o cronograma de um plano como proposta, a partir do tema, do período, do objetivo, do nível atual e das horas por semana, e você revisa semana a semana na aba Planos: marca, desmarca, edita, aplica ou descarta. Nada entra no plano sem você aplicar, e as semanas que você escreveu à mão vêm desmarcadas e com aviso quando a proposta as troca.
+
 **Na 1.7.0:** a barra da conversa do Claude e do Codex escolhe o modelo e a força do raciocínio, só para aquela conversa e a partir da próxima resposta (a MÊTIS reabre a mesma conversa com as flags da CLI, sem gravar nada como padrão), e mostra cada anexo como prévia no lugar do caminho: a miniatura da imagem, um quadro do vídeo, a primeira página do PDF, ou o ícone com nome e tamanho, com o × para tirar antes de enviar. A sua mensagem na conversa mostra os mesmos anexos.
 
 **Na 1.6.0:** a MÊTIS trabalha só com os agentes dela: os criados nela e os migrados do Maestri de propósito (a Aurora). O importado do Maestri que não foi migrado não aparece nem abre por nenhum caminho; o "Importar do Maestri" saiu; e as skills do Maestri ficam desligadas nas sessões do Claude e do Codex abertas pela MÊTIS. Os arquivos do Maestri continuam onde estão.
@@ -61,7 +63,7 @@ OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de v
 
 - **Checks falhos ao agente** e **revisão de PR por IA** (Claude em modo plano ou Codex só leitura, sem editar nem comentar no GitHub), no cartão do PR do painel de Git.
 - **Grafo do código pela central de MCP:** numa worktree com o grafo do graphify, os agentes consultam o grafo; na aba Arquivos, atualizar sem IA ou gerar com o agente.
-- **Estudo completo:** Foco (revisar os vencidos, medir, praticar), O que eu sei (um conceito por nota em `01-PROJETOS/<projeto>/conceitos`, com domínio, revisão espaçada e calibração da confiança) e Planos (desde a 1.4.0, vários planos de estudo, cada um com o cronograma na nota dele no Brain).
+- **Estudo completo:** Foco (revisar os vencidos, medir, praticar), O que eu sei (um conceito por nota em `01-PROJETOS/<projeto>/conceitos`, com domínio, revisão espaçada e calibração da confiança) e Planos (desde a 1.4.0, vários planos de estudo, cada um com o cronograma na nota dele no Brain; desde a 1.8.0, o agente de estudo propõe o cronograma e você revisa cada semana antes de aplicar).
 - **Perfis** (Ajustes → Perfis e backup): cada perfil é uma MÊTIS separada, com pasta, núcleo, senhas e Brain próprios; **backup** da configuração num .zip sem segredos, com conferir antes de importar.
 - **Skills:** instalar de git, pasta ou .zip no Claude, no Codex ou no projeto; atualizar, exportar, copiar para a outra CLI e mandar para a Lixeira.
 

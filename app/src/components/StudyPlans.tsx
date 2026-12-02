@@ -3,6 +3,7 @@ import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
 import type { Session, StudyPlanDraft, StudyPlanInfo, StudyPlanResetResult } from "../types";
 import { Confirm } from "./Confirm";
+import { StudyProposalPanel } from "./StudyProposal";
 
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
@@ -61,6 +62,9 @@ interface Props {
  * v1.4.0: os planos de estudo. Cada plano é um projeto do Brain (plano_estudo: ativo ou inativo), com
  * o cronograma na tabela da nota. Aqui dá para criar, editar, ativar, desativar, pôr em foco e
  * excluir (a pasta vai para 04-ARQUIVO), e montar ou ajustar o cronograma com o agente de estudo.
+ *
+ * v1.8.0: o agente de estudo gera (ou reorganiza) o cronograma como proposta, que o Pedro revisa
+ * semana a semana no StudyProposalPanel antes de qualquer coisa entrar no plano.
  */
 export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenNote }: Props) {
   const [plans, setPlans] = useState<StudyPlanInfo[] | null>(null);
@@ -77,6 +81,7 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
   const [restartDates, setRestartDates] = useState(true);
   const [resetDone, setResetDone] = useState<StudyPlanResetResult | null>(null);
   const [reload, setReload] = useState(0);
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -127,11 +132,15 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
 
   const openNew = () => {
     const start = iso(new Date());
-    setForm({ mode: "novo", draft: { nome: "", tema: "", inicio: start, fim: addDays(start, 8 * 7 - 1), objetivo: "" }, withAgent: !!tutorName });
+    setForm({ mode: "novo", draft: { nome: "", tema: "", inicio: start, fim: addDays(start, 8 * 7 - 1), objetivo: "", nivel: "", horas_semana: "" }, withAgent: !!tutorName });
   };
 
   const openEdit = (plan: StudyPlanInfo) =>
-    setForm({ mode: "editar", draft: { nome: plan.nome, tema: plan.tema, inicio: plan.inicio, fim: plan.fim, objetivo: plan.objetivo ?? "" }, withAgent: false });
+    setForm({
+      mode: "editar",
+      draft: { nome: plan.nome, tema: plan.tema, inicio: plan.inicio, fim: plan.fim, objetivo: plan.objetivo ?? "", nivel: plan.nivel ?? "", horas_semana: plan.horas_semana ?? "" },
+      withAgent: false,
+    });
 
   const planWithAgent = async (name: string) => {
     setBusy(`agente:${name}`);
@@ -154,10 +163,14 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
       setForm(null);
       setSelected(created.nome);
       setRows(null);
-      if (withAgent && tutorName) await planWithAgent(created.nome);
+      setAsking(false);
+      // v1.8.0: a proposta do agente começa logo; ela aparece para revisar no cronograma do plano.
+      if (withAgent && tutorName) await run("form", () => client.askStudyProposal(created.nome, ""));
       return;
     }
-    const ok = await run("form", () => client.patchStudyPlan(draft.nome, { tema: draft.tema, inicio: draft.inicio, fim: draft.fim, objetivo: draft.objetivo }));
+    const ok = await run("form", () =>
+      client.patchStudyPlan(draft.nome, { tema: draft.tema, inicio: draft.inicio, fim: draft.fim, objetivo: draft.objetivo, nivel: draft.nivel, horas_semana: draft.horas_semana }),
+    );
     if (ok) setForm(null);
   };
 
@@ -294,10 +307,31 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
               maxLength={8000}
             />
           </label>
+          <label>
+            <span className="setting-label">Nível atual</span>
+            <input
+              value={form.draft.nivel}
+              onChange={(event) => setForm({ ...form, draft: { ...form.draft, nivel: event.target.value } })}
+              placeholder="ex.: leio bem, travo para falar"
+              maxLength={300}
+            />
+          </label>
+          <label>
+            <span className="setting-label">Horas por semana</span>
+            <input
+              type="number"
+              min={0.5}
+              max={80}
+              step={0.5}
+              value={form.draft.horas_semana}
+              onChange={(event) => setForm({ ...form, draft: { ...form.draft, horas_semana: event.target.value } })}
+              placeholder="ex.: 5"
+            />
+          </label>
           {form.mode === "novo" && (
             <label className="wide check sp-check">
               <input type="checkbox" checked={form.withAgent} disabled={!tutorName} onChange={(event) => setForm({ ...form, withAgent: event.target.checked })} />
-              {tutorName ? `Montar o cronograma com ${tutorName} logo depois de criar` : "Conecte um agente de estudo (painel à direita) para montar o cronograma com ele"}
+              {tutorName ? `Pedir a ${tutorName} uma proposta de cronograma logo depois de criar (você revisa antes de entrar no plano)` : "Conecte um agente de estudo (painel à direita) para ele propor o cronograma"}
             </label>
           )}
           <div className="wide form-buttons">
@@ -327,6 +361,7 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
                 data-state={plan.estado}
                 data-selected={plan.nome === selected || undefined}
                 onClick={() => {
+                  if (plan.nome !== selected) setAsking(false);
                   setSelected(plan.nome);
                   setRows(null);
                 }}
@@ -338,6 +373,11 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
                   {plan.reiniciado && (
                     <span className="badge" title={`Recomeçou do zero em ${br(plan.reiniciado)}; o progresso de antes está na nota de histórico do plano`}>
                       reiniciado {short(plan.reiniciado)}
+                    </span>
+                  )}
+                  {plan.proposta && (
+                    <span className="badge warn" title={plan.proposta === "pronta" ? "Há uma proposta do agente de estudo esperando a sua revisão" : "O agente de estudo está montando uma proposta"}>
+                      {plan.proposta === "pronta" ? "proposta" : "gerando…"}
                     </span>
                   )}
                 </header>
@@ -408,17 +448,44 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
               )}
               <button
                 type="button"
-                className="btn primary"
+                className="btn"
                 disabled={!tutorName || !!busy}
-                title={tutorName ? `Abre uma conversa com ${tutorName} para ${filled ? "ajustar" : "montar"} o cronograma; ele grava na nota quando você aprovar` : "Conecte um agente de estudo no painel à direita"}
+                title={
+                  tutorName
+                    ? `Abre uma conversa com ${tutorName} para ${filled ? "ajustar" : "montar"} o cronograma; quando você disser que está bom, ele manda a proposta para revisar aqui`
+                    : "Conecte um agente de estudo no painel à direita"
+                }
                 onClick={() => void planWithAgent(detail.nome)}
               >
                 <Icon d={ICON.chat} size={13} />
-                {busy === `agente:${detail.nome}` ? "Abrindo…" : `${filled ? "Ajustar" : "Montar"} com ${tutorName ?? "o agente"}`}
+                {busy === `agente:${detail.nome}` ? "Abrindo…" : `Conversar com ${tutorName ?? "o agente"}`}
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!tutorName || asking}
+                title={
+                  tutorName
+                    ? `${tutorName} ${filled ? "reorganiza o cronograma" : "monta o cronograma"} e manda uma proposta para você revisar aqui; nada entra no plano sem você aplicar`
+                    : "Conecte um agente de estudo no painel à direita"
+                }
+                onClick={() => setAsking(true)}
+              >
+                <Icon d={ICON.spark} size={13} />
+                {`${filled ? "Reorganizar" : "Gerar"} com ${tutorName ?? "o agente"}`}
               </button>
             </span>
           </div>
           {detail.objetivo && <p className="small sp-goal">{plain(detail.objetivo)}</p>}
+          <StudyProposalPanel
+            client={client}
+            plan={detail}
+            tick={tick + reload}
+            tutorName={tutorName}
+            asking={asking}
+            onCloseAsk={() => setAsking(false)}
+            onChanged={() => setReload((n) => n + 1)}
+          />
           {rows ? (
             <div className="sp-editor">
               <table className="activity study-weeks">
@@ -476,7 +543,7 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
               </div>
             </div>
           ) : (detail.cronograma ?? []).length === 0 ? (
-            <p className="small study-empty">O cronograma está vazio. Use Editar cronograma ou monte com o agente de estudo.</p>
+            <p className="small study-empty">O cronograma está vazio. Use Editar cronograma ou gere uma proposta com o agente de estudo.</p>
           ) : (
             <table className="activity study-weeks sp-weeks-view">
               <thead>

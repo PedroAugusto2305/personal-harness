@@ -364,6 +364,11 @@ export interface StudyPlanInfo {
   reiniciado?: string;
   /** v1.8.0: as conversas de estudo abertas deste plano (o reinício encerra). */
   conversas?: number;
+  /** v1.8.0: o que o Pedro já sabe do tema e as horas por semana (vazio nos planos de antes). */
+  nivel?: string;
+  horas_semana?: string;
+  /** v1.8.0: só na lista: a proposta do agente de estudo ("" = nenhuma). */
+  proposta?: "" | "gerando" | "pronta";
   /** Só no GET de um plano. */
   cronograma?: StudyWeek[];
 }
@@ -389,6 +394,48 @@ export interface StudyPlanDraft {
   inicio: string;
   fim: string;
   objetivo: string;
+  nivel: string;
+  horas_semana: string;
+}
+
+/** v1.8.0: uma semana do cronograma, como a tela e o núcleo trocam. */
+export interface StudyWeekDraft {
+  inicio: string;
+  fim: string;
+  foco: string;
+  entrega: string;
+}
+
+/** v1.8.0: uma semana da proposta do agente, ao lado do que o plano tem hoje nas mesmas datas. */
+export interface StudyProposalRow extends StudyWeekDraft {
+  /** As semanas do plano de hoje que cruzam as datas desta. */
+  atual: StudyWeekDraft[];
+  /** A proposta não muda nada nesta semana. */
+  igual: boolean;
+  /** Troca uma semana que o Pedro escreveu à mão. */
+  do_pedro: boolean;
+  /** O plano mudou nessas datas depois de a proposta ser feita. */
+  mudou_depois: boolean;
+  /** Se vem marcada na revisão (troca semana do Pedro ou mudada depois: desmarcada). */
+  marcada: boolean;
+}
+
+export interface StudyProposalReview {
+  plano: string;
+  autor: string;
+  criada: number;
+  pedido: string;
+  resumo: string;
+  semanas: StudyProposalRow[];
+  /** Semanas do plano que a proposta não cobre: ficam, a não ser que o Pedro tire. */
+  sobram: (StudyWeekDraft & { do_pedro: boolean })[];
+}
+
+export interface StudyProposalStatus {
+  estado: "nenhuma" | "gerando" | "erro" | "pronta";
+  desde: number;
+  erro: string;
+  proposta: StudyProposalReview | null;
 }
 
 export interface StudyConcept {

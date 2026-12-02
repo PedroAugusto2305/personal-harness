@@ -722,10 +722,11 @@ class StudyMap:
             f"{'Ajustar' if filled else 'Montar'} o cronograma do plano de estudos «{project}» comigo ({'; '.join(facts)}). {now} "
             "Antes de propor, me faça até 4 perguntas curtas, uma por vez: o que eu já sei do tema, quantas horas por semana eu tenho, "
             "que entrega quero no fim e o que não pode faltar. Depois proponha o cronograma numa tabela (Sem., Datas, Foco, Entrega), "
-            "uma linha por semana dentro do período, com um foco pequeno e uma entrega demonstrável em cada semana. Ajuste comigo até "
-            f"eu aprovar e só então grave com estudo_cronograma (plano «{project}», semanas com inicio e fim em AAAA-MM-DD, foco e "
-            "entrega). Não grave sem a minha aprovação: a gravação troca a tabela inteira da nota do plano no Brain. Depois de gravar, "
-            "diga que o cronograma já aparece na aba Planos do Estudo."
+            "uma linha por semana dentro do período, dividida em etapas na ordem em que um assunto depende do outro, com um foco pequeno "
+            "e uma entrega demonstrável em cada semana. Preserve as semanas que eu escrevi à mão (✍ no estudo_plano), a não ser que eu "
+            f"peça para mudar. Quando eu disser que está bom, mande com estudo_proposta (plano «{project}», um resumo das etapas e as "
+            "semanas com inicio e fim em AAAA-MM-DD, foco e entrega). Ela não grava no plano: vai para a revisão na aba Estudo › Planos, "
+            "onde eu edito cada semana, aplico ou descarto. Depois de mandar, diga que a proposta está lá para eu revisar."
         )
 
     def _session_prompt(self, kind: str, concept: str | None, caderno: dict | None) -> str:

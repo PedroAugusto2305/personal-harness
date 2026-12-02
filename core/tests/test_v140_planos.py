@@ -351,7 +351,8 @@ def test_planning_session_and_session_plan(core):
     prompt = app.state.manager.get(session["id"]).pty.argv[1]
     assert session["title"] == "Estudo · planejar Inglês"
     assert "Montar o cronograma do plano de estudos «Inglês»" in prompt and "tema: oral" in prompt and "2026-11-16 a 2026-11-28" in prompt
-    assert "estudo_cronograma" in prompt and "Não grave sem a minha aprovação" in prompt
+    # v1.8.0: a conversa termina numa proposta para revisar, não na gravação.
+    assert "estudo_proposta" in prompt and "Ela não grava no plano" in prompt
     # A central sabe de qual plano é a sessão.
     token = next(t for t, s in app.state.hub.tokens.items() if s == session["id"]) if app.state.hub.tokens else None
     info = app.state.hub.session_info(session["id"])
@@ -389,7 +390,7 @@ def test_central_tools_take_the_plan(core, vault):
     hub.publish = events.append
     ctx = Context(session="s1", who="Platão", cwd=None, allowed=None, plano="Inglês")
     tool = {t.name: t for t in hub.tools_for(ctx)}
-    assert "estudo_cronograma" in tool
+    assert "estudo_proposta" in tool and "estudo_cronograma" not in tool
     # Sem plano dito: o da sessão.
     assert "Registrado em Inglês" in tool["estudo_registrar"].run({"conceito": "Phrasal verbs", "acertou": True, "confianca": 3}, ctx)
     assert (vault.root / "01-PROJETOS" / "Inglês" / "conceitos" / "Phrasal verbs.md").is_file()
@@ -398,14 +399,17 @@ def test_central_tools_take_the_plan(core, vault):
     assert (vault.root / "01-PROJETOS" / LEGACY / "conceitos" / "Embeddings.md").is_file()
     with pytest.raises(StudyError, match="não encontrado"):
         tool["estudo_conceitos"].run({"plano": "Nada"}, ctx)
-    # O cronograma montado com o agente.
+    # O cronograma montado com o agente vira proposta (v1.8.0): a nota não muda até o Pedro aplicar.
     weeks = [{"inicio": "2026-11-16", "fim": "2026-11-21", "foco": "Apresentação", "entrega": "Vídeo"},
              {"inicio": "2026-11-23", "fim": "2026-11-28", "foco": "Entrevista", "entrega": "Simulação"}]  # fmt: skip
-    said = tool["estudo_cronograma"].run({"plano": "Inglês", "semanas": weeks}, ctx)
-    assert "2 semana(s)" in said and {"type": "estudo.mudou"} in events
+    before = (vault.root / "01-PROJETOS" / "Inglês" / "Inglês.md").read_text(encoding="utf-8")
+    said = tool["estudo_proposta"].run({"semanas": weeks, "resumo": "Duas etapas"}, ctx)
+    assert "2 semana(s)" in said and "Nada foi gravado" in said and {"type": "estudo.mudou"} in events
+    assert (vault.root / "01-PROJETOS" / "Inglês" / "Inglês.md").read_text(encoding="utf-8") == before
+    app.state.study_proposals.apply("Inglês", weeks)
     text = (vault.root / "01-PROJETOS" / "Inglês" / "Inglês.md").read_text(encoding="utf-8")
     assert "| 2 | 2026-11-23 a 2026-11-28 | Entrevista | Simulação |" in text
-    assert "- Cronograma do plano atualizado por Platão, o agente de estudo (2 semanas)." in text
+    assert "- Cronograma atualizado com a proposta de Platão, revisada pelo Pedro na aba de Estudos da MÊTIS (2 semana(s) da proposta)." in text
     listing = tool["estudo_plano"].run({}, ctx)
     assert listing.startswith("Plano de estudos «Inglês»") and "Entrevista" in listing and f"«{LEGACY}»" in listing.split("Outros planos:")[1]
     # Sessão de fora do Estudo (sem plano): o plano em foco.

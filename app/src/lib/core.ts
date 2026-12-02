@@ -77,6 +77,8 @@ import type {
   StudyMap,
   StudyPlan,
   StudyPlanDraft,
+  StudyProposalStatus,
+  StudyWeekDraft,
   StudyPlanInfo,
   StudyPlanResetResult,
   StudySessionKind,
@@ -1108,6 +1110,25 @@ export class CoreClient {
 
   saveStudySchedule(nome: string, semanas: { inicio: string; fim: string; foco: string; entrega: string }[]): Promise<StudyPlanInfo> {
     return this.request("PUT", `/estudo/planos/${encodeURIComponent(nome)}/cronograma`, { semanas });
+  }
+
+  // v1.8.0: a proposta do agente de estudo para o cronograma (o Pedro revisa antes de aplicar)
+  studyProposal(nome: string): Promise<StudyProposalStatus> {
+    return this.request("GET", `/estudo/planos/${encodeURIComponent(nome)}/proposta`);
+  }
+
+  /** Pede a proposta ao agente de estudo conectado; volta na hora com "gerando". */
+  askStudyProposal(nome: string, pedido: string): Promise<StudyProposalStatus> {
+    return this.request("POST", `/estudo/planos/${encodeURIComponent(nome)}/proposta`, { pedido });
+  }
+
+  /** Grava no plano as semanas marcadas (com as edições) e tira as do plano pedidas. */
+  applyStudyProposal(nome: string, semanas: StudyWeekDraft[], tirar: string[]): Promise<StudyPlanInfo> {
+    return this.request("POST", `/estudo/planos/${encodeURIComponent(nome)}/proposta/aplicar`, { semanas, tirar });
+  }
+
+  discardStudyProposal(nome: string): Promise<{ plano: string; descartada: boolean }> {
+    return this.request("DELETE", `/estudo/planos/${encodeURIComponent(nome)}/proposta`);
   }
 
   /** Excluir arquiva a pasta do plano em 04-ARQUIVO no Brain (nada é apagado). */

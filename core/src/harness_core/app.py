@@ -32,6 +32,7 @@ from .capture import interpret
 from .study import DAILY_BEFORE, StudyLog
 from .study_map import SESSION_TYPES, StudyError, StudyMap, session_rules
 from .study_plans import PlanError, StudyPlans
+from .study_proposals import Proposals
 from .notebooklm import NotebookError, NotebookLM, NotLoggedIn, notebook_url
 from .study_images import StudyImages
 from .boards import BoardConflict, BoardError, BoardStore
@@ -451,6 +452,9 @@ class NewStudyPlan(BaseModel):
     inicio: str = Field(min_length=10, max_length=10)
     fim: str = Field(min_length=10, max_length=10)
     objetivo: str = Field(default="", max_length=8000)
+    # v1.8.0: o que o agente de estudo precisa para montar a proposta do cronograma.
+    nivel: str = Field(default="", max_length=400)
+    horas_semana: str = Field(default="", max_length=10)
 
 
 class StudyPlanPatch(BaseModel):
@@ -458,6 +462,8 @@ class StudyPlanPatch(BaseModel):
     inicio: str | None = Field(default=None, max_length=10)
     fim: str | None = Field(default=None, max_length=10)
     objetivo: str | None = Field(default=None, max_length=8000)
+    nivel: str | None = Field(default=None, max_length=400)
+    horas_semana: str | None = Field(default=None, max_length=10)
 
 
 class StudyPlanState(BaseModel):
@@ -478,6 +484,19 @@ class StudyPlanSchedule(BaseModel):
 class StudyPlanReset(BaseModel):
     #: v1.8.0: o cronograma anda até a semana 1 ser a de hoje (falso: as datas ficam).
     recomecar: bool = True
+
+
+class StudyProposalAsk(BaseModel):
+    """v1.8.0: o pedido ao agente de estudo (o que levar em conta ou mudar); vazio vale."""
+
+    pedido: str = Field(default="", max_length=2000)
+
+
+class StudyProposalApply(BaseModel):
+    """v1.8.0: as semanas da proposta que o Pedro marcou (com as edições dele) e as do plano a tirar."""
+
+    semanas: list[StudyPlanWeek] = Field(default_factory=list, max_length=106)
+    tirar: list[str] = Field(default_factory=list, max_length=106)
 
 
 class StudyFocus(BaseModel):
@@ -828,6 +847,9 @@ def create_app(
         versions=settings.home / "estudo" / "versoes",
     )
     hub.study_plans = study_plans
+    # v1.8.0: a proposta do agente de estudo para o cronograma, que o Pedro revisa antes de aplicar.
+    study_proposals = Proposals(settings.home / "estudo" / "propostas", study_plans, publish=manager.events.publish)
+    hub.study_proposals = study_proposals
     # v1.3.0: o NotebookLM (CLI do notebooklm-py) e as imagens de estudo (o GPT, pelo Codex).
     notebooks = notebooklm or NotebookLM()
     notebooks.on_change = lambda status: manager.events.publish({"type": "notebooklm", "status": status})
@@ -1028,6 +1050,7 @@ def create_app(
     app.state.hub = hub
     app.state.study_map = study_map
     app.state.study_plans = study_plans
+    app.state.study_proposals = study_proposals
     app.state.notebooklm = notebooks
     app.state.study_images = study_images
     app.state.embedder = embedder
@@ -4014,11 +4037,12 @@ def create_app(
         for plan in plans:
             plan["minutos_semana"] = round(minutes.get(plan["nome"], 0), 1)
             plan["conversas"] = len(plan_sessions(plan["nome"]))
+            plan["proposta"] = study_proposals.has(plan["nome"])
         return {"planos": plans, "foco": plan_call(study_plans.focus) or ""}
 
     @app.post("/estudo/planos", dependencies=[Depends(require_token)], status_code=201)
     def study_plan_create(body: NewStudyPlan) -> dict:
-        plan = plan_call(study_plans.create, body.nome, body.tema, body.inicio, body.fim, body.objetivo)
+        plan = plan_call(study_plans.create, body.nome, body.tema, body.inicio, body.fim, body.objetivo, body.nivel, body.horas_semana)
         plan_changed(plan["nome"])
         return plan
 
@@ -4030,7 +4054,9 @@ def create_app(
 
     @app.patch("/estudo/planos/{nome}", dependencies=[Depends(require_token)])
     def study_plan_patch(nome: str, body: StudyPlanPatch) -> dict:
-        plan = plan_call(study_plans.update, nome, tema=body.tema, inicio=body.inicio, fim=body.fim, objetivo=body.objetivo)
+        plan = plan_call(
+            study_plans.update, nome, tema=body.tema, inicio=body.inicio, fim=body.fim, objetivo=body.objetivo, nivel=body.nivel, horas_semana=body.horas_semana
+        )
         plan_changed(plan["nome"])
         return plan
 
@@ -4084,6 +4110,74 @@ def create_app(
         plan_changed(result["nome"])
         manager.events.publish({"type": "study", "summary": study.summary()})
         return result
+
+    # --- proposta do agente de estudo para o cronograma (v1.8.0) ---
+    # O agente nunca grava o cronograma direto: a proposta fica guardada e o Pedro revisa na aba
+    # Planos, semana a semana (study_proposals.py). Só a janela aplica.
+
+    def proposal_ask(agent: Agent):
+        """O pedido pontual à CLI do agente de estudo (sem terminal), com a conta e o modelo dele.
+        Os testes trocam app.state.study_proposal_ask."""
+        override = getattr(app.state, "study_proposal_ask", None)
+        if override is not None:
+            return lambda prompt: override(agent, prompt)
+        folder = settings.home / "estudo" / "proposta-ia"
+
+        def ask(prompt: str) -> dict:
+            from .claude_print import json_object, run_cli
+            from .sessions import clean_env
+
+            account = None
+            with suppress(UnknownAccount):
+                account = manager.accounts.get(agent.cli, agent.account) if agent.account else manager.accounts.active(agent.cli)
+            env = {**clean_env(), **(manager.accounts.env(agent.cli, account) if account else {}), "BRAIN_REGISTRAR": "off"}
+            if agent.cli == "claude":
+                return ask_json(prompt, env, folder, run=lambda argv, e, cwd: run_cli(argv, e, cwd, timeout=600), model=agent.model or None, bare=True)
+            executable = shutil.which("codex", path=env.get("PATH"))
+            if not executable:
+                raise ClaudePrintError("o Codex não está instalado (comando codex não encontrado)")
+            folder.mkdir(parents=True, exist_ok=True)
+            reply = folder / f"resposta-{secrets.token_hex(4)}.txt"
+            argv = [executable, "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "-C", str(folder), "-o", str(reply)]
+            if agent.model:
+                argv += ["-m", agent.model]
+            try:
+                run_cli([*argv, "--", prompt], env, str(folder), timeout=600)
+                return json_object(reply.read_text(encoding="utf-8") if reply.is_file() else "")
+            finally:
+                reply.unlink(missing_ok=True)
+
+        return ask
+
+    @app.get("/estudo/planos/{nome}/proposta", dependencies=[Depends(require_token)])
+    def study_proposal_get(nome: str) -> dict:
+        return plan_call(study_proposals.status, nome)
+
+    @app.post("/estudo/planos/{nome}/proposta", dependencies=[Depends(require_token)], status_code=202)
+    def study_proposal_ask(nome: str, body: StudyProposalAsk) -> dict:
+        """Pede ao agente de estudo conectado uma proposta (plano novo) ou uma reorganização (plano
+        com cronograma). Volta na hora com "gerando"; a proposta chega por estudo.mudou."""
+        agent = study_agent()
+        if agent is None:
+            raise HTTPException(status_code=400, detail="nenhum agente de estudo conectado: crie o seu na aba Agentes e conecte na aba Estudo")
+        if agent.cli not in ("claude", "codex"):
+            raise HTTPException(status_code=400, detail="o agente de estudo precisa ser do Claude ou do Codex")
+        wait = bool(getattr(app.state, "study_proposal_wait", False))
+        today = study_map._today()
+        return plan_call(study_proposals.generate, nome, body.pedido, agent.name, agent.prompt, proposal_ask(agent), today, wait=wait)
+
+    @app.post("/estudo/planos/{nome}/proposta/aplicar", dependencies=[Depends(require_token)])
+    def study_proposal_apply(nome: str, body: StudyProposalApply, x_harness_session: str | None = Header(default=None)) -> dict:
+        """Só pela janela: quem decide o que entra no plano é o Pedro, não um terminal."""
+        if x_harness_session:
+            raise HTTPException(status_code=403, detail="só o Pedro aplica a proposta, pela aba Planos da MÊTIS")
+        plan = plan_call(study_proposals.apply, nome, [week.model_dump() for week in body.semanas], body.tirar)
+        plan_changed(plan["nome"])
+        return plan
+
+    @app.delete("/estudo/planos/{nome}/proposta", dependencies=[Depends(require_token)])
+    def study_proposal_discard(nome: str) -> dict:
+        return plan_call(study_proposals.discard, nome)
 
     @app.put("/estudo/foco", dependencies=[Depends(require_token)])
     def study_focus(body: StudyFocus) -> dict:
