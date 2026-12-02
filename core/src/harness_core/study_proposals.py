@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -56,6 +56,17 @@ def _overlaps(a: dict, b: dict) -> bool:
 
 def _plain_week(week: dict) -> dict:
     return {k: week.get(k, "") for k in ("inicio", "fim", "foco", "entrega")}
+
+
+def _moved(day: str, days: int) -> str:
+    try:
+        return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
+    except (TypeError, ValueError):
+        return day
+
+
+def _moved_week(week: dict, days: int) -> dict:
+    return {**week, **{k: _moved(week[k], days) for k in ("inicio", "fim") if k in week}}
 
 
 def build_prompt(plan: dict, weeks: list[dict], manual: set[str], pedido: str, agent_name: str, persona: str, today: date) -> str:
@@ -230,6 +241,29 @@ class Proposals:
             "sobram": rest,
         }
 
+    def shift(self, name: str, days: int) -> None:
+        """O cronograma do plano andou `days` dias (o reiniciar com as datas recomeçando, v1.8.0):
+        as semanas que vieram do agente, a proposta esperando revisão e a que ainda está sendo
+        gerada andam junto, para continuarem batendo com as semanas do plano pela data de início."""
+        if not days:
+            return
+        with self._lock:
+            plan = self._plan(name)
+            job = self.jobs.get(fold(plan["nome"]))
+            if job is not None and job["estado"] == "gerando":
+                job["dias"] = job.get("dias", 0) + days
+            data = self._load(plan["nome"])
+            if not data:
+                return
+            agent = data.get("do_agente") or {}
+            data["do_agente"] = {_moved(k, days): _moved_week(v, days) for k, v in agent.items() if isinstance(v, dict)}
+            proposal = data.get("proposta")
+            if proposal:
+                proposal["semanas"] = [_moved_week(w, days) for w in proposal.get("semanas") or []]
+                proposal["base"] = [_moved_week(w, days) for w in proposal.get("base") or []]
+            self._store(plan["nome"], data)
+        self.publish({"type": "estudo.mudou"})
+
     def discard(self, name: str) -> dict:
         with self._lock:
             plan = self._plan(name)
@@ -305,7 +339,12 @@ class Proposals:
                 semanas = answer.get("semanas") if isinstance(answer, dict) else None
                 if not isinstance(semanas, list) or not semanas:
                     raise ProposalError(f"{agent_name} não devolveu as semanas da proposta")
-                self.save(plan["nome"], semanas, str(answer.get("resumo") or ""), autor=agent_name, pedido=pedido)
+                with self._lock:
+                    # O plano reiniciado enquanto o agente pensava: as datas da resposta andam junto.
+                    moved = (self.jobs.get(key) or {}).get("dias", 0)
+                    if moved:
+                        semanas = [_moved_week(w, moved) for w in clean_weeks(semanas)]
+                    self.save(plan["nome"], semanas, str(answer.get("resumo") or ""), autor=agent_name, pedido=pedido)
             except Exception as exc:  # qualquer falha vira o estado de erro, para a tela mostrar
                 with self._lock:
                     self.jobs[key] = {"estado": "erro", "desde": time.time(), "erro": str(exc)[:500] or exc.__class__.__name__}

@@ -860,6 +860,7 @@ class StudyPlans:
                 period = (meta.get("inicio", "").strip(), meta.get("prazo", "").strip())
                 new = text
                 moved: tuple[str, str] | None = None
+                days = 0
                 if recomecar:
                     weeks = parse_plan(text, today)
                     days, shifted = shift_weeks(weeks, today)
@@ -908,6 +909,8 @@ class StudyPlans:
             "respostas": sum(len(r["respostas"]) for r in rows),
             "perguntas": sum(len(r["perguntas"]) for r in rows),
             "datas": {"de": list(period), "para": list(moved)} if moved else None,
+            # Quantos dias o cronograma andou (0: as datas ficaram): a proposta do agente anda junto.
+            "dias": days if moved else 0,
             "plano": self.get(note.name),
         }
 

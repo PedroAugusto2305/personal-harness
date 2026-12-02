@@ -229,6 +229,66 @@ def test_weeks_edited_after_the_proposal_come_unmarked(platao, vault):
     assert [w["foco"] for w in plan["cronograma"]] == ["Sotaque", "Gírias e expressões"]
 
 
+# --- plano reiniciado (as duas funções da 1.8.0 juntas) -------------------------------------
+
+
+def _moved(day: str, days: int) -> str:
+    from datetime import date, timedelta
+
+    return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
+
+
+def test_reset_with_restarted_dates_moves_the_agent_weeks_and_the_pending_proposal(platao, vault):
+    """O reiniciar anda o cronograma até a semana 1 ser a de hoje: o que veio do Platão continua
+    dele e a proposta esperando revisão continua batendo com as semanas do plano."""
+    client, app, _calls, answer = platao
+    proposals = app.state.study_proposals
+    # O Platão troca a semana 1 do plano de antes e o Pedro aplica como veio.
+    first = week(*LEGACY_WEEKS[0], "Foco do Platão", "Entrega do Platão")
+    answer["json"] = {"semanas": [first]}
+    client.post(f"/estudo/planos/{LEGACY}/proposta", json={}, headers=AUTH)
+    assert client.post(f"/estudo/planos/{LEGACY}/proposta/aplicar", json={"semanas": [first]}, headers=AUTH).status_code == 200
+    mine_before = proposals.manual_weeks(LEGACY)
+    assert LEGACY_WEEKS[0][0] not in mine_before and LEGACY_WEEKS[2][0] in mine_before
+    # Uma proposta nova fica esperando: troca a semana 3, que é do Pedro.
+    answer["json"] = {"semanas": [week(*LEGACY_WEEKS[2], "Revisão geral", "Prova")]}
+    client.post(f"/estudo/planos/{LEGACY}/proposta", json={}, headers=AUTH)
+    before = proposals.review(LEGACY)["semanas"]
+    assert [(r["do_pedro"], r["mudou_depois"], r["marcada"]) for r in before] == [(True, False, False)]
+    r = client.post(f"/estudo/planos/{LEGACY}/reiniciar", json={"recomecar": True}, headers=AUTH)
+    assert r.status_code == 200, r.text
+    days = r.json()["dias"]
+    assert days == 7
+    plan = client.get(f"/estudo/planos/{LEGACY}", headers=AUTH).json()
+    assert plan["cronograma"][0]["inicio"] == _moved(LEGACY_WEEKS[0][0], days)
+    # As semanas do Platão andaram junto: continuam dele, e as do Pedro continuam do Pedro.
+    assert proposals.manual_weeks(LEGACY) == {_moved(d, days) for d in mine_before}
+    # A proposta pendente andou junto: mesma revisão, nas datas novas.
+    after = proposals.review(LEGACY)["semanas"]
+    assert [(w["inicio"], w["fim"]) for w in after] == [(_moved(LEGACY_WEEKS[2][0], days), _moved(LEGACY_WEEKS[2][1], days))]
+    assert [(r["do_pedro"], r["mudou_depois"], r["marcada"]) for r in after] == [(True, False, False)]
+    # Reiniciar sem recomeçar as datas não mexe na proposta.
+    r = client.post(f"/estudo/planos/{LEGACY}/reiniciar", json={"recomecar": False}, headers=AUTH)
+    assert r.json()["dias"] == 0
+    assert [(w["inicio"], w["fim"]) for w in proposals.review(LEGACY)["semanas"]] == [(w["inicio"], w["fim"]) for w in after]
+
+
+def test_proposal_generated_while_the_plan_is_reset_comes_in_the_new_dates(platao, vault):
+    client, app, _calls, answer = platao
+    proposals = app.state.study_proposals
+
+    def ask(_agent, _prompt):
+        # O Pedro reinicia o plano (as datas andam 7 dias) enquanto o Platão pensa.
+        proposals.shift(LEGACY, 7)
+        return {"semanas": [week(*LEGACY_WEEKS[1], "Foco novo", "Entrega nova")]}
+
+    app.state.study_proposal_ask = ask
+    assert client.post(f"/estudo/planos/{LEGACY}/proposta", json={}, headers=AUTH).status_code == 202
+    rows = proposals.review(LEGACY)["semanas"]
+    assert [(w["inicio"], w["fim"]) for w in rows] == [(_moved(LEGACY_WEEKS[1][0], 7), _moved(LEGACY_WEEKS[1][1], 7))]
+    assert proposals.jobs == {}
+
+
 def test_prompt_for_an_empty_plan_lists_the_weeks():
     plan = {"nome": "X", "tema": "", "inicio": "2026-11-16", "fim": "2026-11-28", "objetivo": "", "nivel": "", "horas_semana": ""}
     weeks = [week("2026-11-16", "2026-11-22", ""), week("2026-11-23", "2026-11-28", "")]

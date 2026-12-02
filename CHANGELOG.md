@@ -54,6 +54,7 @@ A tarefa do kanban (id 6f1ba88d) pediu um terminal em que todo texto enviado che
 - **Nível atual e horas por semana.** O formulário do plano ganhou os dois campos, que vão para o frontmatter da nota (`nivel`, `horas_semana`) e para o agente. Os planos de antes, sem eles, abrem e funcionam igual.
 - **A conversa de planejar termina na mesma revisão.** "Conversar com <agente>" continua abrindo a conversa para montar o plano junto, mas no fim o agente manda a proposta pela ferramenta nova `estudo_proposta` (no lugar da `estudo_cronograma`, que gravava direto), e ela aparece para revisar. O `estudo_plano` marca com ✍ as semanas escritas por você.
 - **Cada aplicação fica registrada:** a nota de antes vai para `~/.harness/estudo/versoes/<plano>/`, e o 📝 Log do plano diz que o cronograma veio da proposta do agente, revisada por você, e quantas semanas você editou. Só a janela aplica (um terminal recebe 403). Criar, editar, desativar e excluir sem o agente funcionam como antes.
+- **A proposta acompanha o reinício do plano.** Reiniciar com o cronograma recomeçando nesta semana anda junto as semanas que vieram do agente (continuam contando como dele, e as suas como suas) e a proposta que esperava a sua revisão, ou que o agente ainda estava montando, para as datas novas. Antes de juntar as duas tarefas, ela viria toda desmarcada como "mudou depois" e as semanas do agente passariam a contar como suas.
 
 ## v1.7.0 · a barra da conversa com modelo, força e a prévia dos anexos
 

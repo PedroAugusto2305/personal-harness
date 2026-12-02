@@ -4099,6 +4099,7 @@ def create_app(
         minutes = study.plan_minutes(note.name)
         result = plan_call(study_plans.reset, note.name, recomecar=body.recomecar, minutos=minutes)
         study.reset_plan(result["nome"])
+        study_proposals.shift(result["nome"], result.get("dias", 0))
         closed = 0
         for session_id in plan_sessions(result["nome"]):
             study_session_plans.pop(session_id, None)
