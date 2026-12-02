@@ -31,6 +31,8 @@ import { StatusBar } from "./components/StatusBar";
 import { Tabs, type TabItem } from "./components/Tabs";
 import { TerminalView, type Slot } from "./components/TerminalView";
 import { MiniMap } from "./components/MiniMap";
+import { ContextMenuHost } from "./components/ContextMenu";
+import { setMenuActions, type MenuEntry } from "./lib/contextMenu";
 import { agentAction, agentJs, browser, describePick, normalizeUrl, onBrowserEvent, openExternal, type BrowserState, type DesignPick, type ForwardedKey } from "./lib/browser";
 import { applyAppearance, applyTheme, BUILTIN_THEMES, customOf, loadAppearance, nextZoom, saveAppearance, setCustomThemes, themeKey, themeLabel, type Appearance } from "./lib/appearance";
 import { appExecutable, CoreError, inTauri, onNativeNoticeClick, takePendingNotice, type NewSessionOptions } from "./lib/core";
@@ -1317,6 +1319,14 @@ export default function App() {
   /** Rótulo do atalho de uma ação, para as dicas da tela (segue o que o Pedro remapeou). */
   const hint = (id: string) => hintFor(harness.keymap, id);
 
+  // O menu de contexto (v1.8.0) mostra os atalhos em vigor e roda as ações como o atalho rodaria.
+  const menuLive = useRef({ runAction, hint });
+  menuLive.current = { runAction, hint };
+  useEffect(() => {
+    setMenuActions({ run: (id) => menuLive.current.runAction(id), hint: (id) => menuLive.current.hint(id) });
+    return () => setMenuActions(null);
+  }, []);
+
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined);
   keys.current = (event: KeyboardEvent) => {
     if (recorder.active) return; // Ajustes → Atalhos está gravando uma tecla
@@ -2049,6 +2059,34 @@ export default function App() {
 
   const inspectorSessions = contextPlace ? harness.sessions.filter((s) => placeFor(s.cwd)?.worktree.path === contextPlace.worktree.path) : [];
 
+  /**
+   * Menu de contexto de uma aba (v1.8.0). Na aba do painel em foco, dividir puxa outra aba para
+   * o lado (como o botão da barra); nas outras, a aba abre ao lado do painel em foco (como
+   * arrastá-la até a borda dele).
+   */
+  const tabMenu = (key: string): MenuEntry[] => {
+    const item = tabItems.find((t) => t.key === key);
+    if (!item) return [];
+    const isFloat = floatSession?.id === key;
+    const leaf = leafOfTab.get(key);
+    const here = !isFloat && leaf === current.focus;
+    const index = tabKeys.indexOf(key);
+    const beside = !item.away && !isFloat;
+    return [
+      { label: "Mostrar", hint: index >= 0 && index < 9 ? `⌘${index + 1}` : undefined, run: () => select(key) },
+      "-",
+      beside && (here
+        ? { label: "Dividir à direita", hint: hint("dividir.direita"), run: () => splitFocused("right") }
+        : { label: "Abrir à direita", run: () => dropTab(key, current.focus, "right") }),
+      beside && (here
+        ? { label: "Dividir para baixo", hint: hint("dividir.baixo"), run: () => splitFocused("bottom") }
+        : { label: "Abrir embaixo", run: () => dropTab(key, current.focus, "bottom") }),
+      tiled && !!leaf && !item.away && { label: "Tirar da divisão", hint: here ? hint("dividir.fechar") : undefined, run: () => closePane(leaf) },
+      "-",
+      { label: "Fechar", danger: true, run: () => closeTab(key) },
+    ];
+  };
+
   return (
     <div className="app" {...browserDrag}>
       <TitleBar
@@ -2364,6 +2402,7 @@ export default function App() {
               onToggleFloat={() => void toggleFloat()}
               onToggleInspector={() => setInspectorOpen((v) => !v)}
               onPalette={() => setPalette("all")}
+              menuFor={tabMenu}
             />
           )}
           <div className="workspace">
@@ -2754,6 +2793,7 @@ export default function App() {
           {toast}
         </div>
       )}
+      <ContextMenuHost />
     </div>
   );
 }

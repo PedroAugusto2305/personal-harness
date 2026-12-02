@@ -2,7 +2,11 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## v1.8.0 · o terminal estável, sem perder o texto enviado
+## v1.8.0 · terminal estável, menu de contexto e planos de estudo com o agente
+
+A 1.8.0 junta quatro tarefas do kanban feitas em paralelo, cada uma na sua worktree, num lançamento só.
+
+### O terminal estável, sem perder o texto enviado
 
 A tarefa do kanban (id 6f1ba88d) pediu um terminal em que todo texto enviado chega inteiro. A reprodução, com o Claude 2.1.334 e o Codex 0.154 reais, mostrou que o xterm.js e o PTY não perdiam nada: 200 KB colados chegaram inteiros, mesmo com a CLI lendo devagar, e textos curtos, de 20 KB e de 100 KB, colados ou mandados com o agente respondendo, chegaram certos nas duas CLIs. O texto se perdia pelo **momento** e pelo **lugar** em que era escrito. Por isso o terminal continua o mesmo, e a entrega da mensagem passou para o núcleo, que vê o terminal.
 
@@ -13,6 +17,23 @@ A tarefa do kanban (id 6f1ba88d) pediu um terminal em que todo texto enviado che
 - **A colagem continua certa numa sessão longa.** O Codex liga a colagem uma vez, ao abrir, e o núcleo guarda só os últimos 2 MB da saída: depois disso, a janela que se ligava (ao reabrir a MÊTIS) não sabia mais que devia colar entre as marcas. Agora o núcleo acompanha os modos do terminal e os repõe na frente do histórico.
 - **O pedido mandado ao agente que acabou de abrir** (o commit pelo painel de Mudanças, "Pedir ao agente") espera o terminal dele aparecer, em vez de sumir quando ele ainda não estava montado. O pedido do Concierge para o Hermes aberto vai pela mesma entrega (com as quebras de linha).
 - **O que continua igual:** o terminal de agente só para ler com a barra como entrada, ⌥⏎ só cola, ↑↓ e Esc vão para o menu, o shell recebe na hora, as abas, as worktrees, a conversa, a hibernação e o terminal flutuante.
+
+### Menu de contexto no clique com o botão direito
+
+- **O botão direito abre o menu da MÊTIS**, no ponto do clique e no visual dos outros menus dela, com o atalho de cada opção à direita (os remapeados em Ajustes → Atalhos aparecem como estão). O menu do WebKit, que trazia o "Recarregar" e recarregava a janela inteira, não aparece mais; com ⌥ apertado ele volta (para o Inspecionar elemento).
+- **Onde abre e o que mostra:**
+  - **Campos de texto** (barra da conversa, buscas, formulários, editor de notas): Recortar, Copiar, Colar e Selecionar tudo. Recortar e Copiar ficam apagados sem seleção (e no campo de senha), Colar fica apagado no campo só de leitura.
+  - **Texto selecionado** em qualquer outro lugar: Copiar.
+  - **Terminal:** Copiar (a palavra sob o clique já vem selecionada, como no Terminal do Mac), Colar, Selecionar tudo, Buscar no terminal, Mostrar a conversa (agentes), Dividir à direita e para baixo, Tirar da divisão (ou Esconder, no flutuante) e Fechar. O cabeçalho do painel abre a parte de divisão e fechar.
+  - **Conversa do Claude e do Codex:** Copiar, Copiar a mensagem (a sua ou a do agente), Selecionar tudo, Abrir o link (na MÊTIS ou no navegador do Mac), Copiar o link, Abrir o arquivo citado, Copiar o caminho, Buscar na conversa, Mostrar o terminal e a parte do painel.
+  - **Abas:** Mostrar, Dividir (na aba do painel em foco) ou Abrir à direita e embaixo (nas outras, como arrastar a aba para a borda), Tirar da divisão e Fechar.
+  - **Cartões do kanban:** Abrir o cartão, Executar agora, Rodar sozinha (Auto)…, Ver o terminal, Mover para as outras colunas, Abrir a nota do projeto e Excluir… (com a confirmação de sempre; apagado com a tarefa rodando).
+  - **Barra lateral:** no terminal, Mostrar, Renomear…, Copiar a pasta e Fechar; na worktree, Abrir, Fixar no topo, Dar um apelido…, Copiar o caminho, Novo workspace e Apagar a worktree… (com a confirmação de sempre); no projeto, Abrir ou Recolher, Novo workspace, Scripts, Cor, Copiar o caminho e Tirar da lista.
+- **Colar pelo menu é o mesmo que ⌘V:** o app manda ao WebKit o mesmo comando do menu Editar (`app_edit` no Tauri), então um print colado vira anexo, o terminal do agente manda o texto para a barra e o shell cola no modo de colagem do programa. Recortar e Copiar dos campos vão pelo mesmo caminho.
+- **Fecha** no clique fora, no Esc, ao rolar fora dele, ao trocar de janela e depois de escolher; pelo teclado, ↑↓ andam pulando as apagadas, Início e Fim, ⏎ ou espaço escolhem, uma letra pula para a opção que começa com ela. Perto das bordas o menu vira para dentro e nunca fica cortado.
+- **O menu não tira o foco** do campo onde se clicou: a seleção continua, e o campo que salva ao perder o foco (o apelido da worktree) não fecha antes de colar.
+- **O clique direito não mexe mais no que já existia:** no terminal do agente e na conversa ele não joga mais o foco para a barra (só o clique comum faz isso), e o arrasto de abas e cartões continua só no botão esquerdo.
+- **Fora do menu:** o editor de código (Monaco) continua com o menu dele, e o navegador embutido com o do site.
 
 ## v1.7.0 · a barra da conversa com modelo, força e a prévia dos anexos
 

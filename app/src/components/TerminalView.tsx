@@ -12,6 +12,7 @@ import { ICON, Icon } from "../icons";
 import type { Session, SessionContext, TerminalColors, ThemeName } from "../types";
 import { DEFAULT_APPEARANCE, monoFamily, themeIsLight, type Appearance } from "../lib/appearance";
 import { ChatView } from "./ChatView";
+import { actionHint, copyText, nativeEdit, openContextMenu, runAction, type MenuEntry } from "../lib/contextMenu";
 
 const ANSI_DARK = {
   black: "#21222c",
@@ -619,6 +620,48 @@ export function TerminalView({
   const status = session.status;
   const other = agentKind === "claude" ? "codex" : "claude";
   const menuForced = !!agentKind && view === "conversa" && shown === "terminal";
+
+  // --- menu de contexto (v1.8.0) ---
+
+  /** O fim do menu, igual no terminal e na conversa: a divisão e o fechar do painel. */
+  const paneMenu = (): MenuEntry[] => [
+    "-",
+    slot !== "float" && { label: "Dividir à direita", hint: actionHint("dividir.direita"), run: () => runAction("dividir.direita") },
+    slot !== "float" && { label: "Dividir para baixo", hint: actionHint("dividir.baixo"), run: () => runAction("dividir.baixo") },
+    onHide && { label: slot === "float" ? "Esconder" : "Tirar da divisão", hint: actionHint(slot === "float" ? "flutuante" : "dividir.fechar"), run: onHide },
+    "-",
+    onClose && { label: "Fechar", danger: true, run: onClose },
+  ];
+
+  /** Colar como o ⌘V: o xterm recebe o colar de verdade (o agente manda o texto para a barra e o print vira anexo). */
+  const pasteHere = () => {
+    const terminal = term.current;
+    if (!terminal) return;
+    terminal.focus();
+    void nativeEdit("paste", (text) => (live.current.readOnly && live.current.onTyped ? live.current.onTyped(text) : terminal.paste(text)));
+  };
+
+  const terminalMenu = (): MenuEntry[] => {
+    const terminal = term.current;
+    // O xterm já selecionou a palavra sob o clique (como o Terminal do Mac), se não havia seleção.
+    const text = terminal?.getSelection() ?? "";
+    return [
+      { label: "Copiar", hint: "⌘C", disabled: !text, run: () => copyText(text) },
+      { label: "Colar", hint: "⌘V", disabled: status === "exited", run: pasteHere },
+      { label: "Selecionar tudo", run: () => terminal?.selectAll() },
+      "-",
+      { label: "Buscar no terminal", hint: actionHint("buscar"), run: () => setSearchOpen(true) },
+      agentKind && {
+        label: "Mostrar a conversa",
+        hint: actionHint("conversa.alternar"),
+        run: () => {
+          setView("conversa");
+          setMenuDismissed(true);
+        },
+      },
+      ...paneMenu(),
+    ];
+  };
   return (
     <section
       className="pane"
@@ -630,7 +673,7 @@ export function TerminalView({
       aria-label={`Terminal: ${session.title}`}
       onMouseDown={onFocus}
     >
-      <div className="pane-head">
+      <div className="pane-head" onContextMenu={(event) => openContextMenu(event, paneMenu)}>
         {badge ?? <KindIcon kind={session.kind} />}
         <span className="pane-title">{session.title}</span>
         {accountName && (
@@ -712,10 +755,12 @@ export function TerminalView({
         <div
           className="term-host"
           ref={host}
-          onMouseUp={() => {
-            // Clique sem selecionar texto num terminal só para ler: volta para a barra.
-            if (readOnly && !term.current?.hasSelection()) onFocusInput?.();
+          onMouseUp={(event) => {
+            // Clique sem selecionar texto num terminal só para ler: volta para a barra. O botão
+            // direito fica onde está (o menu de contexto acabou de abrir).
+            if (event.button === 0 && readOnly && !term.current?.hasSelection()) onFocusInput?.();
           }}
+          onContextMenu={(event) => openContextMenu(event, terminalMenu)}
         >
           {cover && (
             <div className="term-cover" style={{ top: `calc(10px + ${cover.top} * var(--cell-h, 17px))` }} aria-hidden="true">
@@ -740,6 +785,8 @@ export function TerminalView({
             onFocusInput={onFocusInput}
             onPasteFiles={onPasteFiles}
             onShowTerminal={() => setView("terminal")}
+            onSearch={() => setSearchOpen(true)}
+            menuTail={paneMenu}
           />
         )}
         {menuForced && (

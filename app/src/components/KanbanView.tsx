@@ -3,6 +3,7 @@ import { useCardDrag } from "../lib/cardDrag";
 import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
 import { renderInline } from "../lib/obsidian";
+import { openContextMenu, type MenuEntry } from "../lib/contextMenu";
 import type {
   Agent,
   AutoItem,
@@ -145,6 +146,14 @@ function EmptyState({ icon, text }: { icon: string; text: string }) {
   );
 }
 
+/** Colunas para onde o menu de contexto do cartão move (a Auto vai pelo "Rodar sozinha"). */
+const MOVE_TO: [TaskState, string][] = [
+  ["pendente", "Pendente"],
+  ["em-andamento", "Em andamento"],
+  ["em-teste", "Em teste"],
+  ["concluida", "Concluído"],
+];
+
 function TaskCard(props: {
   task: BoardTask;
   run: AutoItem | null;
@@ -165,6 +174,8 @@ function TaskCard(props: {
   onLabelClick: (label: string) => void;
   /** v1.1.4: pede para excluir (a tela confirma antes). */
   onDelete: () => void;
+  /** v1.8.0: menu de contexto, mover para outra coluna. */
+  onMove: (state: TaskState) => void;
 }) {
   const { task, run } = props;
   const running = run?.status === "rodando";
@@ -200,6 +211,20 @@ function TaskCard(props: {
         if ((event.target as HTMLElement).closest("button, a, input, textarea, select, label, form")) return;
         props.onOpen();
       }}
+      onContextMenu={(event) =>
+        openContextMenu(event, () => [
+          { label: "Abrir o cartão", hint: "⏎", run: props.onOpen },
+          !done && { label: "Executar agora", disabled: !props.canRun, run: props.onRun },
+          !done && { label: "Rodar sozinha (Auto)…", disabled: !props.canRun, run: props.onAuto },
+          run?.sessao && { label: "Ver o terminal", run: () => props.onOpenSession(run.sessao) },
+          "-",
+          ...MOVE_TO.filter(([state]) => state !== task.state).map(([state, label]): MenuEntry => ({ label: `Mover para ${label}`, disabled: running, run: () => props.onMove(state) })),
+          "-",
+          { label: "Abrir a nota do projeto", run: props.onNote },
+          "-",
+          { label: "Excluir…", hint: "⌫", danger: true, disabled: running, run: props.onDelete },
+        ])
+      }
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === "Enter") props.onOpen();
@@ -714,6 +739,7 @@ export function KanbanView(props: Props) {
         onToggleSubtask={(index, value) => change(() => client!.setSubtask(task.projeto, task.id, index, value))}
         onLabelClick={toggleLabel}
         onDelete={() => setDeleting(task)}
+        onMove={(state) => void moveTask(task, state)}
       />
     );
   };

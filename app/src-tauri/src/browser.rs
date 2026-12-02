@@ -354,6 +354,27 @@ pub async fn app_zoom(app: AppHandle, factor: f64) -> Result<(), String> {
     main.set_zoom(factor.clamp(0.7, 1.6)).map_err(|e| e.to_string())
 }
 
+/// Recortar, copiar, colar ou selecionar tudo na janela da MÊTIS (menu de contexto, v1.8.0),
+/// pelo mesmo caminho do ⌘X ⌘C ⌘V ⌘A: vale para o campo que está com o foco na tela.
+#[tauri::command]
+pub async fn app_edit(app: AppHandle, action: String) -> Result<(), String> {
+    let main = app.get_webview("main").ok_or("janela principal não encontrada")?;
+    #[cfg(target_os = "macos")]
+    {
+        let (tx, rx) = mpsc::channel::<Result<(), String>>();
+        main.with_webview(move |platform| {
+            let _ = tx.send(crate::webkit::edit_command(platform.inner(), &action));
+        })
+        .map_err(|e| e.to_string())?;
+        wait(rx, 5, "o WebKit não respondeu ao comando de edição").await
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (main, action);
+        Err("só no macOS".into())
+    }
+}
+
 /// Abre no navegador do Mac (http e https só).
 #[tauri::command]
 pub async fn open_external(url: String) -> Result<(), String> {

@@ -184,3 +184,41 @@ pub fn import_cookies(profile: Option<String>, cookies: Vec<CookieIn>, tx: Reply
         unsafe { jar.setCookie_completionHandler(&item, Some(&block)) };
     }
 }
+
+/// Recortar, copiar, colar e selecionar tudo pelo menu de contexto da MÊTIS (v1.8.0): o mesmo
+/// comando que o ⌘X ⌘C ⌘V ⌘A do menu Editar manda ao WebKit, então o campo em foco recebe o
+/// evento de verdade (um print colado vira anexo, o xterm cola com o modo de colagem do
+/// programa). O JavaScript não consegue colar sozinho: o WebKit pede confirmação ou recusa.
+pub fn edit_command(webview: *mut c_void, action: &str) -> Result<(), String> {
+    use objc2::runtime::NSObjectProtocol;
+    use objc2::{msg_send, sel};
+    let view: &WKWebView = unsafe { &*(webview as *const WKWebView) };
+    let selector = match action {
+        "cut" => sel!(cut:),
+        "copy" => sel!(copy:),
+        "paste" => sel!(paste:),
+        "selectAll" => sel!(selectAll:),
+        _ => return Err(format!("comando de edição desconhecido: {action}")),
+    };
+    if !view.respondsToSelector(selector) {
+        return Err("o WebKit não atende esse comando".into());
+    }
+    let sender: Option<&AnyObject> = None;
+    unsafe {
+        match action {
+            "cut" => {
+                let _: () = msg_send![view, cut: sender];
+            }
+            "copy" => {
+                let _: () = msg_send![view, copy: sender];
+            }
+            "paste" => {
+                let _: () = msg_send![view, paste: sender];
+            }
+            _ => {
+                let _: () = msg_send![view, selectAll: sender];
+            }
+        }
+    }
+    Ok(())
+}

@@ -1,5 +1,6 @@
 import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ICON, Icon } from "../icons";
+import { openContextMenu, type MenuEntry } from "../lib/contextMenu";
 
 export interface TabItem {
   key: string;
@@ -28,6 +29,8 @@ interface Props {
   onToggleFloat: () => void;
   onToggleInspector: () => void;
   onPalette: () => void;
+  /** Opções do menu de contexto de uma aba (v1.8.0). */
+  menuFor?: (key: string) => MenuEntry[];
 }
 
 const withHint = (label: string, hint: string) => (hint ? `${label} (${hint})` : label);
@@ -99,6 +102,7 @@ export function Tabs(props: Props) {
             }}
             onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && props.onSelect(item.key)}
             onAuxClick={(event) => event.button === 1 && props.onClose(item.key)}
+            onContextMenu={(event) => props.menuFor && openContextMenu(event, () => props.menuFor!(item.key))}
           >
             <span className="tab-glyph">{item.glyph}</span>
             <span className="tab-title">{item.title}</span>

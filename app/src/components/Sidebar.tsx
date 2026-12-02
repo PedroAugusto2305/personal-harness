@@ -7,6 +7,7 @@ import type { Accounts, Agent, Project, Session, SessionKind, SidebarState, Work
 import { placeOf, worktreeLabel } from "../useWorktrees";
 import { AgentSprite, spriteState } from "./AgentSprite";
 import { modelLabel } from "./Dock";
+import { copyText, openContextMenu } from "../lib/contextMenu";
 
 export interface Selected {
   project: string;
@@ -184,7 +185,20 @@ export function Sidebar(props: Props) {
     const agent = session.agent ? props.agents.find((a) => a.id === session.agent) : null;
     const editing = renaming?.kind === "session" && renaming.key === session.id;
     return (
-      <div key={session.id} className="session-item" data-nested={nested ? "true" : undefined}>
+      <div
+        key={session.id}
+        className="session-item"
+        data-nested={nested ? "true" : undefined}
+        onContextMenu={(event) =>
+          openContextMenu(event, [
+            { label: "Mostrar", run: () => props.onSelect(session.id) },
+            { label: "Renomear…", run: () => setRenaming({ kind: "session", key: session.id, value: session.title }) },
+            { label: "Copiar a pasta", run: () => copyText(session.cwd) },
+            "-",
+            { label: "Fechar", danger: true, run: () => props.onClose(session.id) },
+          ])
+        }
+      >
         <button
           type="button"
           className="session-row one-line"
@@ -239,7 +253,22 @@ export function Sidebar(props: Props) {
     const color = sidebar.cores[project.id];
     return (
       <div key={worktree.path} className="worktree" style={color ? ({ "--proj": color } as CSSProperties) : undefined} data-colored={color ? "true" : undefined}>
-        <div className="worktree-row" aria-current={here ? "true" : undefined}>
+        <div
+          className="worktree-row"
+          aria-current={here ? "true" : undefined}
+          onContextMenu={(event) =>
+            openContextMenu(event, [
+              { label: "Abrir", run: () => props.onSelectPlace({ project: project.id, path: worktree.path }) },
+              { label: isPinned ? "Desafixar" : "Fixar no topo", run: () => props.onPin(worktree.path, !isPinned) },
+              { label: "Dar um apelido…", run: () => setRenaming({ kind: "worktree", key: worktree.path, value: alias ?? "" }) },
+              { label: "Copiar o caminho", run: () => copyText(worktree.path) },
+              "-",
+              { label: "Novo workspace neste projeto", run: () => props.onNewWorkspace(project.id) },
+              !worktree.main && "-",
+              !worktree.main && { label: "Apagar a worktree…", danger: true, run: () => props.onDeleteWorktree(project, worktree) },
+            ])
+          }
+        >
           <button
             type="button"
             className="worktree-main"
@@ -450,7 +479,20 @@ export function Sidebar(props: Props) {
           const color = sidebar.cores[project.id];
           return (
             <div className="project" key={project.id}>
-              <div className="project-row">
+              <div
+                className="project-row"
+                onContextMenu={(event) =>
+                  openContextMenu(event, [
+                    { label: open ? "Recolher" : "Abrir", run: () => toggleCollapsed(project.id) },
+                    { label: "Novo workspace neste projeto", run: () => props.onNewWorkspace(project.id) },
+                    { label: "Scripts da worktree…", run: () => setScriptsFor(project.id) },
+                    { label: "Cor do projeto…", run: () => setColorFor(project.id) },
+                    { label: "Copiar o caminho", run: () => copyText(project.path) },
+                    "-",
+                    { label: "Tirar da lista", danger: true, run: () => props.onRemoveProject(project) },
+                  ])
+                }
+              >
                 <button type="button" className="project-toggle" aria-expanded={open} onClick={() => toggleCollapsed(project.id)}>
                   <span className="chev" data-open={open ? "true" : undefined}>
                     <Icon d={ICON.chevron} size={12} strokeWidth={2.2} />

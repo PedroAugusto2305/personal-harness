@@ -18,6 +18,7 @@ import {
 } from "../lib/chat";
 import { ICON, Icon } from "../icons";
 import { stripAttachmentPaths } from "../lib/composer";
+import { actionHint, copyText, openContextMenu, selectedText, type MenuEntry } from "../lib/contextMenu";
 import type { ChatImage, ChatItem, Session, ThemeName } from "../types";
 import { AttachmentCard, AttachmentViewer, type PreviewItem } from "./AttachmentPreview";
 
@@ -74,6 +75,10 @@ interface Props {
   onFocusInput?: () => void;
   onShowTerminal: () => void;
   onPasteFiles?: (files: File[]) => void;
+  /** Abre a busca na conversa (o mesmo do ⌘F). */
+  onSearch?: () => void;
+  /** O fim do menu de contexto, que é do painel (dividir, fechar). */
+  menuTail?: () => MenuEntry[];
 }
 
 interface PageState {
@@ -91,7 +96,7 @@ const EMPTY: PageState = { fonte: "", seq: 0, inicio: 0, items: [], cwd: "", dis
 /** Grupos de ferramentas abertos ou fechados à mão, pelo id do primeiro item (sobrevive a remontar). */
 const groupOpen = new Map<string, boolean>();
 
-export function ChatView({ session, client, theme, visible, searchOpen, searchSignal, onCloseSearch, onLink, onOpenFile, onFocusInput, onShowTerminal, onPasteFiles }: Props) {
+export function ChatView({ session, client, theme, visible, searchOpen, searchSignal, onCloseSearch, onLink, onOpenFile, onFocusInput, onShowTerminal, onPasteFiles, onSearch, menuTail }: Props) {
   const [page, setPage] = useState<PageState>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [older, setOlder] = useState(false);
@@ -252,6 +257,46 @@ export function ChatView({ session, client, theme, visible, searchOpen, searchSi
 
   const agent = KIND_LABEL[session.kind] ?? session.kind;
 
+  /** Menu de contexto da conversa (v1.8.0): o texto selecionado, o link e a mensagem sob o clique. */
+  const chatMenu = (target: Element, root: Element): MenuEntry[] => {
+    // Só a seleção feita nesta conversa (a de outro painel não conta aqui).
+    const anchor = window.getSelection()?.anchorNode ?? null;
+    const text = anchor && root.contains(anchor) ? selectedText() : "";
+    const href = target.closest("a")?.getAttribute("href") ?? "";
+    const web = /^https?:/i.test(href);
+    const file = !web && href && isLocalRef(href) ? resolvePath(href.split("#")[0], cwd) : null;
+    const msg = target.closest<HTMLElement>("[data-msg]");
+    const item = msg ? page.items.find((i) => i.id === msg.dataset.msg) : undefined;
+    // A sua mensagem copia o que aparece no balão (sem os caminhos dos anexos); a do agente, o Markdown, como o botão Copiar.
+    const message = item?.tipo === "voce" ? (msg?.querySelector(".msg-you-text")?.textContent ?? "") : (item?.texto ?? "");
+    return [
+      { label: "Copiar", hint: "⌘C", disabled: !text, run: () => copyText(text) },
+      message && { label: "Copiar a mensagem", run: () => copyText(message) },
+      {
+        label: "Selecionar tudo",
+        run: () => {
+          const col = column.current;
+          const selection = window.getSelection();
+          if (!col || !selection) return;
+          const range = document.createRange();
+          range.selectNodeContents(col);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        },
+      },
+      "-",
+      web && onLink && { label: "Abrir o link", run: () => onLink(href, false) },
+      web && onLink && { label: "Abrir no navegador do Mac", run: () => onLink(href, true) },
+      web && { label: "Copiar o link", run: () => copyText(href) },
+      file && onOpenFile && { label: "Abrir o arquivo", run: () => onOpenFile(file) },
+      file && { label: "Copiar o caminho", run: () => copyText(file) },
+      "-",
+      onSearch && { label: "Buscar na conversa", hint: actionHint("buscar"), run: onSearch },
+      { label: "Mostrar o terminal", hint: actionHint("conversa.alternar"), run: onShowTerminal },
+      ...(menuTail?.() ?? []),
+    ];
+  };
+
   return (
     <Ctx.Provider value={context}>
       <div
@@ -260,10 +305,18 @@ export function ChatView({ session, client, theme, visible, searchOpen, searchSi
         aria-hidden={!visible}
         aria-label={`Conversa com o ${agent}`}
         onMouseUp={(event) => {
-          // Clique sem selecionar texto volta para a barra de baixo (é a única entrada).
+          // Clique sem selecionar texto volta para a barra de baixo (é a única entrada). O botão
+          // direito não: ele acabou de abrir o menu de contexto.
+          if (event.button !== 0) return;
           const target = event.target as Element;
           if (window.getSelection()?.toString() || target.closest("button, a, input, textarea, select, summary, video, audio, .chat-box, .att-viewer")) return;
           onFocusInput?.();
+        }}
+        onContextMenu={(event) => {
+          const target = event.target as Element;
+          // O visor de imagem e o de anexo ficam com o menu geral (o campo da busca também).
+          if (target.closest(".chat-box, .att-viewer")) return;
+          openContextMenu(event, () => chatMenu(target, event.currentTarget));
         }}
         onPaste={(event) => {
           const files = pastedFiles(event.clipboardData);
@@ -353,7 +406,7 @@ function YouMessage({ item }: { item: ChatItem }) {
     [item.texto, item.imagens, item.anexos],
   );
   return (
-    <div className="msg-you" title={clock(item.hora)}>
+    <div className="msg-you" title={clock(item.hora)} data-msg={item.id}>
       <div className="msg-you-bubble">
         {!!item.imagens?.length && <ImageStrip images={item.imagens} version={item.v} big />}
         {files.length > 0 && (
@@ -375,7 +428,7 @@ function YouMessage({ item }: { item: ChatItem }) {
 function AgentMessage({ item }: { item: ChatItem }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="msg-agent" title={clock(item.hora)}>
+    <div className="msg-agent" title={clock(item.hora)} data-msg={item.id}>
       <Markdown text={item.texto ?? ""} />
       {!!item.imagens?.length && <ImageStrip images={item.imagens} version={item.v} big />}
       <div className="msg-tools">

@@ -498,6 +498,7 @@ pub fn run() {
             browser::browser_import_cookies,
             browser::browser_zoom,
             browser::app_zoom,
+            browser::app_edit,
             browser::open_external,
             notify::notify_native,
             notify::notify_status,
