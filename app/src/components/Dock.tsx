@@ -167,6 +167,10 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
   const [applying, setApplying] = useState<string | null>(null);
   /** Mensagem pedida com o agente ainda abrindo: vai assim que ele estiver pronto (true = envia). */
   const [queued, setQueued] = useState<boolean | null>(null);
+  /** v1.8.0: a mensagem espera o menu do agente fechar (ela continua na barra até lá). */
+  const [menuWait, setMenuWait] = useState(false);
+  /** v1.8.0: com a mensagem esperando o menu, ↑↓ já mexeram nele: o próximo ⏎ confirma a opção. */
+  const menuPicked = useRef(false);
   const ready = useReady(target);
   const agentTarget = !!target && (target.kind === "claude" || target.kind === "codex") && !!onSettings;
 
@@ -418,9 +422,14 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
   const broken = attachments.some((a) => a.state === "erro");
   const hasContent = !!text.trim() || attachments.length > 0;
 
-  const deliver = (andSend: boolean, auto = false) => {
+  const deliver = (andSend: boolean) => {
     const current = drafts.get(key) ?? EMPTY;
-    if (!current.text.trim() && !current.attachments.length) return;
+    if (!current.text.trim() && !current.attachments.length) {
+      // Apagou o texto que esperava (o menu, o anexo ou o agente): não manda mais nada.
+      setQueued(null);
+      setMenuWait(false);
+      return;
+    }
     if (!target || !terminals.has(target.id)) {
       setError("Abra um terminal para receber o texto.");
       return;
@@ -433,15 +442,20 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
       setQueued(andSend); // vai sozinha quando o anexo subir ou o agente abrir
       return;
     }
-    if (auto && terminals.get(target.id)?.menuOpen?.()) {
-      // A mensagem que esperava não vai sozinha para um menu (o Enter escolheria a opção marcada).
-      setQueued(null);
-      setError("O agente abriu um menu no terminal: escolha nele e envie a mensagem de novo (ela ficou na barra).");
+    if (terminals.get(target.id)?.menuHolds?.()) {
+      // v1.8.0: com um menu do agente na tela (confiar na pasta, atualizar, revisar hooks, permissão),
+      // a mensagem não vai para ele: o Enter escolheria a opção marcada e as letras virariam teclas
+      // do menu (o "t" da revisão de hooks do Codex confia em todos). Antes, só a que esperava
+      // ficava; a enviada na hora caía no menu. Agora as duas esperam na barra e saem quando ele fechar.
+      if (!menuWait) menuPicked.current = false; // a escolha conta a partir daqui
+      setQueued(andSend);
+      setMenuWait(true);
+      setError(null);
       return;
     }
     // O agente recebe como antes: o texto e os caminhos numa colagem só.
     const value = composeMessage(current.text, current.attachments.map((a) => a.caminho ?? ""));
-    if (andSend) submit(target.id, value);
+    if (andSend) void submit(target.id, value);
     else {
       terminals.get(target.id)!.paste(value);
       terminals.get(target.id)!.focus();
@@ -449,6 +463,7 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
     current.attachments.forEach((a) => a.local && URL.revokeObjectURL(a.local));
     setDraft(key, EMPTY);
     setQueued(null);
+    setMenuWait(false);
     setError(null);
   };
 
@@ -460,9 +475,22 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
       setError("Um anexo não subiu: tire-o (×) e envie de novo.");
       return;
     }
-    if (!uploading && ready && !applying) deliver(queued, true);
+    if (!uploading && ready && !applying && !menuWait) deliver(queued);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queued, uploading, broken, ready, applying]);
+  }, [queued, uploading, broken, ready, applying, menuWait]);
+
+  // v1.8.0: a mensagem que espera o menu sai quando ele fecha de vez (a tela pisca enquanto o agente
+  // redesenha: precisa estar fechado em duas conferidas seguidas).
+  const targetId = target?.id;
+  useEffect(() => {
+    if (queued === null || !menuWait || !targetId) return;
+    let closed = 0;
+    const timer = window.setInterval(() => {
+      closed = terminals.get(targetId)?.menuHolds?.() ? 0 : closed + 1;
+      if (closed >= 2) setMenuWait(false);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [queued, menuWait, targetId]);
 
   // --- modelo e força ---------------------------------------------------------------------------
 
@@ -553,7 +581,9 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
   const sendTitle = broken
     ? "Tire o anexo com problema (×) para enviar"
     : queued !== null
-      ? "Vai assim que o anexo subir e o agente estiver pronto"
+      ? menuWait
+        ? "Vai assim que o menu do agente fechar"
+        : "Vai assim que o anexo subir e o agente estiver pronto"
       : "Enviar (⏎) · ⌥⏎ só cola · ⇧⏎ quebra linha";
 
   const attachmentRow = attachments.length > 0 && (
@@ -656,8 +686,18 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
                 if (seq && !(event.key === "Enter" && event.shiftKey)) {
                   event.preventDefault();
                   terminals.get(target.id)?.send(seq);
+                  menuPicked.current = menuNow && event.key !== "Escape";
                   return;
                 }
+              }
+              // v1.8.0: a mensagem espera o menu na barra; depois de escolher com ↑↓ daqui, o ⏎ confirma
+              // a opção no menu (e a mensagem sai quando ele fechar). Sem ter mexido, o ⏎ não vai para o
+              // menu: um ⏎ a mais por hábito não escolhe a opção que veio marcada ("No, exit").
+              if (event.key === "Enter" && !event.shiftKey && menuWait && menuPicked.current && target && terminals.get(target.id)?.menuHolds?.()) {
+                event.preventDefault();
+                menuPicked.current = false;
+                terminals.get(target.id)?.send("\r");
+                return;
               }
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -720,7 +760,11 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
               </span>
             )}
             {applying && <span className="dock-chip dock-applying">{applying}</span>}
-            {!applying && queued !== null && <span className="dock-chip">{uploading ? "enviando quando o anexo subir…" : "enviando quando o agente abrir…"}</span>}
+            {!applying && queued !== null && (
+              <span className="dock-chip" title={menuWait ? "O agente abriu um menu: escolha com ↑↓ e confirme com ⏎ (ou Esc), daqui da barra. A mensagem vai quando ele fechar; para não enviar, apague o texto." : undefined}>
+                {uploading ? "enviando quando o anexo subir…" : menuWait ? "vai quando o menu fechar…" : "enviando quando o agente abrir…"}
+              </span>
+            )}
             <span className="grow" />
             <button
               type="button"

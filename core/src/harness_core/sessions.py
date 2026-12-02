@@ -22,7 +22,7 @@ from .claude_settings import claude_argv, mcp_args
 from .codex_usage import read_codex_limits
 from .config import Settings
 from .ports import ports_by_session
-from .pty_session import PtySession
+from .pty_session import BRACKETED_PASTE, PtySession
 from .prefs import Prefs, codex_trust_args, permission_args, trust_claude_folder
 from .model_usage import load_plan_usage, save_plan_usage
 from .statusline import parse_statusline
@@ -75,6 +75,22 @@ PORTS_POLL_SECONDS = 4
 #: (a tela já se desenhou), ou no limite, se ela não disser nada.
 OTHER_PROMPT_QUIET = 1.5
 OTHER_PROMPT_WAIT = 15.0
+#: v1.8.0: entrega de mensagem ao Claude e ao Codex. Antes de a CLI ligar o modo cru e a colagem,
+#: o texto se perde (o macOS corta a linha em 1024 bytes e a CLI descarta ao trocar de modo, ou ele
+#: fica parado na caixa sem o Enter). Na primeira mensagem, a tela de abertura também precisa parar
+#: de se desenhar por um instante, para a janela ver um menu (confiar na pasta, atualizar, hooks)
+#: antes de o texto cair nele. Com menu na tela, a mensagem espera ele fechar.
+DELIVER_READY_WAIT = 60.0
+DELIVER_QUIET = 0.5
+DELIVER_SETTLED_AFTER = 8.0
+DELIVER_MENU_WAIT = 30 * 60.0
+#: O menu precisa estar fechado por este tempo: a tela pisca enquanto a CLI redesenha.
+DELIVER_MENU_SETTLE = 0.4
+# v1.8.0: depois de um menu fechar, até quanto esperar a tela da CLI parar antes de escrever.
+DELIVER_AFTER_MENU = 15.0
+#: Pausa entre a colagem e o Enter (as CLIs fecham a colagem antes de aceitar o Enter); cresce um
+#: pouco com o tamanho, depois de a colagem inteira já ter saído para o terminal.
+ENTER_GAP = 0.15
 
 
 class UnknownKind(ValueError):
@@ -183,6 +199,17 @@ class Session:
     #: v1.7.0: o modo de permissão pedido para esta sessão (None é o dos Ajustes). Também vai
     #: junto quando ela reabre, para a troca de modelo não mudar o que o agente pode fazer.
     permissao: str | None = None
+    #: v1.8.0: o menu que cada janela ligada vê na tela deste agente (a chave é a conexão do
+    #: terminal), a fila das mensagens (uma por vez, cada uma com o próprio Enter) e se a CLI já
+    #: ficou pronta para receber texto uma vez.
+    menus: dict[int, bool] = field(default_factory=dict)
+    menu_mudou: float = 0.0
+    entrega: asyncio.Lock | None = None
+    pronta: bool = False
+
+    @property
+    def menu_aberto(self) -> bool:
+        return any(self.menus.values())
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -288,6 +315,8 @@ class SessionManager:
         self.accounts = accounts or AccountStore(settings.home)
         self.sessions: dict[str, Session] = {}
         self.events = EventBus()
+        # v1.8.0: as entregas em andamento (o loop só guarda referência fraca às tarefas).
+        self._deliveries: set[asyncio.Future] = set()
         # v0.9.9: o último limite visto do Claude volta depois de reiniciar (só vem da statusline).
         self.usage = Usage(claude=load_plan_usage(settings.home))
         # Central de MCP: dá um token por sessão de agente e esquece ao fechar (ligada pelo app).
@@ -451,7 +480,7 @@ class SessionManager:
         if now < deadline and (not pty._buffer or now - pty.last_output < OTHER_PROMPT_QUIET):
             pty._loop.call_later(0.25, self._type_prompt, session_id, prompt, deadline)
             return
-        paste = b"\x1b[?2004h" in pty._buffer
+        paste = pty.modes.get(BRACKETED_PASTE)
         self.send_text(session_id, prompt if paste else " ".join(prompt.split()), paste=paste)
 
     def _activity(self, session: Session, kind: str, data: dict | None = None) -> None:
@@ -481,11 +510,17 @@ class SessionManager:
             title, n = f"{base} {n}", n + 1
         return title
 
-    def send_text(self, session_id: str, text: str, paste: bool = True) -> bool:
+    def send_text(self, session_id: str, text: str, paste: bool = True, enter: bool = True, force: bool = False) -> bool:
         """Mensagem para a sessão como se viesse da barra de baixo: colagem e, logo depois, Enter.
 
         `paste=False` digita o texto puro, linha a linha: é o caso de um shell que acabou de
         nascer e ainda não ligou o modo de colagem (as marcas apareceriam como lixo na tela).
+        `enter=False` só cola (o ⌥⏎ da barra). `force` manda mesmo com um menu na tela: a barra
+        decidiu escrever nele (a opção marcada é a de escrever uma resposta).
+
+        v1.8.0: a entrega é do núcleo, que vê o terminal. No Claude e no Codex ela espera a CLI
+        ficar pronta e o menu fechar; as mensagens vão uma por vez (duas seguidas não se juntam
+        numa só), e o Enter só sai depois de a colagem inteira ter chegado ao terminal.
 
         Pode vir de uma rota síncrona (thread): a escrita vai pelo loop dono do terminal, que é
         quem pode registrar a espera de escrita do PTY."""
@@ -493,22 +528,82 @@ class SessionManager:
         loop = session.pty._loop if session is not None else None
         if session is None or not session.pty.alive or loop is None or loop.is_closed():
             return False
-        clean = text.replace("\x1b", "")
-        if paste:
-            payload = b"\x1b[200~" + clean.encode("utf-8") + b"\x1b[201~"
-        else:
-            payload = "\r".join(clean.splitlines()).encode("utf-8")
-
-        def enter() -> None:
-            if session.pty.alive:
-                session.pty.write(b"\r")
-
-        def paste() -> None:
-            session.pty.write(payload)
-            loop.call_later(0.15, enter)
-
-        loop.call_soon_threadsafe(paste)
+        future = asyncio.run_coroutine_threadsafe(self._deliver(session, text.replace("\x1b", ""), paste, enter, force), loop)
+        self._deliveries.add(future)
+        future.add_done_callback(self._deliveries.discard)
         return True
+
+    async def _deliver(self, session: Session, text: str, paste: bool, enter: bool, force: bool) -> None:
+        if session.entrega is None:
+            session.entrega = asyncio.Lock()
+        async with session.entrega:
+            pty = session.pty
+            if session.kind in PROVIDERS:
+                await self._until_ready(session, force)
+            if not pty.alive:
+                return
+            if paste:
+                # Como o xterm cola: cada quebra de linha vira \r, e entre as marcas quando a CLI pede.
+                body = text.replace("\r\n", "\n").replace("\n", "\r").encode("utf-8", "replace")
+                payload = b"\x1b[200~" + body + b"\x1b[201~" if pty.modes.get(BRACKETED_PASTE) else body
+            else:
+                payload = "\r".join(text.splitlines()).encode("utf-8", "replace")
+            pty.write(payload)
+            if not enter:
+                return
+            await pty.drain()
+            await asyncio.sleep(ENTER_GAP + min(0.85, len(payload) / 120_000))
+            if pty.alive:
+                pty.write(b"\r")
+                self.note_input(session.id, "\r")
+
+    async def _until_ready(self, session: Session, force: bool) -> None:
+        """Espera o Claude ou o Codex poder receber texto: modo cru, colagem ligada e, na primeira
+        vez, a tela de abertura parada. Depois, espera o menu que a janela vê na tela fechar."""
+        pty = session.pty
+        deadline = time.monotonic() + DELIVER_READY_WAIT
+        while pty.alive and not session.pronta and time.monotonic() < deadline:
+            settled = (
+                time.time() - pty.last_output >= DELIVER_QUIET
+                or time.time() - session.created_at >= DELIVER_SETTLED_AFTER
+                or (session.kind == "claude" and session.status != "starting")
+            )
+            if pty.input_raw and pty.modes.get(BRACKETED_PASTE) and settled:
+                break
+            await asyncio.sleep(0.05)
+        session.pronta = True  # no limite, vai assim mesmo (e não espera de novo)
+        if force:
+            return
+        deadline = time.monotonic() + DELIVER_MENU_WAIT
+
+        def holding() -> bool:
+            return session.menu_aberto or time.monotonic() - session.menu_mudou < DELIVER_MENU_SETTLE
+
+        while pty.alive and holding() and time.monotonic() < deadline:
+            # Fechado o menu, a CLI pode estar terminando de abrir (o Codex depois do aviso de
+            # atualização e da revisão de hooks liga os MCPs): o Enter que chega nesse meio some e a
+            # mensagem fica parada na caixa. Espera a tela parar de novo, e outro menu que abrir.
+            while pty.alive and holding() and time.monotonic() < deadline:
+                await asyncio.sleep(0.1)
+            calm = time.monotonic() + DELIVER_AFTER_MENU
+            while (
+                pty.alive
+                and not session.menu_aberto
+                and time.time() - pty.last_output < DELIVER_QUIET
+                and time.monotonic() < calm
+            ):
+                await asyncio.sleep(0.05)
+
+    def note_menu(self, session_id: str, viewer: int, open_: bool | None) -> None:
+        """O que a janela vê na tela do agente: menu aberto ou não (None: a janela se desligou)."""
+        session = self.sessions.get(session_id)
+        if session is None:
+            return
+        if open_ is None:
+            session.menus.pop(viewer, None)
+        elif session.menus.get(viewer) != open_:
+            session.menus[viewer] = open_
+            session.menu_mudou = time.monotonic()
 
     def tail_lines(self, session_id: str, count: int = 8) -> list[str]:
         """O fim do terminal sem cores nem comandos de tela (aproximado: a TUI redesenha a tela)."""

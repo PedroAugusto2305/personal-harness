@@ -4,6 +4,12 @@
 export interface TerminalHandle {
   /** Cola como colagem de verdade (bracketed paste quando a CLI pede). Não envia. */
   paste(text: string): void;
+  /**
+   * v1.8.0: a mensagem inteira, colada e com o Enter. Quem entrega é o núcleo: no Claude e no
+   * Codex ele espera a CLI ficar pronta e o menu da tela fechar, manda uma mensagem por vez e só
+   * dá o Enter depois de a colagem inteira chegar.
+   */
+  submit(text: string): void;
   /** Bytes crus para o processo, como teclas. */
   send(data: string): void;
   /** Foca o painel. Num terminal de agente (só para ler), quem recebe o foco é a barra dele. */
@@ -19,16 +25,29 @@ export interface TerminalHandle {
    * manda sozinha a mensagem que esperava: o Enter dela escolheria a opção marcada.
    */
   menuOpen?(): boolean;
+  /**
+   * v1.8.0: o menu na tela segura as mensagens (opção marcada com a dica do menu; não o "Type
+   * something", que recebe a resposta). A barra espera ele fechar, e o núcleo também.
+   */
+  menuHolds?(): boolean;
 }
 
 export const terminals = new Map<string, TerminalHandle>();
 
-/** Cola o texto e confirma com Enter, com uma pausa para a CLI fechar a colagem. */
-export function submit(id: string, text: string): boolean {
-  const handle = terminals.get(id);
+/**
+ * Manda a mensagem ao terminal: colagem e Enter, entregues pelo núcleo (v1.8.0). O terminal de um
+ * agente que acabou de abrir pode ainda não estar montado: espera ele aparecer (antes, a mensagem
+ * sumia sem aviso). Devolve false só se ele não aparecer.
+ */
+export async function submit(id: string, text: string, waitMs = 30000): Promise<boolean> {
+  const started = Date.now();
+  let handle = terminals.get(id);
+  while (!handle && Date.now() - started < waitMs) {
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+    handle = terminals.get(id);
+  }
   if (!handle) return false;
-  handle.paste(text);
-  window.setTimeout(() => handle.send("\r"), 120);
+  handle.submit(text);
   handle.focus();
   return true;
 }

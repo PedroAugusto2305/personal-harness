@@ -610,7 +610,7 @@ export default function App() {
     const session = await agentSessionIn(contextPlace);
     if (!session) return;
     select(session.id);
-    submit(session.id, prompt);
+    void submit(session.id, prompt);
   };
 
   const sendNotes = async () => {
@@ -661,7 +661,7 @@ export default function App() {
     const session = await agentSessionIn(place);
     if (!session) return;
     select(session.id);
-    submit(session.id, prompt);
+    void submit(session.id, prompt);
   };
   const openFile = (path: string, root = contextPlace?.worktree.path) => {
     if (root) openDoc({ type: "file", root, path });

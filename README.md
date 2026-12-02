@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.7.0)
+## O que já faz (v1.8.0)
+
+**Na 1.8.0:** o terminal não perde mais o texto enviado. A mensagem da barra é entregue pelo núcleo: espera o Claude ou o Codex terminar de abrir (antes, o texto mandado cedo era cortado ou ficava parado na caixa), espera o menu do agente fechar (antes, o Enter escolhia a opção marcada, como "No, exit" ou "Update now", e as letras viravam teclas do menu), vai uma por vez e só dá o Enter depois de a colagem inteira chegar. A ligação da janela com o terminal se refaz sozinha se cair, sem perder o que foi mandado, e a colagem continua certa em sessão longa.
 
 **Na 1.7.0:** a barra da conversa do Claude e do Codex escolhe o modelo e a força do raciocínio, só para aquela conversa e a partir da próxima resposta (a MÊTIS reabre a mesma conversa com as flags da CLI, sem gravar nada como padrão), e mostra cada anexo como prévia no lugar do caminho: a miniatura da imagem, um quadro do vídeo, a primeira página do PDF, ou o ícone com nome e tamanho, com o × para tirar antes de enviar. A sua mensagem na conversa mostra os mesmos anexos.
 

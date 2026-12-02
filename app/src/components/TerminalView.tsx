@@ -133,21 +133,38 @@ function findInputBox(terminal: Terminal): { top: number; status: string } | nul
  * Codex) e a linha de dica dele ("Esc to cancel", "Press enter to confirm"). É o sinal de que o
  * agente parou num menu (permissão, pergunta, plano, /model).
  */
-function findMenu(terminal: Terminal): { option: boolean; hint: boolean } {
+function findMenu(terminal: Terminal): { option: boolean; hint: boolean; freeText: boolean } {
   const buffer = terminal.buffer.active;
   const base = buffer.viewportY;
   const rows = terminal.rows;
   let option = false;
   let hint = false;
+  let freeText = false;
+  let pointer = "";
+  let confirm = false;
   for (let i = Math.max(0, rows - 24); i < rows; i += 1) {
     const text = buffer.getLine(base + i)?.translateToString(true) ?? "";
     // v1.7.0: a revisão de hooks do Codex (sem opção numerada) também é um menu: espera você.
-    if (/press t to trust all|enter to review hooks/i.test(text)) return { option: true, hint: true };
-    if (/^\s*[❯›>▶]\s*\d+[.)]\s+\S/.test(text)) option = true;
+    // v1.8.0: e a tela de cada hook ("Press space or enter to toggle").
+    if (/press t to trust all|enter to review hooks|space or enter to toggle/i.test(text)) return { option: true, hint: true, freeText: false };
+    const chosen = /^\s*[❯›>▶]\s*\d+[.)]\s+(\S.*)$/.exec(text);
+    if (chosen) {
+      option = true;
+      // v1.8.0: a opção marcada é a de escrever a resposta ("Type something" de uma pergunta do
+      // agente): a mensagem da barra vai para ela, em vez de esperar o menu fechar.
+      freeText = /type something|something else|digite|outra resposta/i.test(chosen[1]);
+    }
     // v1.7.0: "Press enter to continue" é o fim do aviso de atualização do Codex.
     else if (option && /\besc\b|enter to (confirm|select|submit|continue)/i.test(text)) hint = true;
+    // v1.8.0: menu sem número, como a pergunta de confiança do Claude 2.1.334 ("❯ No, exit" e
+    // "Yes, I trust this folder", com "Enter to confirm · Esc to cancel" embaixo). Só o "esc" não
+    // basta aqui: o "esc to interrupt" do Claude trabalhando viria logo abaixo da sua mensagem.
+    const pointed = chosen ? null : /^\s*[❯›▶]\s+(\S.*)$/.exec(text);
+    if (pointed) pointer = pointed[1];
+    else if (pointer && /enter to (confirm|select|submit|continue)/i.test(text)) confirm = true;
   }
-  return { option, hint };
+  if (!option && pointer && confirm) return { option: true, hint: true, freeText: /type something|something else|digite|outra resposta/i.test(pointer) };
+  return { option, hint, freeText };
 }
 
 /** v1.2.0: a vista de cada painel de agente (conversa ou terminal), escolhida à mão. */
@@ -282,11 +299,17 @@ export function TerminalView({
   /** Caixa vazia do Claude coberta: a partir de que linha, e o status que estava abaixo dela. */
   const [cover, setCover] = useState<{ top: number; rows: number; status: string } | null>(null);
 
-  const sendInput = (data: string) => {
-    if (socket.current?.readyState === WebSocket.OPEN) {
-      socket.current.send(JSON.stringify({ type: "input", data }));
-    }
+  /**
+   * v1.8.0: o que vai para o núcleo. Com a conexão caída ou ainda abrindo, a mensagem espera na
+   * fila e sai quando ela (re)abrir; antes, era descartada sem aviso.
+   */
+  const outbox = useRef<string[]>([]);
+  const post = (message: object) => {
+    const data = JSON.stringify(message);
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(data);
+    else if (outbox.current.length < 2000) outbox.current.push(data);
   };
+  const sendInput = (data: string) => post({ type: "input", data });
 
   const sendResize = () => {
     const t = term.current;
@@ -356,6 +379,18 @@ export function TerminalView({
     let menuRaw = false;
     let menuTimer = 0;
     let boxSeen = false;
+    /**
+     * v1.8.0: um menu que segura as mensagens (a da barra e as que o núcleo manda): opção numerada
+     * marcada com a dica do menu embaixo e, no Claude, sem a caixa de entrada vazia. É mais estrito
+     * que o `menuRaw` (que só troca a vista): a caixa com texto colado (⌥⏎) não segura nada. A opção
+     * de escrever a resposta ("Type something") recebe a mensagem e também não segura.
+     */
+    let menuHolds = false;
+    const noteHold = (holds: boolean) => {
+      if (holds === menuHolds) return;
+      menuHolds = holds;
+      post({ type: "menu", open: holds }); // o núcleo segura na hora, sem esperar o tempo firme
+    };
     const noteMenu = (raw: boolean) => {
       if (raw === menuRaw) return;
       menuRaw = raw;
@@ -384,7 +419,8 @@ export function TerminalView({
         const buffer = terminal.buffer.active;
         if (buffer.viewportY !== buffer.baseY) return; // rolado para cima: a tela não é a de agora
         if (found) boxSeen = true;
-        const { option, hint } = findMenu(terminal);
+        const { option, hint, freeText } = findMenu(terminal);
+        noteHold(status !== "exited" && option && hint && !freeText && (kind === "codex" || !found));
         // Claude: sem a caixa de entrada (depois de ela já ter aparecido) ou com opção numerada.
         // Codex: opção numerada com a dica do menu embaixo; só a opção podia ser uma mensagem sua
         // que começa com "1." (o Codex mostra o que você mandou com "›" na frente).
@@ -399,13 +435,59 @@ export function TerminalView({
     const input = terminal.onData(sendInput);
     const observer = new ResizeObserver(() => fit());
     terminals.set(session.id, {
-      paste: (text) => terminal.paste(text),
+      // v1.8.0: a colagem e a mensagem da barra são entregues pelo núcleo, que vê o terminal.
+      paste: (text) => post({ type: "paste", text }),
+      submit: (text) => post({ type: "submit", text }),
       send: sendInput,
       // Num terminal só para ler, "focar" é ir para a barra de baixo.
       focus: () => (live.current.readOnly && live.current.onFocusInput ? live.current.onFocusInput() : terminal.focus()),
       focusTerminal: () => terminal.focus(),
       menuOpen: () => menuRaw,
+      menuHolds: () => menuHolds,
     });
+
+    /**
+     * v1.8.0: a conexão com o terminal se refaz sozinha. Antes, se ela caísse (o núcleo recusando
+     * uma mensagem, o Mac acordando), o terminal parava de mostrar e de receber até reabrir a
+     * janela. Ao voltar, a tela é refeita do histórico do núcleo, e o que esperava na fila sai.
+     */
+    let opened = false;
+    let ended = false;
+    let attempts = 0;
+    let retry = 0;
+    const connect = () => {
+      if (disposed || ended) return;
+      const ws = new WebSocket(client.wsUrl(`/sessions/${session.id}/pty`));
+      ws.binaryType = "arraybuffer";
+      ws.onopen = () => {
+        if (opened) terminal.reset(); // o histórico vem inteiro de novo
+        opened = true;
+        attempts = 0;
+        sendResize();
+        if (menuHolds) ws.send(JSON.stringify({ type: "menu", open: true }));
+        for (const data of outbox.current.splice(0)) ws.send(data);
+      };
+      ws.onmessage = (message) => {
+        if (typeof message.data === "string") {
+          const control = JSON.parse(message.data);
+          if (control.type === "exit") {
+            ended = true;
+            const code = control.code == null ? "" : ` · código ${control.code}`;
+            terminal.write(`\r\n\x1b[2m[sessão encerrada${code}]\x1b[0m\r\n`);
+          }
+          return;
+        }
+        terminal.write(new Uint8Array(message.data as ArrayBuffer));
+      };
+      ws.onclose = (event) => {
+        if (socket.current === ws) socket.current = null;
+        // 4401/4404: token errado ou sessão que não existe mais; a sessão que saiu não volta.
+        if (disposed || ended || event.code === 4401 || event.code === 4404) return;
+        retry = window.setTimeout(connect, Math.min(5000, 250 * 2 ** attempts));
+        attempts += 1;
+      };
+      socket.current = ws;
+    };
 
     (async () => {
       await document.fonts.load(`${font.termSize}px ${monoFamily(font)}`).catch(() => undefined);
@@ -434,25 +516,12 @@ export function TerminalView({
       );
       observer.observe(host.current);
       fit();
-      const ws = new WebSocket(client.wsUrl(`/sessions/${session.id}/pty`));
-      ws.binaryType = "arraybuffer";
-      ws.onopen = () => sendResize();
-      ws.onmessage = (message) => {
-        if (typeof message.data === "string") {
-          const control = JSON.parse(message.data);
-          if (control.type === "exit") {
-            const code = control.code == null ? "" : ` · código ${control.code}`;
-            terminal.write(`\r\n\x1b[2m[sessão encerrada${code}]\x1b[0m\r\n`);
-          }
-          return;
-        }
-        terminal.write(new Uint8Array(message.data as ArrayBuffer));
-      };
-      socket.current = ws;
+      connect();
     })();
 
     return () => {
       disposed = true;
+      window.clearTimeout(retry);
       cancelAnimationFrame(frame);
       window.clearTimeout(menuTimer);
       parsed.dispose();

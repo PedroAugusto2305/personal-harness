@@ -5,6 +5,11 @@ num histórico em memória para quem se conectar depois.
 
 O processo nasce com `subprocess` (fork e exec em C, seguro com várias threads) e
 passa pelo `ptyexec`, que faz do PTY o terminal de controle antes de executar o comando.
+
+v1.8.0: os modos do terminal que mudam o que se manda a ele (colagem entre marcas, cursor de
+aplicação, mouse, tela alternativa) são acompanhados na saída. O histórico guarda só os últimos
+2 MB, e o Codex liga a colagem uma vez, ao abrir: sem isso, a janela que se ligava depois de uma
+sessão longa não sabia mais que devia colar entre marcas.
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import fcntl
 import os
+import re
 import signal
 import struct
 import subprocess
@@ -21,6 +27,46 @@ import time
 from collections.abc import Callable
 
 SCROLLBACK_BYTES = 2 * 1024 * 1024
+
+# Modos DEC (ESC[?Nh / ESC[?Nl) que valem para quem se liga depois: cursor de aplicação (1),
+# cursor visível (25), mouse (1000/1002/1003/1006), foco (1004), tela alternativa (47/1047/1049)
+# e colagem entre marcas (2004).
+TRACKED_MODES = frozenset({1, 25, 47, 1000, 1002, 1003, 1004, 1006, 1047, 1049, 2004})
+MODE_DEFAULTS = {25: True}
+BRACKETED_PASTE = 2004
+_MODE_RE = re.compile(rb"\x1b\[\?([0-9;]+)([hl])")
+_MODE_PREFIX_RE = re.compile(rb"\x1b(\[(\?[0-9;]*)?)?")
+
+
+class ModeTracker:
+    """Acompanha os modos DEC numa sequência de bytes que chega aos pedaços."""
+
+    def __init__(self) -> None:
+        self.modes: dict[int, bool] = {}
+        self._carry = b""
+
+    def feed(self, data: bytes) -> None:
+        buf = self._carry + data
+        for match in _MODE_RE.finditer(buf):
+            on = match.group(2) == b"h"
+            for number in match.group(1).split(b";"):
+                if number.isdigit() and int(number) in TRACKED_MODES:
+                    self.modes[int(number)] = on
+        # Uma sequência cortada no fim do pedaço (ESC, ESC[, ESC[?20…) termina no próximo.
+        esc = buf.rfind(b"\x1b", max(0, len(buf) - 32))
+        self._carry = buf[esc:] if esc >= 0 and _MODE_PREFIX_RE.fullmatch(buf, esc) else b""
+
+    def get(self, mode: int) -> bool:
+        return self.modes.get(mode, MODE_DEFAULTS.get(mode, False))
+
+    def preamble(self) -> bytes:
+        """Os comandos que deixam um terminal novo nos modos de agora (só o que difere do padrão)."""
+        parts = [
+            f"\x1b[?{mode}{'h' if on else 'l'}"
+            for mode, on in sorted(self.modes.items())
+            if on != MODE_DEFAULTS.get(mode, False)
+        ]
+        return "".join(parts).encode()
 
 
 def _set_winsize(fd: int, cols: int, rows: int) -> None:
@@ -49,6 +95,9 @@ class PtySession:
         self._fd: int | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._buffer = bytearray()
+        # Modos de agora e os do começo do histórico guardado (o que a janela nova recebe antes dele).
+        self.modes = ModeTracker()
+        self._base_modes = ModeTracker()
         self._pending = bytearray()
         self._subscribers: set[asyncio.Queue[bytes | None]] = set()
         # v0.9.8: hibernação. A hora da última saída e da última entrada, se o grupo do
@@ -99,11 +148,46 @@ class PtySession:
             self._finish()
             return
         self.last_output = time.time()
+        self.modes.feed(data)
         self._buffer.extend(data)
         if len(self._buffer) > SCROLLBACK_BYTES:
-            del self._buffer[: len(self._buffer) - SCROLLBACK_BYTES]
+            self._trim()
         for queue in list(self._subscribers):
             queue.put_nowait(data)
+
+    def _trim(self) -> None:
+        """Corta o começo do histórico numa quebra de linha (não no meio de um comando de tela) e
+        guarda os modos que valiam no novo começo. Corta um oitavo a mais, para não mover os 2 MB
+        a cada leitura."""
+        cut = len(self._buffer) - SCROLLBACK_BYTES * 7 // 8
+        newline = self._buffer.find(b"\n", cut, cut + 65536)
+        if newline >= 0:
+            cut = newline + 1
+        self._base_modes.feed(bytes(self._buffer[:cut]))
+        del self._buffer[:cut]
+
+    def backlog(self) -> bytes:
+        """O histórico para uma janela que se liga agora, com os modos que valiam no começo dele."""
+        return self._base_modes.preamble() + bytes(self._buffer)
+
+    @property
+    def input_raw(self) -> bool:
+        """O programa já leu o terminal em modo cru. Antes disso (a CLI ainda abrindo), o macOS
+        ecoa o que chega, corta a linha em 1024 bytes e o programa pode descartar tudo ao trocar
+        de modo: o texto escrito ali se perde."""
+        if not self.alive or self._fd is None:
+            return False
+        try:
+            return not termios.tcgetattr(self._fd)[3] & termios.ICANON
+        except (termios.error, OSError):
+            return False
+
+    async def drain(self, timeout: float = 30.0) -> bool:
+        """Espera o que ficou para escrever (o programa lia devagar) chegar ao terminal."""
+        deadline = time.monotonic() + timeout
+        while self._pending and self.alive and time.monotonic() < deadline:
+            await asyncio.sleep(0.01)
+        return not self._pending
 
     def _finish(self) -> None:
         if not self.alive or self._fd is None or self._loop is None:
@@ -199,7 +283,7 @@ class PtySession:
         self._subscribers.add(queue)
         if not self.alive:
             queue.put_nowait(None)
-        return bytes(self._buffer), queue
+        return self.backlog(), queue
 
     def unsubscribe(self, queue: asyncio.Queue[bytes | None]) -> None:
         self._subscribers.discard(queue)

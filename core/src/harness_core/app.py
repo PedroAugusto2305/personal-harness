@@ -3782,9 +3782,8 @@ def create_app(
         """Manda ao Hermes: no terminal dele, se já estiver aberto; senão abre um com o pedido."""
         live = next((s for s in manager.sessions.values() if s.agent == "hermes" and s.status != "exited"), None)
         if live is not None:
-            live.pty.write(text.replace("\n", " ").encode("utf-8"))
-            await asyncio.sleep(0.15)
-            live.pty.write(b"\r")
+            # v1.8.0: pela entrega do núcleo (espera o menu fechar e não se junta a outra mensagem).
+            manager.send_text(live.id, text)
             return f"Mandei para o {live.title}, no terminal dele."
         try:
             hermes = agents.get("hermes")
@@ -4430,15 +4429,31 @@ def create_app(
                     return
                 await websocket.send_bytes(chunk)
 
+        viewer = id(websocket)
+
         async def pump_in() -> None:
             while True:
-                data = json.loads(await websocket.receive_text())
-                if data.get("type") == "input":
-                    text = str(data.get("data", ""))
-                    session.pty.write(text.encode("utf-8"))
-                    manager.note_input(session.id, text)
-                elif data.get("type") == "resize":
-                    session.pty.resize(int(data["cols"]), int(data["rows"]))
+                raw = await websocket.receive_text()
+                # v1.8.0: uma mensagem estranha é ignorada. Antes, qualquer erro aqui (um emoji
+                # partido ao meio no JSON, um tamanho sem número) fechava a conexão, e o terminal
+                # da janela parava de mostrar e de receber, sem aviso.
+                try:
+                    data = json.loads(raw)
+                    kind = data.get("type")
+                    if kind == "input":
+                        text = str(data.get("data", ""))
+                        session.pty.write(text.encode("utf-8", "replace"))
+                        manager.note_input(session.id, text)
+                    elif kind in ("submit", "paste"):
+                        # A mensagem da barra (submit, com Enter) e a colagem (paste): quem entrega é
+                        # o núcleo, que espera a CLI ficar pronta e o menu fechar.
+                        manager.send_text(session.id, str(data.get("text", "")), enter=kind == "submit", force=bool(data.get("force")))
+                    elif kind == "menu":
+                        manager.note_menu(session.id, viewer, bool(data.get("open")))
+                    elif kind == "resize":
+                        session.pty.resize(int(data["cols"]), int(data["rows"]))
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    continue
 
         tasks = [asyncio.create_task(pump_out()), asyncio.create_task(pump_in())]
         try:
@@ -4450,6 +4465,7 @@ def create_app(
                     task.exception()  # desconexão do cliente é o fim normal; não é erro
         finally:
             session.pty.unsubscribe(queue)
+            manager.note_menu(session.id, viewer, None)
             with suppress(RuntimeError, WebSocketDisconnect):  # o cliente já fechou: nada a fechar
                 await websocket.close()
 
