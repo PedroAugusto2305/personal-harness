@@ -358,8 +358,29 @@ export interface StudyPlanInfo {
   conceitos?: number;
   vencidos?: number;
   minutos_semana?: number;
+  /** v1.8.0: os conceitos com algum progresso (resposta registrada ou domínio marcado). */
+  estudados?: number;
+  /** v1.8.0: o dia do último reinício (vazio = nunca reiniciado). */
+  reiniciado?: string;
+  /** v1.8.0: as conversas de estudo abertas deste plano (o reinício encerra). */
+  conversas?: number;
   /** Só no GET de um plano. */
   cronograma?: StudyWeek[];
+}
+
+/** v1.8.0: o que o reinício de um plano fez. */
+export interface StudyPlanResetResult {
+  nome: string;
+  historico: string;
+  historico_titulo: string;
+  conceitos: number;
+  estudados: number;
+  respostas: number;
+  perguntas: number;
+  datas: { de: [string, string]; para: [string, string] } | null;
+  minutos: number;
+  conversas_encerradas: number;
+  plano: StudyPlanInfo;
 }
 
 export interface StudyPlanDraft {

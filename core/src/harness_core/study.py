@@ -7,6 +7,9 @@ seguidos sem estudar, domingo é descanso.
 
 v1.4.0: com vários planos de estudo, cada bloco guarda o plano (o que estava em foco quando o foco
 começou) e a linha do dia ganha o [[plano]]. O piso e a sequência continuam do dia inteiro.
+
+v1.8.0: reiniciar um plano guarda o momento (tabela resets); os blocos de antes saem da conta do
+plano e continuam no dia, na sequência e na nota do dia.
 """
 
 from __future__ import annotations
@@ -34,6 +37,8 @@ class StudyLog:
             columns = {row[1] for row in con.execute("pragma table_info(blocks)")}
             if "plano" not in columns:
                 con.execute("alter table blocks add column plano text not null default ''")
+            # v1.8.0: o reinício de cada plano; os blocos de antes saem da conta do plano (o dia continua com eles).
+            con.execute("create table if not exists resets(plano text primary key, at real not null)")
 
     def _connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(self.db, timeout=10)
@@ -61,6 +66,20 @@ class StudyLog:
             except (OSError, VaultError):
                 note = ""
         return {"id": row_id, "minutes": minutes, "day": day, "note": note, "line": line, "plano": plano}
+
+    def plan_minutes(self, plano: str) -> float:
+        """v1.8.0: os minutos do plano desde o último reinício (ou desde sempre)."""
+        with self._connect() as con:
+            row = con.execute(
+                "select coalesce(sum(minutes), 0) m from blocks where plano = ? and ended > coalesce((select at from resets where plano = ?), 0)",
+                (plano, plano),
+            ).fetchone()
+        return round(float(row["m"]), 1)
+
+    def reset_plan(self, plano: str, at: float | None = None) -> None:
+        """v1.8.0: o plano recomeça do zero: os blocos dele até agora saem da conta do plano."""
+        with self._lock, self._connect() as con:
+            con.execute("insert into resets(plano, at) values (?, ?) on conflict(plano) do update set at = excluded.at", (plano, at or time.time()))
 
     def by_day(self, since: str) -> dict[str, float]:
         with self._connect() as con:
@@ -91,7 +110,11 @@ class StudyLog:
             recent = [dict(r) for r in con.execute("select * from blocks order by id desc limit 8").fetchall()]
             per_plan = {
                 r["plano"]: r["m"]
-                for r in con.execute("select plano, sum(minutes) m from blocks where day >= ? and plano != '' group by plano", (monday.isoformat(),)).fetchall()
+                for r in con.execute(
+                    "select plano, sum(minutes) m from blocks where day >= ? and plano != '' "
+                    "and ended > coalesce((select at from resets where resets.plano = blocks.plano), 0) group by plano",
+                    (monday.isoformat(),),
+                ).fetchall()
             }
         return {
             "today": totals.get(today.isoformat(), 0),

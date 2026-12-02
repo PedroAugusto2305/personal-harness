@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
-import type { Session, StudyPlanDraft, StudyPlanInfo } from "../types";
+import type { Session, StudyPlanDraft, StudyPlanInfo, StudyPlanResetResult } from "../types";
 import { Confirm } from "./Confirm";
 
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
@@ -27,6 +27,13 @@ function plain(text: string): string {
   return text
     .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, target: string, alias?: string) => alias ?? target)
     .replace(/\*\*|__|`/g, "");
+}
+
+/** v1.8.0: dá para recomeçar as datas quando hoje já passou da semana 1 (dentro ou depois do cronograma). */
+function canShift(plan: StudyPlanInfo): boolean {
+  if (!plan.semanas) return false;
+  if (plan.semana_atual) return plan.semana_atual.numero > 1;
+  return !!plan.inicio && plan.inicio < iso(new Date());
 }
 
 function addDays(date: string, days: number): string {
@@ -65,6 +72,10 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<StudyPlanInfo | null>(null);
+  /** v1.8.0: o plano a reiniciar (a confirmação aberta), se as datas recomeçam e o que o último reinício fez. */
+  const [resetting, setResetting] = useState<StudyPlanInfo | null>(null);
+  const [restartDates, setRestartDates] = useState(true);
+  const [resetDone, setResetDone] = useState<StudyPlanResetResult | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -176,6 +187,21 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
     }
   };
 
+  const openReset = (plan: StudyPlanInfo) => {
+    setRestartDates(true);
+    setResetting(plan);
+  };
+
+  const reset = async (plan: StudyPlanInfo) => {
+    const done = await run(`reiniciar:${plan.nome}`, () => client.resetStudyPlan(plan.nome, restartDates && canShift(plan)));
+    if (done) {
+      setResetting(null);
+      setResetDone(done);
+      setSelected(done.nome);
+      setRows(null);
+    }
+  };
+
   const counts = useMemo(() => ({ total: plans?.length ?? 0, active: plans?.filter((p) => p.estado === "ativo").length ?? 0 }), [plans]);
 
   if (error && !plans) return <div className="study-plan error-box">{error}</div>;
@@ -201,6 +227,21 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
         </button>
       </div>
       {error && <p className="small error-box">{error}</p>}
+      {resetDone && (
+        <p className="small sp-notice" role="status">
+          <span>
+            <b>{resetDone.nome}</b> recomeçou do zero: {resetDone.conceitos} conceito{resetDone.conceitos === 1 ? "" : "s"} sem progresso
+            {resetDone.datas ? `, semana 1 do cronograma agora (${br(resetDone.plano.cronograma?.[0]?.inicio ?? resetDone.datas.para[0])})` : ""}
+            {resetDone.conversas_encerradas ? `, ${resetDone.conversas_encerradas} conversa${resetDone.conversas_encerradas === 1 ? "" : "s"} encerrada${resetDone.conversas_encerradas === 1 ? "" : "s"}` : ""}. O progresso de antes ficou guardado na nota de histórico.
+          </span>
+          <button type="button" className="link-btn" onClick={() => onOpenNote(resetDone.historico_titulo)}>
+            abrir o histórico ›
+          </button>
+          <button type="button" className="sv-icon" aria-label="Fechar o aviso" onClick={() => setResetDone(null)}>
+            <Icon d={ICON.close} size={12} />
+          </button>
+        </p>
+      )}
 
       {form && (
         <form
@@ -294,6 +335,11 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
                   <b className="sp-name">{plan.nome}</b>
                   <span className={`badge ${plan.estado === "ativo" ? "sp-on" : ""}`}>{plan.estado}</span>
                   {plan.em_foco && <span className="badge sp-focus">em foco</span>}
+                  {plan.reiniciado && (
+                    <span className="badge" title={`Recomeçou do zero em ${br(plan.reiniciado)}; o progresso de antes está na nota de histórico do plano`}>
+                      reiniciado {short(plan.reiniciado)}
+                    </span>
+                  )}
                 </header>
                 <span className="small sp-theme">{plan.tema || "sem tema"}</span>
                 <span className="small mono">
@@ -303,7 +349,8 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
                   {week ? `semana ${week.numero} de ${plan.semanas} · ${week.foco || "sem foco escrito"}` : plan.semanas ? `fora do cronograma hoje · ${plan.semanas} semanas` : "cronograma vazio"}
                 </span>
                 <span className="small mono sp-numbers">
-                  {plan.conceitos ?? 0} conceitos{plan.vencidos ? ` · ${plan.vencidos} para revisar` : ""} · {Math.round(plan.minutos_semana ?? 0)} min na semana
+                  {plan.conceitos ?? 0} conceito{plan.conceitos === 1 ? "" : "s"}{plan.conceitos ? ` (${plan.estudados ? `${plan.estudados} estudado${plan.estudados === 1 ? "" : "s"}` : "nenhum estudado"})` : ""}
+                  {plan.vencidos ? ` · ${plan.vencidos} para revisar` : ""} · {Math.round(plan.minutos_semana ?? 0)} min na semana
                 </span>
                 <footer className="sp-card-actions" onClick={(event) => event.stopPropagation()}>
                   {plan.estado === "ativo" && !plan.em_foco && (
@@ -322,6 +369,15 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
                     onClick={() => void run(`estado:${plan.nome}`, () => client.setStudyPlanActive(plan.nome, plan.estado !== "ativo"))}
                   >
                     {busy === `estado:${plan.nome}` ? "…" : plan.estado === "ativo" ? "desativar" : "ativar"}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    disabled={!!busy}
+                    title="Volta ao início, sem progresso, para estudar de novo do zero (pede confirmação)"
+                    onClick={() => openReset(plan)}
+                  >
+                    reiniciar
                   </button>
                   <button type="button" className="link-btn sp-danger" disabled={!!busy} onClick={() => setDeleting(plan)}>
                     excluir
@@ -446,6 +502,43 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
             </table>
           )}
         </section>
+      )}
+
+      {resetting && (
+        <Confirm
+          title={`Reiniciar o plano «${resetting.nome}» do zero?`}
+          confirmLabel="Reiniciar plano"
+          danger
+          busy={busy === `reiniciar:${resetting.nome}`}
+          onCancel={() => setResetting(null)}
+          onConfirm={() => void reset(resetting)}
+        >
+          <p>O plano volta ao início para ser estudado de novo. Some do plano:</p>
+          <ul className="sp-reset-list">
+            <li>
+              o progresso {resetting.conceitos ? `dos ${resetting.conceitos} conceitos` : "dos conceitos"}
+              {resetting.estudados ? ` (${resetting.estudados} já estudado${resetting.estudados === 1 ? "" : "s"})` : ""}: domínio, respostas registradas, confiança e revisões marcadas;
+            </li>
+            <li>as perguntas do agente nas notas dos conceitos;</li>
+            <li>os minutos do Pomodoro contados no plano (o dia e a sequência continuam com eles);</li>
+            {resetting.conversas ? (
+              <li>
+                {resetting.conversas === 1 ? "a conversa de estudo aberta" : `as ${resetting.conversas} conversas de estudo abertas`} deste plano, que {resetting.conversas === 1 ? "é encerrada" : "são encerradas"} para o
+                agente não retomar de onde parou.
+              </li>
+            ) : null}
+          </ul>
+          <p className="small">
+            Fica: o nome, o tema, o objetivo, o foco e a entrega de cada semana, o estado{resetting.em_foco ? ", o foco" : ""} e as notas dos conceitos, com o resumo e os relacionados. Nada é apagado:
+            o que havia vai para uma nota de histórico em <span className="mono">historico/</span> na pasta do plano. Os outros planos não mudam.
+          </p>
+          {canShift(resetting) && (
+            <label className="check sp-check">
+              <input type="checkbox" checked={restartDates} onChange={(event) => setRestartDates(event.target.checked)} />
+              Recomeçar o cronograma nesta semana: hoje é a semana {resetting.semana_atual?.numero ?? "fora do cronograma"}, e as semanas andam para a semana 1 ser a de hoje (o foco e a entrega não mudam)
+            </label>
+          )}
+        </Confirm>
       )}
 
       {deleting && (

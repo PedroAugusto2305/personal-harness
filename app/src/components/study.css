@@ -937,3 +937,24 @@
   padding: 8px 10px;
   border-bottom: 1px solid var(--line);
 }
+/* v1.8.0: reiniciar um plano de estudos */
+.sp-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--soft);
+}
+.sp-notice > span {
+  flex: 1;
+}
+.sp-reset-list {
+  margin: 4px 0 10px;
+  padding-left: 18px;
+}
+.sp-reset-list li {
+  margin: 2px 0;
+}

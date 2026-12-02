@@ -17,6 +17,25 @@ Regras (decisão de 2026-11-16, no Brain):
 - Cada mudança fica na nota: o frontmatter, a tabela e uma linha no 📝 Log do dia. Antes de trocar
   o cronograma, a nota inteira vai para `~/.harness/estudo/versoes/<Plano>/` (as 20 últimas), para
   desfazer à mão se um agente gravar o que não devia.
+
+Reiniciar (v1.8.0, decisão de 2026-12-02): o plano volta ao início para ser estudado de novo do zero.
+
+- Zera o progresso de cada conceito no lugar (domínio 0, sem respostas, sem revisão marcada,
+  confiança e calibração zeradas) e tira o Histórico de respostas e as Perguntas do agente da nota
+  dele. A nota do conceito fica, com o resumo, os relacionados e a semana: o título é o identificador
+  no vault, e arquivar a pasta faria o conceito nascer duplicado quando o Pedro estudar de novo.
+- Nada se perde: antes de zerar, o que havia vai para uma nota de histórico na pasta do plano
+  (`historico/<Plano> reiniciado em AAAA-MM-DD.md`), com a tabela de cada conceito, as respostas, as
+  perguntas e o cronograma de antes; a nota do plano inteira vai para as versões, como no cronograma.
+- Com `recomecar` (o padrão na tela), o cronograma anda semanas inteiras até a semana 1 ser a de
+  hoje (o foco e a entrega de cada semana não mudam, e o dia da semana de cada uma também não);
+  `inicio` e `prazo` andam junto. Plano que ainda não chegou na semana 2 não anda.
+- Mantém o nome, o tema, o objetivo, o foco e a entrega das semanas, o estado e o foco.
+- A nota do plano ganha `reiniciado: AAAA-MM-DD` e a linha no Log; o agente de estudo lê o
+  `reiniciado` no papel de sistema e começa do início (study_map.plan_rule).
+- Os minutos do Pomodoro do plano e as conversas abertas dele ficam com o núcleo (app.py): os
+  blocos de antes saem da conta do plano (continuam no dia e na nota do dia) e as conversas de
+  estudo do plano são encerradas.
 """
 
 from __future__ import annotations
@@ -36,6 +55,8 @@ from .vault import PROJECTS_DIR, ProjectNote, Vault, VaultError, iter_notes, set
 PLAN_KEY = "plano_estudo"
 ACTIVE, INACTIVE, DELETED = "ativo", "inativo", "excluido"
 ARCHIVE_DIR = "04-ARQUIVO"
+HISTORY_DIR = "historico"
+RESET_KEY = "reiniciado"
 MAX_WEEKS = 106  # dois anos inteiros, com folga
 MAX_DAYS = 2 * 366
 TEXT_MAX = 300
@@ -356,6 +377,164 @@ def new_note(name: str, tema: str, start: date, end: date, goal: str, today: dat
     return "\n".join(lines)
 
 
+# --- reiniciar --------------------------------------------------------------------------
+
+#: O frontmatter de um conceito sem nenhum progresso (o mesmo de um conceito recém-criado).
+ZERO_CONCEPT = {
+    "dominio": "0",
+    "proxima_revisao": "",
+    "intervalo_dias": "0",
+    "acertos": "0",
+    "erros": "0",
+    "sequencia": "0",
+    "confianca_media": "0",
+    "calibracao": "0",
+}
+
+
+def _section_bounds(lines: list[str], title: str) -> tuple[int, int] | None:
+    """(linha do `## título`, primeira linha da seção seguinte) da seção pelo título, sem emoji."""
+    wanted = fold(title)
+    for i, line in enumerate(lines):
+        if line.startswith("## ") and fold(re.sub(r"^[^\w]*", "", line[3:])).strip() == wanted:
+            end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith("## ")), len(lines))
+            return i, end
+    return None
+
+
+def zero_concept(text: str, today: date) -> tuple[str, list[str], list[str]]:
+    """O conceito sem progresso: (texto novo, linhas do Histórico, blocos de Perguntas) — o que saiu
+    vai para a nota de histórico. O resumo, os relacionados, a semana e o `criado` ficam."""
+    for key, value in ZERO_CONCEPT.items():
+        text = set_frontmatter(text, key, value)
+    text = set_frontmatter(text, "atualizado", today.isoformat())
+    lines = text.split("\n")
+    answers: list[str] = []
+    bounds = _section_bounds(lines, "Histórico")
+    if bounds is not None:
+        head, end = bounds
+        answers = [l.rstrip() for l in lines[head + 1 : end] if l.strip() and l.strip() != "-"]
+        lines[head + 1 : end] = ["", "-", ""]
+    questions: list[str] = []
+    bounds = _section_bounds(lines, "Perguntas")
+    if bounds is not None:
+        head, end = bounds
+        block: list[str] = []
+        for line in lines[head + 1 : end]:
+            if line.strip():
+                block.append(line.rstrip())
+            elif block:
+                questions.append("\n".join(block))
+                block = []
+        if block:
+            questions.append("\n".join(block))
+        del lines[head:end]
+    out = "\n".join(lines)
+    out = re.sub(r"\n{3,}", "\n\n", out).rstrip("\n") + "\n"
+    return out, answers, questions
+
+
+def shift_weeks(weeks: list[dict], today: date) -> tuple[int, list[dict]]:
+    """(dias, semanas) para a semana 1 voltar a ser a de hoje: anda semanas inteiras (o dia da semana
+    de cada uma fica), e só quando hoje já passou da primeira semana."""
+    if not weeks:
+        return 0, weeks
+    first = date.fromisoformat(weeks[0]["inicio"])
+    days = ((today - first).days // 7) * 7
+    if days <= 0:
+        return 0, weeks
+    step = timedelta(days=days)
+    moved = [
+        {**w, "inicio": (date.fromisoformat(w["inicio"]) + step).isoformat(), "fim": (date.fromisoformat(w["fim"]) + step).isoformat()}
+        for w in weeks
+    ]
+    return days, moved
+
+
+def shift_table(text: str, days: int, today: date) -> str:
+    """A tabela do cronograma com as datas de cada semana andando `days` dias, no lugar: só a célula
+    das datas muda (o número, o foco, a entrega, os links e as outras colunas ficam como estão). O
+    `inicio` do frontmatter já deve ter andado (é dele o ano das datas curtas)."""
+    table = plan_table(text, today)
+    if table is None or days <= 0:
+        return text
+    step = timedelta(days=days)
+    old = [w for _c, w in table.rows if w is not None]
+    wanted = [((date.fromisoformat(w["inicio"]) + step).isoformat(), (date.fromisoformat(w["fim"]) + step).isoformat()) for w in old]
+    short = bool(old) and not any(_DATE_FULL.search(cells[table.dates]) for cells, w in table.rows if w is not None)
+    for attempt in ((True, False) if short else (False,)):
+        lines = text.split("\n")
+        k = 0
+        for offset, (cells, week) in enumerate(table.rows):
+            if week is None:
+                continue
+            start, end = wanted[k]
+            k += 1
+            row = list(cells)
+            row[table.dates] = _dates_text({"inicio": start, "fim": end}, attempt)
+            lines[table.start + 2 + offset] = _row(row)
+        new = "\n".join(lines)
+        if [(w["inicio"], w["fim"]) for w in parse_plan(new, today)] == wanted:
+            return new
+    return new
+
+
+def history_note(plan: str, title: str, today: date, rows: list[dict], schedule: list[str], minutes: float, period: tuple[str, str], moved: tuple[str, str] | None) -> str:
+    """A nota de histórico do reinício: o que havia no plano antes de zerar."""
+    answered = sum(len(r["respostas"]) for r in rows)
+    asked = sum(len(r["perguntas"]) for r in rows)
+    lines = [
+        "---",
+        "tipo: historico",
+        f'projeto: "[[{plan}]]"',
+        f"data: {today.isoformat()}",
+        "tags: [estudo, plano-de-estudos, historico]",
+        "---",
+        "",
+        f"# 🗄️ {title}",
+        "",
+        "> [!info] O progresso de antes do reinício",
+        f"> O plano [[{plan}]] foi reiniciado do zero pela {WHO} em {today.isoformat()}. Esta nota guarda o que havia antes: "
+        "o domínio e as respostas de cada conceito, as perguntas do agente e o cronograma. Os conceitos continuam no plano, sem progresso.",
+        "",
+        "## 📊 Resumo",
+        "",
+        f"- Período antes: {period[0] or '?'} a {period[1] or '?'}" + (f" · agora: {moved[0]} a {moved[1]}" if moved else " (as datas ficaram)"),
+        f"- Conceitos: {len(rows)} · estudados: {sum(1 for r in rows if r['estudado'])}",
+        f"- Respostas registradas: {answered} · perguntas do agente: {asked}",
+        f"- Pomodoro no plano até o reinício: {minutes:g} min",
+        "",
+        "## 🧠 Conceitos",
+        "",
+    ]
+    if rows:
+        lines += ["| Conceito | Domínio | Acertos | Erros | Confiança média | Calibração | Próxima revisão |", "|---|---|---|---|---|---|---|"]
+        for r in rows:
+            m = r["meta"]
+            lines.append(_row([f"[[{r['titulo']}]]", m.get("dominio", "0") or "0", m.get("acertos", "0") or "0", m.get("erros", "0") or "0",
+                               m.get("confianca_media", "0") or "0", m.get("calibracao", "0") or "0", m.get("proxima_revisao", "") or "—"]))  # fmt: skip
+    else:
+        lines.append("Nenhum conceito no mapa.")
+    lines += ["", "## ✍️ Respostas", ""]
+    with_answers = [r for r in rows if r["respostas"]]
+    if not with_answers:
+        lines.append("Nenhuma resposta registrada.")
+    for r in with_answers:
+        lines += [f"### [[{r['titulo']}]]", *r["respostas"], ""]
+    lines += ["", "## ❓ Perguntas", ""]
+    with_questions = [r for r in rows if r["perguntas"]]
+    if not with_questions:
+        lines.append("Nenhuma pergunta do agente.")
+    for r in with_questions:
+        lines.append(f"### [[{r['titulo']}]]")
+        for block in r["perguntas"]:
+            lines += [block, ""]
+    lines += ["", "## 🗓️ Cronograma de antes", ""]
+    lines += schedule or ["Sem a tabela do cronograma."]
+    lines.append("")
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
+
+
 # --- os planos ---------------------------------------------------------------------------
 
 
@@ -442,12 +621,16 @@ class StudyPlans:
             "semanas": len(weeks),
             "semanas_com_foco": sum(1 for w in weeks if w["foco"]),
             "semana_atual": {k: week[k] for k in ("numero", "inicio", "fim", "foco", "entrega")} if week else None,
+            # v1.8.0: o dia do último reinício (vazio = nunca reiniciado).
+            "reiniciado": meta.get(RESET_KEY, "").strip(),
         }
         if detail:
             concepts = self.study_map.bound(note.name).concepts()
             info["objetivo"] = goal_of(split_frontmatter(text)[1])
             info["conceitos"] = len(concepts)
             info["vencidos"] = sum(1 for c in concepts if c.vencido)
+            # v1.8.0: os conceitos com algum progresso (resposta registrada ou domínio marcado).
+            info["estudados"] = sum(1 for c in concepts if c.acertos + c.erros or c.dominio)
         return info
 
     def list(self, detail: bool = True) -> list[dict]:
@@ -590,6 +773,101 @@ class StudyPlans:
                 write_atomic(note.path, _with_newline(new))
         return self.get(note.name)
 
+    def _history_path(self, note: ProjectNote, today: date) -> tuple[str, Path]:
+        """(título, caminho) da nota de histórico: o título é único no vault (o identificador)."""
+        folder = note.path.parent / HISTORY_DIR
+        taken = {fold(p.stem) for p in iter_notes(self.vault.root)}
+        base = f"{note.name} reiniciado em {today.isoformat()}"
+        title, n = base, 2
+        while fold(title) in taken:
+            title = f"{base} ({n})"
+            n += 1
+        return title, folder / f"{title}.md"
+
+    def reset(self, name: str, *, recomecar: bool = True, minutos: float = 0.0) -> dict:
+        """Reiniciar: o plano volta ao início, sem progresso (as regras estão no topo do módulo).
+
+        `minutos` é o Pomodoro do plano até agora (o núcleo sabe; vai só para a nota de histórico)."""
+        today = self._today()
+        with self._lock:
+            note = self._need(name)
+            text = note.path.read_text(encoding="utf-8")
+            meta = note.meta
+            mapa = self.study_map.bound(note.name)
+            folder = note.path.parent / "conceitos"
+            # 1. O que havia: cada conceito com o frontmatter, as respostas e as perguntas.
+            rows: list[dict] = []
+            new_texts: list[tuple[Path, str]] = []
+            with mapa._lock:
+                paths = sorted((p for p in folder.glob("*.md") if not p.name.startswith(".")), key=lambda p: fold(p.stem)) if folder.is_dir() else []
+                for path in paths:
+                    try:
+                        raw = path.read_text(encoding="utf-8")
+                    except (OSError, UnicodeDecodeError):
+                        continue
+                    concept_meta = split_frontmatter(raw)[0]
+                    zeroed, answers, questions = zero_concept(raw, today)
+                    studied = bool(answers) or any((concept_meta.get(k, "0").strip() or "0") not in ("0", "0.0") for k in ("dominio", "acertos", "erros"))
+                    rows.append({"titulo": path.stem, "meta": concept_meta, "respostas": answers, "perguntas": questions, "estudado": studied})
+                    if zeroed != raw:
+                        new_texts.append((path, zeroed))
+                # 2. O cronograma: a tabela de antes (crua) e as semanas andando até a de hoje.
+                table = plan_table(text, today)
+                schedule = text.split("\n")[table.start : table.end] if table is not None else []
+                period = (meta.get("inicio", "").strip(), meta.get("prazo", "").strip())
+                new = text
+                moved: tuple[str, str] | None = None
+                if recomecar:
+                    weeks = parse_plan(text, today)
+                    days, shifted = shift_weeks(weeks, today)
+                    first = shifted[0]["inicio"] if shifted else today.isoformat()
+                    if not weeks:
+                        try:
+                            start = parse_day(period[0], "início do plano")
+                            days = ((today - start).days // 7) * 7
+                        except PlanError:
+                            days = 0
+                    if days > 0:
+                        step = timedelta(days=days)
+                        dates = []
+                        for key, value in (("inicio", period[0]), ("prazo", period[1])):
+                            try:
+                                value = (parse_day(value, key) + step).isoformat()
+                                new = set_frontmatter(new, key, value)
+                            except PlanError:
+                                pass
+                            dates.append(value)
+                        new = shift_table(new, days, today)
+                        moved = (dates[0], dates[1])
+                        if not shifted:
+                            first = dates[0]  # sem a tabela, o plano recomeça no início que andou
+                # 3. A nota de histórico, antes de mexer em qualquer coisa.
+                title, history = self._history_path(note, today)
+                history.parent.mkdir(parents=True, exist_ok=True)
+                write_atomic(history, history_note(note.name, title, today, rows, schedule, round(float(minutos or 0), 1), period, moved))
+                self._keep_version(note, text)
+                # 4. Os conceitos zerados e a nota do plano com o reinício.
+                for path, zeroed in new_texts:
+                    write_atomic(path, zeroed)
+            new = set_frontmatter(new, RESET_KEY, today.isoformat())
+            studied = sum(1 for r in rows if r["estudado"])
+            detail = f"{len(rows)} conceito{'s' if len(rows) != 1 else ''} sem progresso"
+            if moved:
+                detail += f", semana 1 do cronograma recomeçando em {first}"
+            new = self._log(self._touch(new), f"- Plano de estudos reiniciado do zero pela {WHO} ({detail}); o progresso de antes está em [[{title}]].")
+            write_atomic(note.path, _with_newline(new))
+        return {
+            "nome": note.name,
+            "historico": self.vault.rel(history),
+            "historico_titulo": title,
+            "conceitos": len(rows),
+            "estudados": studied,
+            "respostas": sum(len(r["respostas"]) for r in rows),
+            "perguntas": sum(len(r["perguntas"]) for r in rows),
+            "datas": {"de": list(period), "para": list(moved)} if moved else None,
+            "plano": self.get(note.name),
+        }
+
     def archive(self, name: str) -> dict:
         """Excluir: a pasta do plano vai inteira para 04-ARQUIVO (o vault não apaga nota)."""
         with self._lock:
@@ -641,6 +919,8 @@ def describe(plan: dict) -> str:
         parts.append(f"tema {plan['tema']}")
     if plan.get("inicio") or plan.get("fim"):
         parts.append(f"{plan.get('inicio') or '?'} a {plan.get('fim') or '?'}")
+    if plan.get("reiniciado"):
+        parts.append(f"reiniciado do zero em {plan['reiniciado']} (comece do início)")
     week = plan.get("semana_atual")
     parts.append(f"semana {week['numero']}: {week['foco'] or 'sem foco escrito'}" if week else "fora do cronograma hoje")
     return " · ".join(parts)

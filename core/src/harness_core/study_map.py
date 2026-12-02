@@ -686,6 +686,17 @@ class StudyMap:
         rest = [name for name in others if name != project]
         if rest:
             line += f" Outros planos ativos: {', '.join(f'«{n}»' for n in rest)} (não registre neles o que for deste)."
+        # v1.8.0: plano reiniciado começa do início, mesmo que o agente lembre de conversas de antes.
+        try:
+            restarted = self.project_note().meta.get("reiniciado", "").strip()
+        except (StudyError, OSError):
+            restarted = ""
+        if restarted:
+            line += (
+                f" O Pedro reiniciou este plano do zero em {restarted}: trate como recém-iniciado. O que você lembrar dele de antes "
+                "(conversas, conceitos, respostas, a semana em que paramos) não vale mais; comece da semana de hoje no cronograma "
+                "e do mapa de agora (estudo_plano e estudo_conceitos), sem retomar de onde parou."
+            )
         return line
 
     def _planning_prompt(self) -> str:

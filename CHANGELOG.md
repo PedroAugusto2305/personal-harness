@@ -35,6 +35,17 @@ A tarefa do kanban (id 6f1ba88d) pediu um terminal em que todo texto enviado che
 - **O clique direito não mexe mais no que já existia:** no terminal do agente e na conversa ele não joga mais o foco para a barra (só o clique comum faz isso), e o arrasto de abas e cartões continua só no botão esquerdo.
 - **Fora do menu:** o editor de código (Monaco) continua com o menu dele, e o navegador embutido com o do site.
 
+### Reiniciar um plano de estudos do zero
+
+- **Reiniciar plano** na aba Planos do Estudo: cada cartão ganhou o **reiniciar**, ao lado do excluir, para estudar o plano de novo do zero sem excluir e criar outra vez. Vale para plano em andamento, parado, desativado ou que ainda não começou.
+- **Pede confirmação** dizendo o que some e o que fica; Cancelar (ou Esc) não muda nada.
+- **Some do plano:** o progresso de cada conceito (domínio, respostas registradas, confiança, calibração e revisões marcadas), as perguntas do agente nas notas dos conceitos, os minutos do Pomodoro contados no plano (o dia, a sequência e a nota do dia continuam com eles) e as conversas de estudo abertas do plano, que são encerradas.
+- **Fica:** o nome, o tema, o objetivo, o foco e a entrega de cada semana, o estado, o foco e as notas dos conceitos, com o resumo e os relacionados (o título é o identificador no Brain: arquivar os conceitos faria cada um nascer duplicado quando você estudar de novo).
+- **Nada é apagado:** antes de zerar, o que havia vai para a nota `historico/<Plano> reiniciado em AAAA-MM-DD.md` na pasta do plano (a tabela de cada conceito, as respostas, as perguntas, os minutos e o cronograma de antes), e a nota do plano inteira vai para `~/.harness/estudo/versoes/`. O aviso depois do reinício abre o histórico.
+- **O cronograma recomeça nesta semana** (opção marcada na confirmação, quando o plano já passou da semana 1): as semanas andam semanas inteiras até a semana 1 ser a de hoje, com o mesmo foco, a mesma entrega e o mesmo dia da semana; só a célula das datas muda, e o início e o fim do plano andam junto. Desmarcada, as datas ficam.
+- **O agente de estudo começa do início:** a nota do plano ganha `reiniciado:` e a linha no Log, e toda sessão nova do plano leva no papel de sistema que ele foi reiniciado e que o que o agente lembrar de antes não vale. O `estudo_plano` também avisa.
+- **O cartão mostra o progresso:** quantos conceitos já foram estudados ("nenhum estudado" depois do reinício) e a marca "reiniciado" com o dia. Só a janela reinicia: um terminal (o `metis` ou um agente) recebe 403, como no excluir.
+
 ## v1.7.0 · a barra da conversa com modelo, força e a prévia dos anexos
 
 - **Modelo e força na barra.** A barra do Claude e do Codex ganhou, no jeito do campo do Codex, dois botões na linha de baixo: o modelo (Padrão da CLI, Fable, Opus, Sonnet e Haiku no Claude; no Codex, os modelos que o próprio Codex lista para a sua conta) e a força do raciocínio (de Baixa a Máxima; no Codex, só as que o modelo escolhido aceita, Ultra inclusive). Os botões mostram o que vale agora: a escolha da conversa, ou o que a CLI informa (o Claude manda o modelo e a força na statusline), ou o padrão do config do Codex.

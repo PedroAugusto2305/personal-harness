@@ -78,6 +78,7 @@ import type {
   StudyPlan,
   StudyPlanDraft,
   StudyPlanInfo,
+  StudyPlanResetResult,
   StudySessionKind,
   StudyNotebookChoice,
   Notebook,
@@ -1112,6 +1113,11 @@ export class CoreClient {
   /** Excluir arquiva a pasta do plano em 04-ARQUIVO no Brain (nada é apagado). */
   deleteStudyPlan(nome: string): Promise<{ nome: string; de: string; para: string; notas: number; conceitos: number }> {
     return this.request("DELETE", `/estudo/planos/${encodeURIComponent(nome)}`);
+  }
+
+  /** v1.8.0: o plano volta ao início, sem progresso; o de antes vai para a nota de histórico do plano. */
+  resetStudyPlan(nome: string, recomecar: boolean): Promise<StudyPlanResetResult> {
+    return this.request("POST", `/estudo/planos/${encodeURIComponent(nome)}/reiniciar`, { recomecar });
   }
 
   setStudyFocus(plano: string): Promise<{ foco: string }> {

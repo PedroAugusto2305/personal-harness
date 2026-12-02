@@ -475,6 +475,11 @@ class StudyPlanSchedule(BaseModel):
     semanas: list[StudyPlanWeek] = Field(default_factory=list, max_length=106)
 
 
+class StudyPlanReset(BaseModel):
+    #: v1.8.0: o cronograma anda até a semana 1 ser a de hoje (falso: as datas ficam).
+    recomecar: bool = True
+
+
 class StudyFocus(BaseModel):
     plano: str = Field(min_length=1, max_length=120)
 
@@ -3998,12 +4003,17 @@ def create_app(
         except (StudyError, VaultError, OSError) as exc:
             raise study_fail(exc) from exc
 
+    def plan_sessions(name: str) -> list[str]:
+        """v1.8.0: as conversas de estudo abertas que são deste plano."""
+        return [sid for sid, plan in list(study_session_plans.items()) if plan == name and manager.get(sid) is not None]
+
     @app.get("/estudo/planos", dependencies=[Depends(require_token)])
     def study_plans_list() -> dict:
         plans = plan_call(study_plans.list)
         minutes = study.summary().get("por_plano", {})
         for plan in plans:
             plan["minutos_semana"] = round(minutes.get(plan["nome"], 0), 1)
+            plan["conversas"] = len(plan_sessions(plan["nome"]))
         return {"planos": plans, "foco": plan_call(study_plans.focus) or ""}
 
     @app.post("/estudo/planos", dependencies=[Depends(require_token)], status_code=201)
@@ -4014,7 +4024,9 @@ def create_app(
 
     @app.get("/estudo/planos/{nome}", dependencies=[Depends(require_token)])
     def study_plan_get(nome: str) -> dict:
-        return plan_call(study_plans.get, nome)
+        plan = plan_call(study_plans.get, nome)
+        plan["conversas"] = len(plan_sessions(plan["nome"]))
+        return plan
 
     @app.patch("/estudo/planos/{nome}", dependencies=[Depends(require_token)])
     def study_plan_patch(nome: str, body: StudyPlanPatch) -> dict:
@@ -4046,6 +4058,31 @@ def create_app(
             if plan == result["nome"]:
                 study_session_plans.pop(session_id, None)
         plan_changed(result["nome"])
+        return result
+
+    @app.post("/estudo/planos/{nome}/reiniciar", dependencies=[Depends(require_token)])
+    async def study_plan_reset(nome: str, body: StudyPlanReset, x_harness_session: str | None = Header(default=None)) -> dict:
+        """v1.8.0: o plano volta ao início, sem progresso (as regras estão em study_plans.py). Só pela
+        janela, como excluir: um terminal (comando metis ou agente) não zera o estudo do Pedro.
+
+        Além da nota e dos conceitos: os blocos do Pomodoro de antes saem da conta do plano e as
+        conversas de estudo abertas dele são encerradas, para o agente não retomar de onde parou."""
+        if x_harness_session:
+            raise HTTPException(status_code=403, detail="só o Pedro reinicia plano de estudos, pela janela da MÊTIS")
+        note = plan_call(study_plans._need, nome)
+        minutes = study.plan_minutes(note.name)
+        result = plan_call(study_plans.reset, note.name, recomecar=body.recomecar, minutos=minutes)
+        study.reset_plan(result["nome"])
+        closed = 0
+        for session_id in plan_sessions(result["nome"]):
+            study_session_plans.pop(session_id, None)
+            if await manager.close(session_id):
+                closed += 1
+        result["minutos"] = minutes
+        result["conversas_encerradas"] = closed
+        result["plano"]["conversas"] = 0
+        plan_changed(result["nome"])
+        manager.events.publish({"type": "study", "summary": study.summary()})
         return result
 
     @app.put("/estudo/foco", dependencies=[Depends(require_token)])
