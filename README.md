@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.12.0)
+## O que já faz (v1.13.0)
+
+**Na 1.13.0:** os agentes ganharam **efeitos vivos** no parado. A tela desenha raios que estalam em volta do corpo e saem da arma, aura que pulsa, faíscas que sobem e brilho que faz piscar o que a pintura tem de aceso, seguindo o contorno da sprite e o estado do agente, sem gastar desenho do plano. No estúdio, a seção Efeitos vivos escolhe os efeitos, a cor e a força, e "Usar esta" num pedido com raio, fogo, aura ou magia já liga os que combinam.
 
 **Na 1.12.0:** a criação da sprite ganhou a tela inteira ao lado do formulário. Ela tem um palco grande, que compara com a sprite atual e mostra o Templo de dia ou de noite, a galeria dos rascunhos guardados e o chat em altura cheia. O chat parte da sprite atual, de um rascunho ou do zero, sai em 1 a 3 versões, aceita imagens de referência e sugestões por tema, e cancela no meio. Os agentes ganharam **poses por estado** (trabalhando, esperando você, dormindo, comemorando e com erro), pintadas pelo GPT numa folha só a partir da sprite atual; a Casa troca a pose conforme o estado. `metis sprites poses` pinta as de vários agentes de uma vez.
 
