@@ -2,7 +2,9 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## Próxima versão (ainda sem número) · a aba Projetos, com roadmap e projeto novo
+## Próxima versão (ainda sem número) · a aba Projetos, com roadmap e projeto novo, e a sprite inteira na criação de agentes
+
+A próxima versão junta duas tarefas do kanban feitas em paralelo pelo lote 17f40f84, cada uma na sua worktree a partir da 1.9.0.
 
 ### A aba Projetos
 
@@ -13,6 +15,14 @@ A tarefa do kanban (id 806ad96e) pediu um lugar próprio para o roadmap de cada 
 - **Projeto novo** pela aba: nome, objetivo, estágio e o código (só no Brain, um repositório novo na pasta de projetos da MÊTIS ou uma pasta que já existe). Nasce a pasta no Brain com a nota pelo modelo do vault (`_templates/T-projeto.md`), o roadmap ligado e o kanban (a seção Próximas ações, vazia, sem o `- [ ]` em branco do modelo); com código, o repositório entra nos Projetos da barra e no `diretorio:` da nota. O "Criar um projeto novo" do Adicionar projeto leva para cá; a pasta só com git continua lá, como "Só uma pasta com git".
 - **Agentes do projeto:** o gerente de projetos (propõe quais próximos passos e ideias viram tarefa e só lança as que você aprovar) e o arquiteto de sistemas (escreve a Documentação com o desenho do sistema e as decisões em aberto). Cada papel usa um agente da galeria, escolhido no cartão do papel (o padrão é o Gerente de Projetos e o Dédalo, guardado em `projetos_agentes` nos ajustes). O Acionar abre o agente na pasta do código (ou no Brain, sem pasta), com o pedido na barra de entrada para você revisar e mandar.
 - **O kanban não mudou:** as tarefas continuam na seção Próximas ações da nota do projeto, e os projetos e kanbans de antes funcionam como antes.
+
+### A sprite inteira na criação de agentes
+
+A tarefa do kanban (id 6ab9abc5) pediu a sprite do agente mais visível na aba de criação de agentes. Ela aparecia a 120 px fixos num quadro de 180 px, com os pixels esticados numa escala quebrada (de 1,3× a 2,2×, um pixel mais largo que o vizinho), pequena demais para ver o personagem.
+
+- **Palco da sprite** (`SpriteStage`, em `AgentSprite.tsx`): mede o espaço e usa a maior escala inteira de pixel que cabe, com a figura inteira, centrada e apoiada no chão. Refaz a conta ao redimensionar a janela ou passar para outra tela. Se a escala inteira deixar a sprite com menos de 75% do espaço (tela 1× ou espaço apertado), ela ocupa o espaço todo, com os pixels marcados a partir de 1,5× e suave abaixo disso.
+- **O palco acompanha a janela:** de 200 a 320 px de altura, com o brilho da cor do agente e uma sombra no chão. O busto padrão, de quem ainda não tem sprite, ocupa 60% do palco.
+- **A sprite escolhida no chat** para um agente novo já aparece no palco com o movimento parado (a escolha guarda o trabalho inteiro, com os quadros), e as prévias do chat da sprite seguem a mesma regra.
 
 ## v1.9.0 · a interface nova, a MÊTIS sem o Orca e o Maestri, e o lote na coluna Auto
 
