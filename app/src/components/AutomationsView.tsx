@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
 import { shortPath } from "../lib/format";
-import type { Agent, AutoCatalog, AutoDetail, AutoEdge, AutoFlow, AutoProposal, AutoRun, AutoRunStatus, AutoRunSummary, AutoSummary, AutoTrigger, ConnectorAccount, CoreEvent } from "../types";
+import type { Agent, AutoCatalog, AutoDetail, AutoEdge, AutoFlow, AutoProposal, AutoRun, AutoRunStatus, AutoRunSummary, AutoStrategy, AutoSummary, AutoTrigger, ConnectorAccount, CoreEvent } from "../types";
 import "./automations.css";
 import { Canvas, type CanvasApi } from "./automations/Canvas";
 import { Drawer, type StepDraft } from "./automations/Drawer";
@@ -20,7 +20,6 @@ import {
   RUN_LABEL,
   S,
   TRIGGER,
-  accountElem,
   collides,
   compact,
   duration,
@@ -35,7 +34,8 @@ import {
   uniqueTitle,
   when,
 } from "./automations/model";
-import { type DataMode, ElemMark } from "./automations/parts";
+import { type DataMode } from "./automations/parts";
+import { AF, STRATEGY_ICON } from "./automations/icons";
 import { StepPanel } from "./automations/StepPanel";
 import { CreateDialog, ProposalBanner, type CreateWay } from "./automations/Proposal";
 
@@ -80,6 +80,26 @@ const TEST_END: Record<AutoRunStatus, string> = {
 };
 
 const stateOf = (a: AutoSummary) => (a.erro ? "erro" : a.ativa ? "ativa" : a.publicada == null ? "rascunho" : "pausada");
+
+/** O ícone do item da lista: como ela começa. */
+const TRIGGER_ICON: Record<string, string> = {
+  manual: ICON.handPointing,
+  agendado: ICON.clock,
+  evento: ICON.bolt,
+  sondagem: AF.arrowsClockwise,
+};
+
+/** O ponto à direita do item: rodando, com erro, ativa, pausada ou rascunho. */
+const dotOf = (a: AutoSummary) =>
+  a.ultima?.status === "rodando" ? "rodando" : a.erro || a.ultima?.status === "erro" ? "erro" : stateOf(a);
+
+const DOT_LABEL: Record<string, string> = {
+  rodando: "rodando agora",
+  erro: "com erro",
+  ativa: "ativa: roda sozinha",
+  pausada: "pausada",
+  rascunho: "rascunho, nunca publicada",
+};
 
 /** Primeiro ramo livre de uma condição (sim, depois não). */
 const freeBranch = (flow: AutoFlow, id: string): Ramo => (flow.ligacoes.some((e) => e.de === id && e.ramo === "sim") ? "não" : "sim");
@@ -353,6 +373,20 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
   const [proposal, setProposal] = useState<{ for: string; data: AutoProposal } | null>(null);
   const [tweak, setTweak] = useState<string | null>(null);
   const [proposing, setProposing] = useState(false);
+  // v1.9.0: as estratégias prontas aparecem na lista; clicar abre a janela com ela marcada.
+  const [strategies, setStrategies] = useState<AutoStrategy[] | null>(null);
+  const [strategyPick, setStrategyPick] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (!client) return;
+    let alive = true;
+    void client
+      .strategies()
+      .then((answer) => alive && setStrategies(answer.estrategias))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [client]);
 
   const edit = (change: Change) => {
     const base = draftRef.current;
@@ -574,6 +608,16 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
       void loadRuns(currentId);
       onToast(`Rodando a v${detail?.publicada} de verdade. Acompanhe em Execuções.`);
     });
+
+  /** Uma execução da faixa de baixo: abre em Execuções. */
+  const openRun = (id: number) => {
+    setMode("runs");
+    setPanelId(null);
+    setDrawer(null);
+    setSelectedId(null);
+    setConfirm(null);
+    setRunId(id);
+  };
 
   const copyToEditor = (run: AutoRun) =>
     act("copiar", async () => {
@@ -817,7 +861,7 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
           importar do n8n
         </button>
         ,{" "}
-        <button type="button" className="link-btn" onClick={() => setCreateWay("estrategia")}>
+        <button type="button" className="link-btn" onClick={() => (setStrategyPick(undefined), setCreateWay("estrategia"))}>
           estratégia de agentes
         </button>
       </div>
@@ -910,12 +954,26 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
   };
 
   const renderList = () => (
-    <aside className="af-list">
+    <aside className="af-list" aria-label="Lista de automações">
       <header className="af-list-head">
-        <span className="af-caps">Automações</span>
-        <button type="button" className="icon-btn" title="Nova automação" aria-label="Nova automação" onClick={() => setCreating((c) => (c === null ? "" : null))}>
-          <Icon d={ICON.plus} size={15} />
-        </button>
+        <h1 className="screen-title">Automações</h1>
+        <div className="af-list-actions">
+          <button
+            type="button"
+            className="af-new"
+            aria-expanded={creating !== null}
+            title="Nova automação, com nome"
+            onClick={() => setCreating((c) => (c === null ? "" : null))}
+          >
+            <Icon d={ICON.plus} size={15} />
+            Nova
+          </button>
+          <button type="button" className="af-describe" title="Descrever numa frase: o Claude propõe o desenho" onClick={() => setCreateWay("frase")}>
+            <Icon d={AF.magicWand} size={16} />
+            Descrever
+          </button>
+        </div>
+        {creating !== null && createForm}
       </header>
       <div className="af-items">
         {listError && (
@@ -929,54 +987,80 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
         {list === null && !listError && <p className="small af-list-note">Carregando…</p>}
         {list?.map((a) => {
           const st = stateOf(a);
+          const dot = dotOf(a);
           const last = a.ultima;
+          const tip = [
+            st === "erro" ? "não abre (YAML com erro)" : DOT_LABEL[st],
+            last ? `última: ${when(last.started)}, ${last.status === "rodando" ? "rodando" : RUN_LABEL[last.status]}` : "",
+            a.conectores.length ? `usa ${a.conectores.join(", ")}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ");
           return (
-            <button key={a.id} type="button" className="af-item" aria-current={a.id === currentId ? "true" : undefined} onClick={() => void choose(a.id)}>
-              <span className="af-item-name">{a.id === currentId && draft ? draft.nome : a.nome}</span>
-              <span className="af-item-icons">
-                <span className="af-mini-trigger">
-                  <Icon d={P.bolt} size={10} strokeWidth={2} />
+            <button key={a.id} type="button" className="af-item" aria-current={a.id === currentId ? "true" : undefined} title={tip} onClick={() => void choose(a.id)}>
+              <span className="af-item-icon">
+                <Icon d={TRIGGER_ICON[a.gatilho?.tipo ?? "manual"] ?? ICON.flow} size={17} />
+              </span>
+              <span className="af-item-text">
+                <span className="af-item-name" data-state={st}>
+                  {a.id === currentId && draft ? draft.nome : a.nome}
                 </span>
-                {a.conectores.slice(0, 4).map((c) => {
-                  const elem = accountElem(c);
-                  return (
-                    <span key={c} className="af-mini-elem mono" title={c} style={{ color: elem.color }}>
-                      {elem.metis ? <ElemMark elem={elem} size={9} /> : elem.mono}
+                <span className="af-item-sub mono">
+                  {a.erro ? "não abre" : triggerWhen(a.gatilho)}
+                  {last && (
+                    <span className="af-item-last" data-status={last.status}>
+                      {" "}
+                      · {when(last.started)}
                     </span>
-                  );
-                })}
-                <span className="af-item-when mono">{a.erro ? "" : triggerWhen(a.gatilho)}</span>
+                  )}
+                </span>
               </span>
-              <span className="af-item-meta mono">
-                <span className="dot" data-state={st} />
-                {st === "erro" ? "não abre" : st}
-                {last && (
-                  <span className="af-item-last" data-status={last.status}>
-                    {" "}
-                    · {when(last.started)} {last.status === "ok" ? "✓" : last.status === "erro" ? "✕" : last.status === "rodando" ? "…" : "·"}
-                  </span>
-                )}
-              </span>
+              <span className="af-item-dot" data-state={dot} aria-label={DOT_LABEL[dot] ?? dot} />
             </button>
           );
         })}
-      </div>
-      <footer className="af-list-foot">
-        {creating !== null ? (
-          createForm
-        ) : (
-          <button type="button" className="btn" onClick={() => setCreating("")}>
-            <Icon d={ICON.plus} size={12} strokeWidth={2.2} /> Nova automação
-          </button>
+        {strategies && strategies.length > 0 && (
+          <>
+            <span className="af-caps af-list-sec">Estratégias prontas</span>
+            {strategies.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="af-strategy-item"
+                title={s.descricao}
+                onClick={() => {
+                  setStrategyPick(s.id);
+                  setCreateWay("estrategia");
+                }}
+              >
+                <Icon d={STRATEGY_ICON[s.id] ?? AF.path} size={16} />
+                <span>{s.nome}</span>
+              </button>
+            ))}
+          </>
         )}
-      </footer>
+      </div>
     </aside>
+  );
+
+  const dialog = createWay && client && (
+    <CreateDialog
+      client={client}
+      way={createWay}
+      mcpAccounts={mcpAccounts ?? []}
+      onWay={setCreateWay}
+      onClose={() => setCreateWay(null)}
+      onProposal={createWithProposal}
+      onCreated={createdFromStrategy}
+      strategy={strategyPick}
+    />
   );
 
   if (list && list.length === 0) {
     return (
       <div className="af-screen">
         {renderList()}
+        {dialog}
         <section className="af-main af-welcome">
           <div>
             <h2>Automações</h2>
@@ -1043,26 +1127,38 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
             </button>
           </div>
         )}
-        <div className="af-dock-row">
-          {running && liveRun ? (
-            <button type="button" className="af-go" data-stop="true" onClick={() => void stop(liveRun.id)}>
-              <Icon d={P.stop} size={12} strokeWidth={2} /> Parar · {doneCount} de {stepCount + 1}
-            </button>
-          ) : (
-            <button type="button" className="af-go" disabled={busy === "testar"} onClick={() => void testAll()} title="Roda o rascunho agora; o que fala com outras pessoas vira ensaio">
-              <Icon d={P.play} size={13} strokeWidth={2} /> {busy === "testar" ? "Começando…" : "Testar automação"}
-            </button>
+        {/* A faixa de execuções do protótipo: as últimas, o teste de agora e as duas ações da publicada. */}
+        <div className="af-strip">
+          <span className="af-caps">Execuções</span>
+          {running && liveRun && (
+            <span className="af-strip-live mono">
+              <span className="af-run-dot" data-status="rodando" />
+              testando · {doneCount} de {stepCount + 1}
+            </span>
           )}
           {liveRun && liveRun.status === "ok" && !running && (
-            <span className="af-dock-note small">
+            <span className="af-dock-note mono">
               teste ok · {duration(liveRun.ended && liveRun.started ? liveRun.ended - liveRun.started : null)}
               <button type="button" className="link-btn" onClick={() => setLiveId(null)}>
                 limpar
               </button>
             </span>
           )}
+          {tweak === null && (
+            <span className="af-strip-runs">
+              {runs.slice(0, 4).map((r) => (
+                <button key={r.id} type="button" className="af-strip-run mono" title={`#${r.id} · ${r.mode === "teste" ? "teste" : "produção"} · ${r.origem}`} onClick={() => openRun(r.id)}>
+                  <span className="af-run-dot" data-status={r.status} />
+                  {when(r.started)} · {r.status === "rodando" ? "rodando" : r.status === "ok" ? duration(r.ended ? r.ended - r.started : null) : RUN_LABEL[r.status]}
+                </button>
+              ))}
+              {runs.length === 0 && !liveRun && <span className="af-strip-empty">nenhuma ainda</span>}
+            </span>
+          )}
+          <span className="af-spacer" />
           {tweak === null ? (
-            <button type="button" className="af-go" data-secondary="true" onClick={() => setTweak("")} title="O Claude muda o desenho a partir de uma frase; você vê antes de aplicar">
+            <button type="button" className="af-strip-btn" data-accent="true" onClick={() => setTweak("")} title="O Claude muda o desenho a partir de uma frase; você vê antes de aplicar">
+              <Icon d={AF.magicWand} size={14} />
               Ajustar por frase
             </button>
           ) : (
@@ -1084,12 +1180,15 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
               <button type="submit" className="btn" disabled={proposing || !tweak.trim()}>
                 {proposing ? "Pensando…" : "Propor"}
               </button>
+              <button type="button" className="btn" disabled={proposing} onClick={() => setTweak(null)}>
+                Cancelar
+              </button>
             </form>
           )}
-          <span className="af-spacer" />
           {published !== null && (
-            <button type="button" className="af-go" data-secondary="true" disabled={busy === "rodar"} onClick={() => void runPublished()} title="Roda a versão publicada de verdade, agora">
-              <Icon d={P.play} size={12} strokeWidth={2} /> Rodar a publicada agora
+            <button type="button" className="af-strip-btn" disabled={busy === "rodar"} onClick={() => void runPublished()} title="Roda a versão publicada de verdade, agora">
+              <Icon d={ICON.play} size={14} />
+              Rodar a publicada agora
             </button>
           )}
         </div>
@@ -1146,17 +1245,6 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
     </div>
   );
 
-  const dialog = createWay && client && (
-    <CreateDialog
-      client={client}
-      way={createWay}
-      mcpAccounts={mcpAccounts ?? []}
-      onWay={setCreateWay}
-      onClose={() => setCreateWay(null)}
-      onProposal={createWithProposal}
-      onCreated={createdFromStrategy}
-    />
-  );
 
   return (
     <div className="af-screen">
@@ -1185,50 +1273,52 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
                 }
               }}
             />
-            {detail?.ativa && (
-              <span className="chip" data-state="ativa">
-                ativa
-              </span>
-            )}
             {detail && (
-              <button type="button" className="chip af-version" data-state={published === null ? "rascunho" : changed ? "mudou" : "publicada"} onClick={openInfo} title="Versões e diferença">
-                {published === null ? "rascunho" : changed ? `mudou desde a v${published}` : `publicada v${published}`}
+              <button
+                type="button"
+                className="af-version mono"
+                data-state={published === null ? "rascunho" : changed ? "mudou" : "publicada"}
+                onClick={openInfo}
+                title={published === null ? "Rascunho, nunca publicada. Versões e diferença" : changed ? `Mudou desde a v${published}. Versões e diferença` : `Publicada v${published}. Versões e diferença`}
+              >
+                {published === null ? "rascunho" : `v${published}`}
               </button>
             )}
             {draft && (
-              <span className="af-save mono" data-state={save.state} title={save.error}>
+              <span className="af-save" data-state={save.state} title={save.error}>
+                {published !== null && changed ? "mudou · " : ""}
                 {save.state === "erro" ? `não salvo: ${save.error}` : save.state === "salvo" ? "salvo" : "salvando…"}
               </span>
             )}
-          </div>
-          <div className="af-tabs" role="tablist" aria-label="Modo">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={editing}
-              onClick={() => {
-                setMode("editor");
-                setPanelId(null);
-                setConfirm(null);
-              }}
-            >
-              Editor
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!editing}
-              onClick={() => {
-                setMode("runs");
-                setPanelId(null);
-                setDrawer(null);
-                setSelectedId(null);
-                setConfirm(null);
-                if (currentId) void loadRuns(currentId);
-              }}
-            >
-              Execuções {runs.length ? <span className="af-count mono">{runs.length}</span> : null}
-            </button>
+            <div className="af-tabs" role="tablist" aria-label="Modo">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={editing}
+                onClick={() => {
+                  setMode("editor");
+                  setPanelId(null);
+                  setConfirm(null);
+                }}
+              >
+                Editor
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!editing}
+                onClick={() => {
+                  setMode("runs");
+                  setPanelId(null);
+                  setDrawer(null);
+                  setSelectedId(null);
+                  setConfirm(null);
+                  if (currentId) void loadRuns(currentId);
+                }}
+              >
+                Execuções {runs.length ? <span className="af-count mono">{runs.length}</span> : null}
+              </button>
+            </div>
           </div>
           <div className="af-bar-right">
             {confirm === "archive" ? (
@@ -1243,18 +1333,6 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
               </span>
             ) : (
               <>
-                <button type="button" className="btn" disabled={!detail} onClick={openInfo} aria-pressed={infoOpen}>
-                  <Icon d={ICON.info} size={13} strokeWidth={2} /> Detalhes
-                </button>
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={!detail || !changed || !stepCount || busy === "publicar" || save.state === "erro"}
-                  title={save.state === "erro" ? "Corrija o rascunho antes de publicar" : "Grava o rascunho como a versão que roda"}
-                  onClick={() => void publish()}
-                >
-                  {busy === "publicar" ? "Publicando…" : !changed ? "Publicada" : published === null ? "Publicar" : `Publicar v${published + 1}`}
-                </button>
                 <button
                   type="button"
                   className="af-switch"
@@ -1264,17 +1342,43 @@ export function AutomationsView({ client, agents, tick, event, onOpenSession, on
                   title={published === null ? "Publique antes de ativar" : detail?.ativa ? "Pausar" : "Ativar: roda sozinha pelo gatilho"}
                   onClick={() => void toggleActive()}
                 >
-                  <span />
                   {detail?.ativa ? "Ativa" : "Pausada"}
+                  <span />
+                </button>
+                {running && liveRun ? (
+                  <button type="button" className="af-tool" data-stop="true" onClick={() => void stop(liveRun.id)}>
+                    <Icon d={ICON.stop} size={15} /> Parar · {doneCount} de {stepCount + 1}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="af-tool"
+                    disabled={!draft || !stepCount || busy === "testar"}
+                    onClick={() => void testAll()}
+                    title="Roda o rascunho agora; o que fala com outras pessoas vira ensaio"
+                  >
+                    <Icon d={AF.flask} size={16} /> {busy === "testar" ? "Começando…" : "Testar"}
+                  </button>
+                )}
+                <button type="button" className="af-tool" disabled={!detail} onClick={openInfo} aria-pressed={infoOpen} title="Versões, diferença para a publicada e o arquivo">
+                  <Icon d={ICON.history} size={16} /> Detalhes
+                </button>
+                <button
+                  type="button"
+                  className="af-publish"
+                  disabled={!detail || !changed || !stepCount || busy === "publicar" || save.state === "erro"}
+                  title={save.state === "erro" ? "Corrija o rascunho antes de publicar" : "Grava o rascunho como a versão que roda"}
+                  onClick={() => void publish()}
+                >
+                  {busy === "publicar" ? "Publicando…" : !changed ? "Publicada" : published === null ? "Publicar" : `Publicar v${published + 1}`}
                 </button>
                 <button type="button" className="icon-btn" title="Tirar da lista" aria-label="Tirar da lista" disabled={!currentId} onClick={() => setConfirm("archive")}>
-                  <Icon d={ICON.trash} size={14} strokeWidth={1.8} />
+                  <Icon d={ICON.trash} size={15} />
                 </button>
               </>
             )}
           </div>
         </header>
-
         <div className="af-work">
           {!editing && (
             <aside className="af-runlist">

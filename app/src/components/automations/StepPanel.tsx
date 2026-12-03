@@ -1,9 +1,12 @@
 // Painel do passo (dois cliques): Entrada | Parâmetros (e Ajustes) | Saída. A entrada e a saída vêm
 // da execução mostrada (o teste de agora, a escolhida em Execuções ou a última com dados); os
 // parâmetros editam o rascunho. Expressões {{…}} aparecem como peças verdes.
+// v1.9.0 (protótipo aprovado): abre preso à direita do canvas, com Passo | Entrada | Saída em abas;
+// "Expandir" volta às três colunas lado a lado, por cima do canvas.
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ICON, Icon } from "../../icons";
+import { AF } from "./icons";
 import type { CoreClient } from "../../lib/core";
 import { KIND_COLOR } from "../../lib/format";
 import type { Agent, AutoCatalog, AutoFlow, AutoOutputType, AutoRun, AutoStep, AutoTrigger } from "../../types";
@@ -288,6 +291,9 @@ export function StepPanel(props: Props) {
   const step = flow.passos.find((s) => s.id === nodeId) ?? null;
   const kind = isTrigger ? "gatilho" : (step?.tipo ?? "ferramenta");
   const [tab, setTab] = useState<"parametros" | "ajustes">("parametros");
+  /** Preso à direita (uma coluna por vez) ou expandido por cima do canvas (as três lado a lado). */
+  const [wide, setWide] = useState(false);
+  const [pane, setPane] = useState<"passo" | "entrada" | "saida">("passo");
   const [title, setTitle] = useState(step?.titulo ?? "");
   const [titleError, setTitleError] = useState<string | null>(null);
   /** v0.9.8: o Claude escrevendo o código do passo. */
@@ -834,11 +840,8 @@ export function StepPanel(props: Props) {
   const outValue = mine?.saida ?? (pinned && !mine ? step!.fixado : undefined);
 
   return (
-    <div className="af-ndv" onPointerDown={(event) => event.stopPropagation()}>
+    <div className="af-ndv" data-wide={wide ? "true" : "false"} data-pane={pane} onPointerDown={(event) => event.stopPropagation()}>
       <header className="af-ndv-head">
-        <button type="button" className="btn" onClick={props.onClose}>
-          <Icon d={P.back} size={13} strokeWidth={2} /> Canvas
-        </button>
         <span className="af-ndv-icon" style={{ ["--k" as string]: color } as CSSProperties}>
           <Glyph kind={kind} step={step} agents={agents} client={client} size={22} />
         </span>
@@ -868,17 +871,43 @@ export function StepPanel(props: Props) {
             <h3>{step ? step.titulo : triggerTitle(flow.gatilho)}</h3>
           )}
         </div>
-        <span className="mono small af-ndv-sub">{step ? (step.tipo === "ferramenta" ? (step.ferramenta ?? "") : stepSub(step)) : flow.gatilho.tipo}</span>
         <span className="af-spacer" />
-        {step?.desligado && <span className="chip">desligado</span>}
-        {editing && step && (
-          <button type="button" className="btn primary" onClick={() => props.onTestStep(nodeId)} title="Roda só este passo, com as entradas guardadas da última execução">
-            <Icon d={P.play} size={11} strokeWidth={2} /> Testar passo
-          </button>
-        )}
+        <button
+          type="button"
+          className="af-ndv-iconbtn"
+          aria-pressed={wide}
+          title={wide ? "Prender à direita do canvas" : "Expandir: entrada, parâmetros e saída lado a lado"}
+          aria-label={wide ? "Prender à direita" : "Expandir"}
+          onClick={() => setWide((w) => !w)}
+        >
+          <Icon d={wide ? AF.shrink : AF.expand} size={16} />
+        </button>
+        <button type="button" className="af-ndv-iconbtn" title="Voltar ao canvas (Esc)" aria-label="Fechar o painel" onClick={props.onClose}>
+          <Icon d={ICON.close} size={16} />
+        </button>
+        <div className="af-ndv-meta">
+          <span className="mono small af-ndv-sub">{step ? (step.tipo === "ferramenta" ? (step.ferramenta ?? "") : stepSub(step)) : flow.gatilho.tipo}</span>
+          {step?.desligado && <span className="chip">desligado</span>}
+          {editing && step && (
+            <button type="button" className="btn primary" onClick={() => props.onTestStep(nodeId)} title="Roda só este passo, com as entradas guardadas da última execução">
+              <Icon d={ICON.play} size={13} /> Testar passo
+            </button>
+          )}
+        </div>
+        <div className="af-ndv-panes">
+          <Segment
+            value={pane}
+            options={[
+              ["passo", "Passo"],
+              ["entrada", "Entrada"],
+              ["saida", "Saída"],
+            ]}
+            onChange={setPane}
+          />
+        </div>
       </header>
       <div className="af-ndv-body">
-        <section className="af-ndv-col">
+        <section className="af-ndv-col" data-pane="entrada">
           <header>
             <span className="af-caps">Entrada</span>
             <Segment
@@ -924,7 +953,7 @@ export function StepPanel(props: Props) {
           {run && mine && <footer className="small">dados {props.runLabel}</footer>}
         </section>
 
-        <section className="af-ndv-col af-ndv-mid">
+        <section className="af-ndv-col af-ndv-mid" data-pane="passo">
           <header>
             <Segment
               value={tab}
@@ -949,7 +978,7 @@ export function StepPanel(props: Props) {
           </div>
         </section>
 
-        <section className="af-ndv-col">
+        <section className="af-ndv-col" data-pane="saida">
           <header>
             <span className="af-caps">Saída</span>
             <Segment
@@ -1014,6 +1043,17 @@ export function StepPanel(props: Props) {
           {pinned && <footer className="small">fixados: no teste, estes dados substituem a chamada</footer>}
         </section>
       </div>
+      {mine && pane !== "saida" && (
+        <button type="button" className="af-ndv-result" data-step={mine.status} onClick={() => setPane("saida")} title="Ver a saída">
+          <span className="af-io-status mono" data-step={mine.status}>
+            {mine.status === "ok" ? "✓" : mine.status === "erro" ? "✕" : "·"} {STEP_LABEL[mine.status]}
+            {span(mine.started, mine.ended) ? ` · ${span(mine.started, mine.ended)}` : ""}
+          </span>
+          <span className="mono small">
+            {mine.status === "ok" ? `saída: ${itemsLabel(itemsOf(mine))}` : mine.erro ? mine.erro : (mine.nota ?? "")}
+          </span>
+        </button>
+      )}
     </div>
   );
 }

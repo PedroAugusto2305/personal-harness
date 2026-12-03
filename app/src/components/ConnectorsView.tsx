@@ -7,6 +7,9 @@ import type { ActivityItem, Agent, AgentEvent, Approval, ConnectionTest, Connect
 import { AgentFeed, CliMcpCopy, GithubSetup, GoogleSetup, McpSetup, TestResult } from "./ConnectorsExtra";
 import "./connectors.css";
 import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
+import { ICON, Icon, ph } from "../icons";
+import { AgentAvatar } from "./AgentSprite";
 import { ApprovalCard } from "./ApprovalCard";
 
 export { ApprovalCard };
@@ -223,6 +226,12 @@ const SERVICES: { kind: ConnectorAccount["kind"]; label: string; kindLabel: stri
 
 const MODE_LABEL: Record<ToolMode, string> = { livre: "livre", aprovacao: "pede aprovação", desligada: "desligada" };
 
+/** Ícones Phosphor só desta tela. */
+const CX = {
+  plugs: ph("M237.66,18.34a8,8,0,0,0-11.32,0l-52.4,52.41-5.37-5.38a32.05,32.05,0,0,0-45.26,0L100,88.69l-6.34-6.35A8,8,0,0,0,82.34,93.66L88.69,100,65.37,123.31a32,32,0,0,0,0,45.26l5.38,5.37-52.41,52.4a8,8,0,0,0,11.32,11.32l52.4-52.41,5.37,5.38a32,32,0,0,0,45.26,0L156,167.31l6.34,6.35a8,8,0,0,0,11.32-11.32L167.31,156l23.32-23.31a32,32,0,0,0,0-45.26l-5.38-5.37,52.41-52.4A8,8,0,0,0,237.66,18.34Zm-116.29,161a16,16,0,0,1-22.62,0L76.69,157.25a16,16,0,0,1,0-22.62L100,111.31,144.69,156Zm57.94-57.94L156,144.69,111.31,100l23.32-23.31a16,16,0,0,1,22.62,0l22.06,22A16,16,0,0,1,179.31,121.37ZM88.57,35A8,8,0,0,1,103.43,29l8,20A8,8,0,0,1,96.57,55ZM24.57,93A8,8,0,0,1,35,88.57l20,8A8,8,0,0,1,49,111.43l-20-8A8,8,0,0,1,24.57,93ZM231.43,163a8,8,0,0,1-10.4,4.46l-20-8A8,8,0,1,1,207,144.57l20,8A8,8,0,0,1,231.43,163Zm-64,58.06A8,8,0,0,1,152.57,227l-8-20A8,8,0,0,1,159.43,201Z"),
+  bellRinging: ph("M224,71.1a8,8,0,0,1-10.78-3.42,94.13,94.13,0,0,0-33.46-36.91,8,8,0,1,1,8.54-13.54,111.46,111.46,0,0,1,39.12,43.09A8,8,0,0,1,224,71.1ZM35.71,72a8,8,0,0,0,7.1-4.32A94.13,94.13,0,0,1,76.27,30.77a8,8,0,1,0-8.54-13.54A111.46,111.46,0,0,0,28.61,60.32,8,8,0,0,0,35.71,72Zm186.1,103.94A16,16,0,0,1,208,200H167.2a40,40,0,0,1-78.4,0H48a16,16,0,0,1-13.79-24.06C43.22,160.39,48,138.28,48,112a80,80,0,0,1,160,0C208,138.27,212.78,160.38,221.81,175.94ZM150.62,200H105.38a24,24,0,0,0,45.24,0ZM208,184c-10.64-18.27-16-42.49-16-72a64,64,0,0,0-128,0c0,29.52-5.38,53.74-16,72Z"),
+};
+
 type Selection = { type: "account"; id: string } | { type: "setup"; kind: string } | { type: "brain" } | null;
 
 /** O logo da conta: pelo tipo, e o MCP próprio pelo nome, servidor, endereço ou comando. */
@@ -262,14 +271,18 @@ function allows(agent: Agent, accountId: string): boolean {
   return agent.connectors.split(",").includes(accountId);
 }
 
+/** O agente de uma chamada: a central manda o nome do agente (ou o título da sessão, se não houver). */
+const agentNamed = (agents: Agent[], who: string) => agents.find((a) => a.name === who) ?? null;
+
 export function ConnectorsView(props: Props) {
   const { client, accounts, approvals, activity, onActivity, onDecide, onToast, events, onEvents, onOpenSession, agents } = props;
   const list = useMemo(() => accounts ?? [], [accounts]);
   const [tab, setTab] = useState<"conn" | "cat" | "perm" | "act">("conn");
   const [sel, setSel] = useState<Selection>(null);
 
+  // A Atividade relê ao abrir a aba; ao abrir a tela também, para o painel da conta mostrar as últimas chamadas dela.
   useEffect(() => {
-    if (!client || tab !== "act") return;
+    if (!client || (tab !== "act" && tab !== "conn")) return;
     void client.activity().then(onActivity).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, tab]);
@@ -289,158 +302,209 @@ export function ConnectorsView(props: Props) {
     const account = list.find((a) => a.id === accountId);
     return account ? accountBrand(account) : "metis";
   };
-  const tabs: [typeof tab, string][] = [
-    ["conn", `Conectados · ${list.length}`],
-    ["cat", "Catálogo"],
-    ["perm", "Permissões por agente"],
-    ["act", approvals.length ? `Atividade · ${approvals.length} aguardando` : "Atividade"],
+  const tabs: [typeof tab, string, string][] = [
+    ["conn", "Conectados", String(list.length)],
+    ["cat", "Catálogo", ""],
+    ["perm", "Permissões por agente", ""],
+    ["act", "Atividade", approvals.length ? `${approvals.length} aguardando` : ""],
   ];
 
   return (
     <div className="cx-screen">
-      <main className="cx-main">
-        <div className="cx-head">
-          <div className="cx-head-text">
-            <h1>Conectores</h1>
-            <span>Cada ferramenta entra uma vez na MÊTIS. Os terminais recebem um único MCP ("metis"), só com o que cada agente pode usar.</span>
+      <section className="cx-main">
+        <header className="cx-head">
+          <h1 className="screen-title" title={'Cada ferramenta entra uma vez na MÊTIS. Os terminais recebem um único MCP ("metis"), só com o que cada agente pode usar.'}>
+            Conectores
+          </h1>
+          <div className="cx-tabs" role="tablist" aria-label="Seções">
+            {tabs.map(([key, label, count]) => (
+              <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+                {label}
+                {count && (
+                  <span className="cx-tab-count" data-wait={key === "act" ? "true" : undefined}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            ))}
           </div>
+          <span className="cx-grow" />
           <button type="button" className="cx-btn" onClick={() => openSetup("mcp")}>
+            <Icon d={ICON.plug} size={16} />
             Conector personalizado
           </button>
-        </div>
+        </header>
 
-        <div className="cx-tabs" role="tablist" aria-label="Seções">
-          {tabs.map(([key, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <div className="cx-body">
+          {/* Pedido de aprovação: o agente pede, você decide (em todas as abas; o cartão flutuante some nesta tela). */}
+          {approvals.length > 0 && (
+            <div className="cx-approvals">
+              {approvals.map((approval) => (
+                <ApprovalCard key={approval.id} approval={approval} onDecide={onDecide} agents={agents} client={client} />
+              ))}
+            </div>
+          )}
 
-        {tab === "conn" && (
-          <div className="cx-grid">
-            {list.map((account) => {
-              const service = serviceOf(account.kind);
-              const on = sel?.type === "account" && sel.id === account.id;
-              return (
-                <button key={account.id} type="button" className="cx-card" aria-pressed={on} onClick={() => setSel({ type: "account", id: account.id })}>
+          {tab === "conn" && (
+            <>
+              <div className="cx-grid">
+                {list.map((account) => {
+                  const service = serviceOf(account.kind);
+                  const on = sel?.type === "account" && sel.id === account.id;
+                  return (
+                    <button key={account.id} type="button" className="cx-card" aria-pressed={on} onClick={() => setSel({ type: "account", id: account.id })}>
+                      <span className="cx-card-top">
+                        <BrandIcon brand={accountBrand(account)} size={38} />
+                        <span className="cx-card-name">
+                          <span className="cx-name">{account.name}</span>
+                          <span className="cx-kind">{service.kindLabel}</span>
+                        </span>
+                        <span className="cx-on">
+                          <span className="cx-dot" />
+                          conectado
+                        </span>
+                      </span>
+                      <span className="cx-chips">
+                        {accountChips(account).map((chip) => (
+                          <span key={chip} className="cx-chip">
+                            {chip}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="cx-summary">{accountSummary(account)}</span>
+                    </button>
+                  );
+                })}
+                <button type="button" className="cx-card" aria-pressed={sel?.type === "brain"} onClick={() => setSel({ type: "brain" })}>
                   <span className="cx-card-top">
-                    <BrandIcon brand={accountBrand(account)} />
+                    <BrandIcon brand="metis" size={38} />
                     <span className="cx-card-name">
-                      <span className="cx-name">{account.name}</span>
-                      <span className="cx-kind">{service.kindLabel}</span>
+                      <span className="cx-name">Brain e kanban</span>
+                      <span className="cx-kind">interno da MÊTIS</span>
                     </span>
                     <span className="cx-on">
                       <span className="cx-dot" />
-                      conectado
+                      sempre
                     </span>
                   </span>
                   <span className="cx-chips">
-                    {accountChips(account).map((chip) => (
-                      <span key={chip} className="cx-chip">
-                        {chip}
-                      </span>
-                    ))}
+                    <span className="cx-chip">~/Documents/Brain</span>
                   </span>
-                  <span className="cx-summary">{accountSummary(account)}</span>
+                  <span className="cx-summary">precedentes, notas, tarefas, navegador e estudo</span>
                 </button>
-              );
-            })}
-            <button type="button" className="cx-card" aria-pressed={sel?.type === "brain"} onClick={() => setSel({ type: "brain" })}>
-              <span className="cx-card-top">
-                <BrandIcon brand="metis" />
-                <span className="cx-card-name">
-                  <span className="cx-name">Brain e kanban</span>
-                  <span className="cx-kind">interno da MÊTIS</span>
-                </span>
-                <span className="cx-on">
-                  <span className="cx-dot" />
-                  sempre
-                </span>
-              </span>
-              <span className="cx-chips">
-                <span className="cx-chip">~/Documents/Brain</span>
-              </span>
-              <span className="cx-summary">precedentes, notas, tarefas, navegador e estudo</span>
-            </button>
-            {list.length === 0 && (
-              <button type="button" className="cx-card cx-card-empty" onClick={() => setTab("cat")}>
-                <span className="cx-name">Nenhuma conta ainda</span>
-                <span className="cx-summary">Abra o Catálogo e conecte o Slack, o ClickUp, o GitHub ou qualquer MCP.</span>
-              </button>
-            )}
-          </div>
-        )}
-
-        {tab === "cat" && (
-          <>
-            <div className="cx-grid">
-              {SERVICES.map((service) => {
-                const mine = list.filter((a) => a.kind === service.kind).length;
-                return (
-                  <div key={service.kind} className="cx-card static">
-                    <span className="cx-card-top">
-                      <BrandIcon brand={brandFor(service.kind)} />
-                      <span className="cx-card-name">
-                        <span className="cx-name">{service.label}</span>
-                        <span className="cx-kind">{service.kindLabel}</span>
-                      </span>
-                      {mine > 0 && (
-                        <span className="cx-on">
-                          <span className="cx-dot" />
-                          {mine} {mine === 1 ? "conta" : "contas"}
-                        </span>
-                      )}
-                    </span>
-                    <span className="cx-summary">{service.description}</span>
-                    <button type="button" className="cx-btn primary" onClick={() => openSetup(service.kind)}>
-                      {mine ? "Conectar outra conta" : "Conectar"}
-                    </button>
+                {list.length === 0 && (
+                  <button type="button" className="cx-card cx-card-empty" onClick={() => setTab("cat")}>
+                    <span className="cx-name">Nenhuma conta ainda</span>
+                    <span className="cx-summary">Abra o Catálogo e conecte o Slack, o ClickUp, o GitHub ou qualquer MCP.</span>
+                  </button>
+                )}
+              </div>
+              {list.length > 0 && (
+                <div className="cx-section">
+                  <div className="cx-section-head">
+                    <h2>Permissões por agente</h2>
+                    <span>clique numa célula para trocar</span>
                   </div>
-                );
-              })}
-            </div>
-            <div className="cx-section">
-              <CliMcpCopy client={client} onToast={onToast} />
-            </div>
-          </>
-        )}
-
-        {tab === "perm" && <Permissions agents={agents} accounts={list} onToggle={props.onSaveAgent} />}
-
-        {tab === "act" && (
-          <div className="cx-activity">
-            {approvals.map((approval) => (
-              <ApprovalCard key={approval.id} approval={approval} onDecide={onDecide} />
-            ))}
-            <AgentFeed client={client} events={events} onEvents={onEvents} onOpenSession={onOpenSession} />
-            <div className="section-title">Central de MCP</div>
-            <div className="cx-calls">
-              {activity.map((item) => (
-                <div key={item.id} className="cx-call">
-                  <span className="mono small cx-call-time">{when(item.ts)}</span>
-                  <span className="cx-call-who">{item.who}</span>
-                  <span className="mono small cx-call-tool">
-                    <BrandIcon brand={callBrand(item.account)} size={18} />
-                    <span>{item.tool}</span>
-                  </span>
-                  <span className="small cx-call-what" title={item.detail || undefined}>
-                    {argsLine(item.args)}
-                  </span>
-                  <span className="activity-status" data-status={item.status}>
-                    {STATUS_LABEL[item.status] ?? item.status}
-                  </span>
+                  <Permissions agents={agents} accounts={list} client={client} onToggle={props.onSaveAgent} />
                 </div>
-              ))}
-              {!activity.length && <p className="small conn-note">Nada ainda. Quando um agente usar a central (Brain, kanban, Slack, ClickUp), aparece aqui.</p>}
+              )}
+            </>
+          )}
+
+          {tab === "cat" && (
+            <>
+              <div className="cx-grid">
+                {SERVICES.map((service) => {
+                  const mine = list.filter((a) => a.kind === service.kind).length;
+                  return (
+                    <div key={service.kind} className="cx-card static">
+                      <span className="cx-card-top">
+                        <BrandIcon brand={brandFor(service.kind)} size={38} />
+                        <span className="cx-card-name">
+                          <span className="cx-name">{service.label}</span>
+                          <span className="cx-kind">{service.kindLabel}</span>
+                        </span>
+                        {mine > 0 && (
+                          <span className="cx-on">
+                            <span className="cx-dot" />
+                            {mine} {mine === 1 ? "conta" : "contas"}
+                          </span>
+                        )}
+                      </span>
+                      <span className="cx-summary">{service.description}</span>
+                      <button type="button" className="cx-btn primary" onClick={() => openSetup(service.kind)}>
+                        {mine ? "Conectar outra conta" : "Conectar"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="cx-section cx-cli">
+                <CliMcpCopy client={client} onToast={onToast} />
+              </div>
+            </>
+          )}
+
+          {tab === "perm" && (
+            <div className="cx-section">
+              <div className="cx-section-head">
+                <h2>Permissões por agente</h2>
+                <span>clique numa célula para trocar</span>
+              </div>
+              <Permissions agents={agents} accounts={list} client={client} onToggle={props.onSaveAgent} />
+              <span className="cx-note">
+                "Pede aprovação" para a escrita na central e espera você em Hoje ou no sino, mesmo com o agente sem confirmação. Clique numa célula para liberar
+                ou tirar a conta do agente; o modo de cada ferramenta fica no painel do conector.
+              </span>
             </div>
-          </div>
-        )}
-      </main>
+          )}
+
+          {tab === "act" && (
+            <div className="cx-activity">
+              <AgentFeed client={client} events={events} onEvents={onEvents} onOpenSession={onOpenSession} />
+              <span className="cx-caps">Central de MCP</span>
+              <div className="cx-calls">
+                {activity.map((item) => {
+                  const agent = agentNamed(agents, item.who);
+                  return (
+                    <div key={item.id} className="cx-call">
+                      <span className="mono cx-call-time">{when(item.ts)}</span>
+                      <span className="cx-call-who">
+                        {agent && <AgentAvatar agent={agent} client={client} size={20} radius={6} />}
+                        <span>{item.who}</span>
+                      </span>
+                      <span className="mono cx-call-tool">
+                        <BrandIcon brand={callBrand(item.account)} size={18} />
+                        <span>{item.tool}</span>
+                      </span>
+                      <span className="cx-call-what" title={item.detail || undefined}>
+                        {argsLine(item.args)}
+                      </span>
+                      <span className="activity-status" data-status={item.status}>
+                        {STATUS_LABEL[item.status] ?? item.status}
+                      </span>
+                    </div>
+                  );
+                })}
+                {!activity.length && <p className="cx-note">Nada ainda. Quando um agente usar a central (Brain, kanban, Slack, ClickUp), aparece aqui.</p>}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
       <aside className="cx-aside" aria-label="Detalhe do conector">
         {sel?.type === "account" && list.find((a) => a.id === sel.id) ? (
-          <AccountPanel client={client} account={list.find((a) => a.id === sel.id)!} siblings={list} onPick={(id) => setSel({ type: "account", id })} onSetup={openSetup} onToast={onToast} />
+          <AccountPanel
+            client={client}
+            account={list.find((a) => a.id === sel.id)!}
+            siblings={list}
+            activity={activity}
+            agents={agents}
+            onPick={(id) => setSel({ type: "account", id })}
+            onSetup={openSetup}
+            onToast={onToast}
+          />
         ) : sel?.type === "setup" ? (
           <SetupPanel client={client} kind={sel.kind} onDone={() => setSel(null)} onToast={onToast} />
         ) : sel?.type === "brain" ? (
@@ -462,7 +526,7 @@ export function ConnectorsView(props: Props) {
 function PanelHead({ brand, name, kind }: { brand: Brand; name: string; kind: string }) {
   return (
     <div className="cx-panel-head">
-      <BrandIcon brand={brand} size={38} />
+      <BrandIcon brand={brand} size={44} />
       <span className="cx-card-name">
         <span className="cx-panel-name">{name}</span>
         <span className="cx-kind">{kind}</span>
@@ -500,6 +564,8 @@ function AccountPanel({
   client,
   account,
   siblings,
+  activity,
+  agents,
   onPick,
   onSetup,
   onToast,
@@ -507,6 +573,8 @@ function AccountPanel({
   client: CoreClient;
   account: ConnectorAccount;
   siblings: ConnectorAccount[];
+  activity: ActivityItem[];
+  agents: Agent[];
   onPick: (id: string) => void;
   onSetup: (kind: string) => void;
   onToast: (m: string) => void;
@@ -517,6 +585,7 @@ function AccountPanel({
   const [test, setTest] = useState<ConnectionTest | "testando" | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [reminder, setReminder] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -553,54 +622,68 @@ function AccountPanel({
   const same = siblings.filter((a) => a.kind === account.kind);
   const shown = tools && !showAll ? tools.slice(0, 12) : tools;
   const short = (name: string) => (name.includes("__") ? name.split("__").slice(1).join("__") : name);
+  const calls = activity.filter((item) => item.account === account.id).slice(0, 5);
 
   return (
     <div className="cx-panel">
       <PanelHead brand={accountBrand(account)} name={account.kind === "mcp" ? account.name : service.label} kind={service.kindLabel} />
 
       <div className="cx-block">
-        <span className="cx-block-title">Contas</span>
+        <span className="cx-caps">Contas</span>
         {same.map((a) => (
           <button key={a.id} type="button" className="cx-account" aria-current={a.id === account.id ? "true" : undefined} onClick={() => onPick(a.id)}>
-            <BrandIcon brand={accountBrand(a)} size={20} />
+            <span className="cx-dot" />
             <span className="cx-account-name">{a.name}</span>
-            <span className="cx-kind">Keychain</span>
+            <span className="cx-account-meta mono">Keychain</span>
           </button>
         ))}
         <button type="button" className="cx-add" onClick={() => onSetup(account.kind)}>
-          + Adicionar conta
+          <Icon d={ICON.plus} size={15} />
+          Adicionar conta
         </button>
       </div>
 
       <div className="cx-block">
-        <label className="cx-check">
-          <input type="checkbox" checked={account.approve_writes} onChange={(e) => void patch({ approve_writes: e.target.checked })} />
-          escrita pede aprovação (padrão das ferramentas sem modo escolhido)
-        </label>
+        <div className="cx-switch-row">
+          <span>
+            Escrita pede aprovação
+            <small>padrão das ferramentas sem modo escolhido</small>
+          </span>
+          <Switch label="Escrita pede aprovação" checked={account.approve_writes} onChange={(value) => void patch({ approve_writes: value })} />
+        </div>
         {account.kind === "slack" && (
-          <label className="cx-check">
-            <input type="checkbox" checked={account.reminders} onChange={(e) => void patch({ reminders: e.target.checked })} />
-            usar para os lembretes (metis lembrete)
-          </label>
+          <div className="cx-switch-row">
+            <span>
+              Usar para os lembretes
+              <small>metis lembrete, que toca no iPhone na hora marcada</small>
+            </span>
+            <Switch label="Usar para os lembretes" checked={account.reminders} onChange={(value) => void patch({ reminders: value })} />
+          </div>
         )}
       </div>
 
       <div className="cx-block">
-        <span className="cx-block-title">Ferramentas{tools ? ` · ${tools.length}` : ""}</span>
+        <div className="cx-block-head">
+          <span className="cx-caps">Ferramentas{tools ? ` · ${tools.length}` : ""}</span>
+          <span className="cx-kind">{account.approve_writes ? "escrita pede aprovação" : "escrita livre"}</span>
+        </div>
         {!tools && !toolsError && <span className="cx-note">lendo as ferramentas…</span>}
         {toolsError && <span className="cx-note cx-error">Não deu para listar: {toolsError}</span>}
         {shown?.map((tool) => (
-          <div key={tool.nome} className="cx-tool" title={tool.descricao}>
+          <div key={tool.nome} className="cx-tool" data-off={tool.modo === "desligada" ? "true" : undefined} title={tool.descricao}>
             <input
               type="checkbox"
               aria-label={`Ligar ${short(tool.nome)}`}
               checked={tool.modo !== "desligada"}
               onChange={(e) => void setMode(tool, e.target.checked ? "padrao" : "desligada")}
             />
-            <span className="cx-tool-name mono">{short(tool.nome)}</span>
+            <span className="cx-tool-text">
+              <span className="cx-tool-name mono">{short(tool.nome)}</span>
+              {tool.descricao && <span className="cx-tool-desc">{tool.descricao}</span>}
+            </span>
             <Select
               className="cx-mode"
-              data-mode={tool.modo}
+              data-mode={tool.escolhido ? tool.modo : "padrao"}
               value={tool.escolhido ? tool.modo : "padrao"}
               onChange={(choice) => void setMode(tool, choice as ToolMode | "padrao")}
               aria-label={`Modo de ${short(tool.nome)}`}
@@ -622,9 +705,16 @@ function AccountPanel({
       </div>
 
       <div className="cx-buttons">
+        {account.kind === "slack" && (
+          <button type="button" className="cx-btn" aria-expanded={reminder} onClick={() => setReminder((v) => !v)}>
+            <Icon d={CX.bellRinging} size={16} />
+            Agendar um lembrete
+          </button>
+        )}
+        {account.kind === "slack" && reminder && <ReminderTry client={client} onToast={onToast} />}
         <button
           type="button"
-          className="cx-btn primary"
+          className="cx-btn"
           disabled={test === "testando"}
           onClick={() => {
             setTest("testando");
@@ -634,35 +724,73 @@ function AccountPanel({
               .catch((cause) => (setTest(null), onToast(message(cause))));
           }}
         >
+          <Icon d={CX.plugs} size={16} />
           {test === "testando" ? "Testando…" : "Testar conexão"}
         </button>
+        {test && test !== "testando" && <TestResult result={test} />}
+      </div>
+
+      {calls.length > 0 && (
+        <div className="cx-block">
+          <span className="cx-caps">Central de MCP · últimas</span>
+          {calls.map((item) => {
+            const agent = agentNamed(agents, item.who);
+            return (
+              <div key={item.id} className="cx-log" title={`${item.who} · ${when(item.ts)} · ${argsLine(item.args)}`}>
+                {agent ? <AgentAvatar agent={agent} client={client} size={20} radius={6} /> : <span className="cx-log-face" />}
+                <span className="cx-log-tool mono">{item.tool}</span>
+                <span className="cx-log-status" data-status={item.status}>
+                  {STATUS_LABEL[item.status] ?? item.status} · {when(item.ts)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <span className="cx-note">O token fica no Keychain do macOS. Credencial da Anthropic e da OpenAI nunca passa por aqui.</span>
+
+      <div className="cx-danger">
         {confirm ? (
-          <button
-            type="button"
-            className="cx-btn danger"
-            onClick={() =>
-              void client
-                .deleteConnector(account.id)
-                .then(() => onToast(`${account.name} desconectado.`))
-                .catch((cause) => onToast(message(cause)))
-            }
-          >
-            Tirar mesmo
-          </button>
+          <>
+            <span className="cx-kind">Tirar {account.name} da MÊTIS?</span>
+            <button
+              type="button"
+              className="cx-btn danger"
+              onClick={() =>
+                void client
+                  .deleteConnector(account.id)
+                  .then(() => onToast(`${account.name} desconectado.`))
+                  .catch((cause) => onToast(message(cause)))
+              }
+            >
+              Tirar mesmo
+            </button>
+            <button type="button" className="cx-link" onClick={() => setConfirm(false)}>
+              Cancelar
+            </button>
+          </>
         ) : (
-          <button type="button" className="cx-btn" onClick={() => setConfirm(true)}>
+          <button type="button" className="cx-link danger" onClick={() => setConfirm(true)}>
             Desconectar
           </button>
         )}
       </div>
-      {test && test !== "testando" && <TestResult result={test} />}
-      {account.kind === "slack" && <ReminderTry client={client} onToast={onToast} />}
-      <span className="cx-note">O token fica no Keychain do macOS. Credencial da Anthropic e da OpenAI nunca passa por aqui.</span>
     </div>
   );
 }
 
-function Permissions({ agents, accounts, onToggle }: { agents: Agent[]; accounts: ConnectorAccount[]; onToggle: (agent: Agent, connectors: string) => void }) {
+function Permissions({
+  agents,
+  accounts,
+  client,
+  onToggle,
+}: {
+  agents: Agent[];
+  accounts: ConnectorAccount[];
+  client: CoreClient;
+  onToggle: (agent: Agent, connectors: string) => void;
+}) {
   if (!accounts.length) return <p className="cx-note">Conecte uma conta primeiro: a tabela mostra o que cada agente pode usar dela.</p>;
   const toggle = (agent: Agent, account: ConnectorAccount) => {
     const ids = accounts.map((a) => a.id);
@@ -671,79 +799,83 @@ function Permissions({ agents, accounts, onToggle }: { agents: Agent[]; accounts
     onToggle(agent, next.length === ids.length ? "" : next.length ? next.join(",") : "nenhum");
   };
   return (
-    <>
-      <div className="cx-table-wrap">
-        <table className="cx-table">
-          <thead>
-            <tr>
-              <th scope="col">Agente</th>
-              {accounts.map((a) => (
-                <th key={a.id} scope="col">
-                  <span className="cx-th-brand">
-                    <BrandIcon brand={accountBrand(a)} size={18} />
-                    {a.name}
-                  </span>
-                </th>
-              ))}
-              <th scope="col">
+    <div className="cx-table-wrap">
+      <table className="cx-table">
+        <thead>
+          <tr>
+            <th scope="col" aria-label="Agente" />
+            {accounts.map((a) => (
+              <th key={a.id} scope="col">
                 <span className="cx-th-brand">
-                  <BrandIcon brand="metis" size={18} />
-                  Brain e kanban
+                  <BrandIcon brand={accountBrand(a)} size={18} />
+                  {a.name}
                 </span>
               </th>
-            </tr>
-          </thead>
-          <tbody>
-            {agents.map((agent) => (
-              <tr key={agent.id}>
-                <th scope="row">{agent.name}</th>
-                {accounts.map((account) => {
-                  const on = allows(agent, account.id);
-                  const label = agent.cli === "outra" ? "—" : on ? (account.approve_writes ? "pede aprovação" : "escrever") : "—";
-                  return (
-                    <td key={account.id}>
-                      <button
-                        type="button"
-                        className="cx-cell"
-                        data-v={on ? (account.approve_writes ? "aprovacao" : "livre") : "nao"}
-                        disabled={agent.cli === "outra"}
-                        title={on ? "Clique para tirar" : "Clique para liberar"}
-                        onClick={() => toggle(agent, account)}
-                      >
-                        {label}
-                      </button>
-                    </td>
-                  );
-                })}
-                <td>
-                  <span className="cx-cell" data-v={agent.cli === "outra" ? "nao" : "livre"}>
-                    {agent.cli === "outra" ? "—" : "escrever"}
-                  </span>
-                </td>
-              </tr>
             ))}
-            <tr>
-              <th scope="row">Sessões sem agente</th>
-              {accounts.map((account) => (
-                <td key={account.id}>
-                  <span className="cx-cell" data-v={account.approve_writes ? "aprovacao" : "livre"}>
-                    {account.approve_writes ? "pede aprovação" : "escrever"}
-                  </span>
-                </td>
-              ))}
+            <th scope="col">
+              <span className="cx-th-brand">
+                <BrandIcon brand="metis" size={18} />
+                Brain e kanban
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {agents.map((agent) => (
+            <tr key={agent.id}>
+              <th scope="row">
+                <span className="cx-agent">
+                  <AgentAvatar agent={agent} client={client} size={26} radius={8} dim={agent.cli === "outra"} />
+                  <span>{agent.name}</span>
+                </span>
+              </th>
+              {accounts.map((account) => {
+                const on = allows(agent, account.id);
+                const label = agent.cli === "outra" ? "—" : on ? (account.approve_writes ? "pede aprovação" : "escrever") : "—";
+                return (
+                  <td key={account.id}>
+                    <button
+                      type="button"
+                      className="cx-cell"
+                      data-v={on ? (account.approve_writes ? "aprovacao" : "livre") : "nao"}
+                      disabled={agent.cli === "outra"}
+                      title={on ? "Clique para tirar" : "Clique para liberar"}
+                      onClick={() => toggle(agent, account)}
+                    >
+                      {label}
+                    </button>
+                  </td>
+                );
+              })}
               <td>
-                <span className="cx-cell" data-v="livre">
-                  escrever
+                <span className="cx-cell" data-v={agent.cli === "outra" ? "nao" : "livre"}>
+                  {agent.cli === "outra" ? "—" : "escrever"}
                 </span>
               </td>
             </tr>
-          </tbody>
-        </table>
-      </div>
-      <span className="cx-note">
-        "Pede aprovação" para a escrita na central e espera você em Hoje ou no sino, mesmo com o agente sem confirmação. Clique numa célula para liberar ou tirar
-        a conta do agente; o modo de cada ferramenta fica no painel do conector.
-      </span>
-    </>
+          ))}
+          <tr>
+            <th scope="row">
+              <span className="cx-agent">
+                <span className="cx-agent-none" />
+                <span>Sessões sem agente</span>
+              </span>
+            </th>
+            {accounts.map((account) => (
+              <td key={account.id}>
+                <span className="cx-cell" data-v={account.approve_writes ? "aprovacao" : "livre"}>
+                  {account.approve_writes ? "pede aprovação" : "escrever"}
+                </span>
+              </td>
+            ))}
+            <td>
+              <span className="cx-cell" data-v="livre">
+                escrever
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }

@@ -1,13 +1,17 @@
 /* Automações (v0.9.0). Gramática de editor de nós (blocos com ícone, "+" nas saídas, itens nas
    ligações, painel Entrada | Parâmetros | Saída), com a cara da MÊTIS: só tokens do tema,
-   rótulos em Fira Code, conectores como "elementos" e as sprites greco-romanas nos agentes. */
+   rótulos em mono, conectores como "elementos" e as sprites greco-romanas nos agentes.
+   v1.9.0 (protótipo aprovado): a lista com o título da tela, "Nova", "Descrever" e as estratégias
+   prontas; a barra do fluxo com Ativa, Testar, Detalhes e Publicar; o canvas num cartão escuro;
+   a faixa de execuções embaixo; o painel do passo preso à direita. */
 
 .af-screen {
-  --af-ok: var(--g-brain);
+  --af-ok: var(--ok);
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
   display: flex;
-  background: var(--bg);
+  background: var(--side);
 }
 
 .af-caps {
@@ -36,85 +40,135 @@
 /* --- lista ------------------------------------------------------------------------------- */
 
 .af-list {
-  width: 252px;
-  flex: 0 0 252px;
+  width: 268px;
+  flex: 0 0 268px;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--side);
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--hair);
 }
 
 .af-list-head {
-  height: 48px;
   flex: 0 0 auto;
-  padding: 0 10px 0 14px;
+  padding: 22px 18px 14px;
   display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.af-list-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.af-new,
+.af-describe {
+  flex: 1 1 auto;
+  height: 34px;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-1),
+    border-color var(--dur-1);
+}
+
+.af-new {
+  border: 0;
+  background: var(--acc);
+  color: var(--onacc);
+  font-weight: 600;
+}
+
+.af-new:hover {
+  background: color-mix(in srgb, var(--acc) 88%, white);
+}
+
+.af-describe {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--tx);
+}
+
+.af-describe:hover {
+  border-color: var(--line2);
+  background: var(--elev);
 }
 
 .af-items {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px;
+  padding: 0 10px 14px;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
 .af-item {
-  padding: 9px 10px;
+  padding: 10px;
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  align-items: center;
+  gap: 11px;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: 12px;
   background: none;
+  color: var(--tx);
   text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-1);
 }
 
 .af-item:hover {
-  background: color-mix(in srgb, var(--elev) 60%, transparent);
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
 }
 
 .af-item[aria-current="true"] {
-  background: var(--soft);
+  background: var(--bg);
 }
 
-.af-item-name {
-  font-size: var(--fs-base);
-  font-weight: 600;
-  color: var(--tx);
-}
-
-.af-item-icons {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.af-mini-trigger {
-  display: inline-flex;
-  color: var(--wait);
-}
-
-
-.af-mini-elem {
-  padding: 0 3px;
-  border: 1px solid var(--line2);
-  border-radius: var(--r-xs);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  line-height: 14px;
+.af-item-icon {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--bg);
   color: var(--mut);
 }
 
-.af-item-when {
-  margin-left: 3px;
+.af-item[aria-current="true"] .af-item-icon {
+  background: var(--elev);
+}
+
+.af-item-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.af-item-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.af-item-name[data-state="pausada"],
+.af-item-name[data-state="rascunho"] {
+  color: var(--mut);
+}
+
+.af-item-sub {
   font-size: var(--fs-xs);
   color: var(--fnt);
   white-space: nowrap;
@@ -122,56 +176,66 @@
   text-overflow: ellipsis;
 }
 
-.af-item-meta {
-  font-size: var(--fs-xs);
-  color: var(--fnt);
+.af-item-last[data-status="erro"] {
+  color: var(--warn);
+}
+
+/* O ponto: ligada, rodando, com erro, pausada (apagado) ou rascunho (só o contorno). */
+.af-item-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--line2);
+}
+
+.af-item-dot[data-state="ativa"] {
+  background: var(--ok);
+}
+
+.af-item-dot[data-state="rodando"] {
+  background: var(--run);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.af-item-dot[data-state="erro"] {
+  background: var(--warn);
+}
+
+.af-item-dot[data-state="rascunho"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--fnt);
+}
+
+.af-list-sec {
+  padding: 16px 10px 6px;
+}
+
+.af-strategy-item {
+  min-height: 34px;
+  padding: 0 10px;
   display: flex;
   align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.dot[data-state] {
-  width: 6px;
-  height: 6px;
-}
-
-.dot[data-state="ativa"] {
-  background: var(--af-ok);
-}
-
-.dot[data-state="pausada"] {
-  background: var(--fnt);
-}
-
-.dot[data-state="rascunho"] {
+  gap: 10px;
+  border: 0;
+  border-radius: 9px;
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--fnt);
+  color: var(--mut);
+  font-size: var(--fs-base);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--dur-1),
+    color var(--dur-1);
 }
 
-.af-item-last[data-status="erro"] {
-  color: var(--err);
-}
-
-
-.af-list-foot {
+.af-strategy-item svg {
   flex: 0 0 auto;
-  padding: 10px 12px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-top: 1px solid var(--line);
 }
 
-.af-list-foot .btn {
-  height: 30px;
-  font-size: var(--fs-sm);
-}
-
-.af-list-foot .small {
-  margin: 0;
-  line-height: 1.4;
+.af-strategy-item:hover {
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  color: var(--tx);
 }
 
 /* --- barra de cima ----------------------------------------------------------------------- */
@@ -184,14 +248,14 @@
 }
 
 .af-bar {
-  height: 48px;
+  min-height: 60px;
   flex: 0 0 auto;
-  padding: 0 14px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  box-sizing: border-box;
+  padding: 10px 18px 10px 22px;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid var(--line);
+  gap: 8px 10px;
 }
 
 .af-bar-left,
@@ -199,76 +263,74 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .af-bar-left {
-  overflow: hidden;
-  padding: 2px 0 2px 6px;
+  flex: 1 1 320px;
 }
 
 .af-bar-right {
+  flex: 0 1 auto;
+  margin-left: auto;
   justify-content: flex-end;
-}
-
-.af-bar .btn {
-  height: 28px;
-  padding: 0 10px;
-  font-size: var(--fs-sm);
-}
-
-.af-name {
-  font-size: var(--fs-md);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 40px;
-}
-
-.af-bar .chip[data-state="ativa"] {
-  color: var(--af-ok);
-}
-
-.af-bar .chip[data-state="rascunho"] {
-  color: var(--warn);
+  flex-wrap: wrap;
 }
 
 .af-version {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  font-size: var(--fs-xs);
+  color: var(--mut);
   cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .af-version:hover {
   color: var(--tx);
+  background: var(--elev);
+}
+
+.af-version[data-state="rascunho"] {
+  color: var(--wait);
 }
 
 .af-tabs {
+  flex: 0 0 auto;
   display: inline-flex;
   padding: 3px;
-  border-radius: var(--r-md);
-  background: var(--side);
-  border: 1px solid var(--line);
+  margin-left: 8px;
+  border-radius: 10px;
+  background: var(--bar);
 }
 
 .af-tabs button {
   height: 26px;
-  padding: 0 14px;
+  padding: 0 11px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: 8px;
   background: none;
   color: var(--mut);
-  font-size: var(--fs-base);
+  font-size: 12.5px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  cursor: pointer;
+}
+
+.af-tabs button:hover {
+  color: var(--tx);
 }
 
 .af-tabs button[aria-selected="true"] {
   background: var(--elev);
   color: var(--tx);
-  font-weight: 600;
 }
 
 .af-count {
@@ -276,28 +338,28 @@
   color: var(--fnt);
 }
 
-
+/* "Ativa" com o interruptor à direita, sem moldura. */
 .af-switch {
-  height: 28px;
-  padding: 0 10px 0 6px;
+  height: 34px;
+  padding: 0 4px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  border: 1px solid var(--line2);
-  border-radius: var(--r-pill);
+  gap: 8px;
+  border: 0;
   background: none;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   color: var(--mut);
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .af-switch > span {
-  width: 26px;
-  height: 16px;
-  border-radius: var(--r-pill);
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
   background: var(--line2);
   position: relative;
-  transition: background 140ms;
+  transition: background var(--dur-2);
 }
 
 .af-switch > span::after {
@@ -305,11 +367,11 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--tx);
-  transition: transform 140ms;
+  transition: transform var(--dur-2);
 }
 
 .af-switch[aria-checked="true"] {
@@ -317,16 +379,80 @@
 }
 
 .af-switch[aria-checked="true"] > span {
-  background: var(--af-ok);
+  background: var(--acc);
 }
 
 .af-switch[aria-checked="true"] > span::after {
-  transform: translateX(10px);
+  transform: translateX(14px);
   background: var(--onacc);
 }
 
 .af-switch:disabled {
   opacity: 0.5;
+  cursor: default;
+}
+
+.af-tool {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tx);
+  font-size: var(--fs-base);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-1),
+    border-color var(--dur-1);
+}
+
+.af-tool:hover:not(:disabled) {
+  background: var(--elev);
+  border-color: var(--line2);
+}
+
+.af-tool[aria-pressed="true"] {
+  border-color: var(--acc);
+  color: var(--acct);
+}
+
+.af-tool[data-stop="true"] {
+  border-color: var(--line2);
+  background: var(--elev);
+}
+
+.af-tool:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.af-publish {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--acc);
+  color: var(--onacc);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-1);
+}
+
+.af-publish:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--acc) 88%, white);
+}
+
+.af-publish:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* --- área de trabalho -------------------------------------------------------------------- */
@@ -497,12 +623,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--line2);
-  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  border-radius: 13px;
   background: var(--bg);
-  box-shadow:
-    inset 0 -3px 0 color-mix(in srgb, var(--k) 70%, transparent),
-    0 4px 14px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
   cursor: pointer;
   color: var(--k);
   transition:
@@ -525,10 +649,7 @@
 
 .af-n[data-selected="true"] {
   border-color: var(--acc);
-  box-shadow:
-    inset 0 -3px 0 color-mix(in srgb, var(--k) 70%, transparent),
-    0 0 0 4px var(--soft),
-    0 4px 14px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 0 0 3px var(--soft);
 }
 
 .af-n[data-status="ok"] {
@@ -537,16 +658,12 @@
 
 .af-n[data-status="rodando"] {
   border-color: var(--acc);
-  box-shadow:
-    inset 0 -3px 0 color-mix(in srgb, var(--k) 70%, transparent),
-    0 0 0 4px var(--soft);
+  box-shadow: 0 0 0 3px var(--soft);
 }
 
 .af-n[data-status="esperando"] {
-  border-color: var(--wait);
-  box-shadow:
-    inset 0 -3px 0 color-mix(in srgb, var(--k) 70%, transparent),
-    0 0 0 5px color-mix(in srgb, var(--wait) 22%, transparent);
+  border-color: color-mix(in srgb, var(--wait) 60%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wait) 20%, transparent);
 }
 
 .af-n[data-status="erro"] {
@@ -1016,34 +1133,6 @@
 .af-dock-waiting {
   transform: translateX(calc(-50% - 170px));
   width: min(680px, calc(100% - 420px));
-}
-
-.af-dock-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.af-go {
-  height: 42px;
-  padding: 0 18px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 0;
-  border-radius: var(--r-lg);
-  background: var(--acc);
-  color: var(--onacc);
-  font-weight: 600;
-  white-space: nowrap;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--acc) 30%, transparent);
-}
-
-.af-go[data-stop="true"] {
-  background: var(--elev);
-  color: var(--tx);
-  border: 1px solid var(--line2);
-  box-shadow: none;
 }
 
 
@@ -1902,23 +1991,6 @@
   border-color: var(--acc);
 }
 
-.af-list-foot > .btn {
-  justify-content: flex-start;
-}
-
-.dot[data-state="erro"] {
-  background: var(--err);
-}
-
-.af-item-last[data-status="rodando"] {
-  color: var(--acct);
-}
-
-.af-mini-elem {
-  display: inline-flex;
-  align-items: center;
-}
-
 /* Barra de cima: nome editável, estado, salvar. */
 .af-name-input {
   flex: 0 1 260px;
@@ -1946,10 +2018,6 @@
   background: var(--bg);
 }
 
-.af-bar .chip[data-state="mudou"] {
-  color: var(--acct);
-}
-
 .af-save {
   min-width: 0;
   font-size: var(--fs-xs);
@@ -1966,11 +2034,6 @@
 
 .af-bar .icon-btn:disabled {
   opacity: 0.4;
-}
-
-.af-bar .btn[aria-pressed="true"] {
-  border-color: var(--acc);
-  color: var(--acct);
 }
 
 .af-confirm {
@@ -2092,25 +2155,6 @@
 }
 
 /* Barra de baixo. */
-.af-go:disabled {
-  opacity: 0.6;
-}
-
-.af-go[data-secondary="true"] {
-  height: 36px;
-  padding: 0 14px;
-  background: var(--side);
-  color: var(--tx);
-  border: 1px solid var(--line2);
-  font-weight: 500;
-  font-size: var(--fs-base);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-}
-
-.af-go[data-secondary="true"]:hover:not(:disabled) {
-  border-color: var(--acc);
-}
-
 .af-dock-note {
   display: inline-flex;
   align-items: center;
@@ -2746,4 +2790,383 @@ textarea.af-input {
   line-height: 1.45;
   white-space: pre;
   tab-size: 4;
+}
+
+/* --- v1.9.0: o protótipo aprovado ----------------------------------------------------------- */
+
+/* O canvas num cartão escuro com pontos, colado à esquerda da barra. */
+.af-stage {
+  margin-left: 14px;
+  border-radius: 16px 0 0 0;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.af-canvas {
+  background-color: var(--bar);
+  background-image: radial-gradient(color-mix(in srgb, var(--line) 80%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.af-zoom {
+  top: 14px;
+  bottom: auto;
+}
+
+/* Em Execuções não há faixa embaixo, e a faixa da execução fica em cima: o zoom desce. */
+.af-canvas[data-mode="runs"] .af-zoom {
+  top: auto;
+  bottom: 18px;
+}
+
+/* Na lista de execuções (aba Execuções), o mesmo palco da lista de automações. */
+.af-runlist {
+  background: transparent;
+  border-right: 0;
+  padding: 4px 4px 12px 14px;
+}
+
+.af-runitem {
+  border-radius: 12px;
+}
+
+.af-runitem:hover {
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+
+.af-runitem[aria-current="true"] {
+  background: var(--bg);
+}
+
+.af-runbanner,
+.af-runcard,
+.af-waitcard {
+  border-radius: 13px;
+}
+
+/* A faixa de baixo: as execuções, o teste de agora, "Ajustar por frase" e "Rodar a publicada". */
+.af-dock {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: auto;
+  transform: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  cursor: default;
+}
+
+/* Com aprovação pendente, o cartão flutuante ocupa o canto de baixo à direita: a faixa sai da frente. */
+.af-dock-waiting {
+  right: 400px;
+  transform: none;
+  width: auto;
+}
+
+.af-strip {
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 8px 8px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-radius: 13px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--side) 94%, transparent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.af-strip > .af-caps {
+  margin-right: 4px;
+}
+
+.af-strip-runs {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.af-strip-run {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mut);
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-1);
+}
+
+.af-strip-run:first-child {
+  background: var(--elev);
+}
+
+.af-strip-run:hover {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+.af-strip .af-run-dot,
+.af-strip-live .af-run-dot {
+  margin-top: 0;
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+}
+
+.af-strip-empty {
+  font-size: var(--fs-sm);
+  color: var(--fnt);
+}
+
+.af-strip-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--acct);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.af-strip .af-dock-note {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--ok);
+  font-size: 11.5px;
+}
+
+.af-strip-btn {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mut);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-1),
+    color var(--dur-1);
+}
+
+.af-strip-btn[data-accent="true"] {
+  color: var(--acct);
+}
+
+.af-strip-btn:hover:not(:disabled) {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+.af-strip-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.af-strip .af-tweak {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.af-strip .af-tweak .btn {
+  height: 28px;
+  font-size: var(--fs-sm);
+}
+
+/* --- painel do passo, preso à direita ----------------------------------------------------- */
+
+.af-ndv-head {
+  height: auto;
+  flex-wrap: wrap;
+  padding: 18px 20px 12px;
+  gap: 10px 12px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.af-ndv-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 11px;
+  border: 0;
+  background: color-mix(in srgb, var(--k) 14%, transparent);
+  box-shadow: none;
+}
+
+.af-ndv-title {
+  flex: 1 1 0;
+}
+
+.af-ndv-title h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.af-ndv-iconbtn {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fnt);
+  cursor: pointer;
+  transition:
+    background var(--dur-1),
+    color var(--dur-1);
+}
+
+.af-ndv-iconbtn:hover {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+.af-ndv-iconbtn[aria-pressed="true"] {
+  color: var(--acct);
+}
+
+.af-ndv-meta {
+  flex: 1 1 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.af-ndv-meta .af-ndv-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.af-ndv-meta .btn {
+  height: 30px;
+  font-size: var(--fs-sm);
+}
+
+.af-ndv-panes {
+  flex: 1 1 100%;
+}
+
+.af-ndv-panes .af-seg {
+  display: flex;
+}
+
+.af-ndv-panes .af-seg button {
+  flex: 1 1 0;
+}
+
+.af-ndv-result {
+  flex: 0 0 auto;
+  margin: 0 20px 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--bar);
+  color: var(--fnt);
+  text-align: left;
+  cursor: pointer;
+}
+
+.af-ndv-result:hover {
+  background: color-mix(in srgb, var(--elev) 50%, var(--bar));
+}
+
+.af-ndv-result .af-io-status {
+  margin: 0;
+}
+
+.af-ndv-result .small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Preso: uma coluna por vez, ao lado do canvas, sem cobrir nada. */
+.af-ndv[data-wide="false"] {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: 360px;
+  flex: 0 0 360px;
+  min-height: 0;
+  border: 0;
+  border-left: 1px solid var(--hair);
+  border-radius: 0;
+  background: var(--side);
+  box-shadow: none;
+}
+
+.af-ndv[data-wide="false"] .af-ndv-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.af-ndv[data-wide="false"] .af-ndv-col {
+  flex: 1 1 auto;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.af-ndv[data-wide="false"] .af-ndv-col > header {
+  padding: 0 20px;
+  border-bottom-color: var(--hair);
+}
+
+.af-ndv[data-wide="false"] .af-ndv-scroll {
+  padding: 16px 20px;
+}
+
+.af-ndv[data-wide="false"][data-pane="passo"] .af-ndv-col:not([data-pane="passo"]),
+.af-ndv[data-wide="false"][data-pane="entrada"] .af-ndv-col:not([data-pane="entrada"]),
+.af-ndv[data-wide="false"][data-pane="saida"] .af-ndv-col:not([data-pane="saida"]) {
+  display: none;
+}
+
+/* Expandido: as três colunas por cima do canvas, como antes; as abas e o resumo somem. */
+.af-ndv[data-wide="true"] .af-ndv-panes,
+.af-ndv[data-wide="true"] .af-ndv-result {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .af-list {
+    width: 228px;
+    flex-basis: 228px;
+  }
+
+  .af-ndv[data-wide="false"] {
+    width: 320px;
+    flex-basis: 320px;
+  }
 }

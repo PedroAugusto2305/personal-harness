@@ -3865,64 +3865,7 @@ kbd {
   width: 160px;
 }
 
-/* Cartão de aprovação: na Atividade e flutuando no canto quando um agente pede. */
-.approval {
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--acc);
-  background: var(--side);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
-  font-size: var(--fs-base);
-}
-
-.approval-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.approval-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--wait);
-}
-
-.approval-what {
-  color: var(--tx);
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.approval-tool {
-  color: var(--fnt);
-}
-
-.approval-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.approval-float {
-  position: fixed;
-  right: 16px;
-  bottom: 40px;
-  width: 380px;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-}
-
-.approval-more {
-  padding: 2px 6px;
-}
+/* Cartão de aprovação (v1.9.0): em components/approval.css, com o ApprovalCard. */
 
 table.activity {
   width: 100%;

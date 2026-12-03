@@ -2875,7 +2875,7 @@ export default function App() {
       )}
       {harness.approvals.length > 0 && view !== "connectors" && (
         <div className="approval-float">
-          <ApprovalCard approval={harness.approvals[0]} onDecide={decide} />
+          <ApprovalCard approval={harness.approvals[0]} onDecide={decide} agents={harness.agents} client={harness.client} />
           {harness.approvals.length > 1 && (
             <button type="button" className="link-btn approval-more" onClick={() => setView("connectors")}>
               mais {harness.approvals.length - 1} aguardando

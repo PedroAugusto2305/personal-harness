@@ -23,10 +23,12 @@ interface Props {
   onProposal: (nome: string, proposal: AutoProposal) => Promise<void>;
   /** A estratégia já criou o rascunho. */
   onCreated: (id: string) => Promise<void>;
+  /** v1.9.0: a estratégia escolhida na lista (Estratégias prontas) já vem marcada. */
+  strategy?: string;
 }
 
 /** Janela "Nova automação" com os três jeitos novos de começar. */
-export function CreateDialog({ client, way, mcpAccounts, onWay, onClose, onProposal, onCreated }: Props) {
+export function CreateDialog({ client, way, mcpAccounts, onWay, onClose, onProposal, onCreated, strategy: initialStrategy }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // frase
@@ -47,14 +49,14 @@ export function CreateDialog({ client, way, mcpAccounts, onWay, onClose, onPropo
       .strategies()
       .then((answer) => {
         setStrategies(answer.estrategias);
-        const first = answer.estrategias[0];
+        const first = answer.estrategias.find((s) => s.id === initialStrategy) ?? answer.estrategias[0];
         if (first) {
           setStrategy(first.id);
           setParams(Object.fromEntries(first.parametros.map((p) => [p.nome, p.padrao])));
         }
       })
       .catch((cause) => setError(message(cause)));
-  }, [client, way, strategies]);
+  }, [client, way, strategies, initialStrategy]);
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true);

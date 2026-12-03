@@ -1,0 +1,165 @@
+/* Pedido de aprovação (v1.9.0, o protótipo dos Conectores): a sprite de quem pede, o que ele
+   quer fazer e Recusar / Aprovar. Aparece no topo dos Conectores, no Início e flutuando no canto
+   das outras telas. O container query deixa a faixa numa linha quando cabe e desce os botões
+   quando ela é estreita (o cartão flutuante tem 380 px). */
+
+.approval {
+  container-type: inline-size;
+  border-radius: var(--r-xl);
+  background: color-mix(in srgb, var(--wait) 8%, var(--bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 30%, transparent);
+  font-size: var(--fs-base);
+  color: var(--tx);
+}
+
+.approval-in {
+  padding: 12px 16px 12px 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.approval-face {
+  flex: 0 0 auto;
+  width: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.approval-icon {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--wait) 16%, transparent);
+  color: var(--wait);
+}
+
+.approval-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.approval-head {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.approval-head strong {
+  font-weight: 600;
+}
+
+.approval-what {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--tx);
+  overflow-wrap: anywhere;
+}
+
+.approval-tool {
+  font-size: 11.5px;
+  color: var(--fnt);
+  overflow-wrap: anywhere;
+}
+
+.approval-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.approval-no,
+.approval-yes {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-1),
+    border-color var(--dur-1);
+}
+
+.approval-no {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--tx);
+}
+
+.approval-no:hover {
+  border-color: var(--line2);
+  background: var(--elev);
+}
+
+.approval-yes {
+  padding: 0 18px;
+  border: 0;
+  background: var(--acc);
+  color: var(--onacc);
+  font-weight: 600;
+}
+
+.approval-yes:hover {
+  background: color-mix(in srgb, var(--acc) 88%, white);
+}
+
+/* Estreito: a sprite e o texto em cima, as respostas embaixo, à direita. */
+@container (max-width: 520px) {
+  .approval-in {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 12px;
+    padding: 12px 14px 12px 10px;
+  }
+
+  .approval-face {
+    width: 48px;
+  }
+
+  .approval-text {
+    flex: 1 1 0;
+  }
+
+  .approval-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+
+  .approval-no,
+  .approval-yes {
+    height: 32px;
+  }
+}
+
+/* Flutuando no canto das outras telas: opaco e com sombra. */
+.approval-float {
+  position: fixed;
+  right: 16px;
+  bottom: 40px;
+  width: 380px;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.approval-float .approval {
+  align-self: stretch;
+  background: color-mix(in srgb, var(--wait) 10%, var(--side));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--wait) 40%, transparent),
+    var(--shadow-pop);
+}
+
+.approval-more {
+  padding: 2px 6px;
+}
