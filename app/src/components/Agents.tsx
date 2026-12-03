@@ -234,78 +234,35 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
   const accountOptions = draft.cli === "outra" ? [] : accounts[draft.cli].accounts;
 
   return (
-    <div className="agents-screen">
-      <div className="agent-editor">
+    <div className="agents-screen ae">
+      <div className="agent-editor ae-main">
         <div className="agent-editor-top">
-          <button type="button" className="room-link" onClick={onBack}>
-            ← Sala dos agentes
+          <button type="button" className="ae-back" onClick={onBack}>
+            <Icon d={ICON.chevron} size={13} />
+            Casa dos agentes
           </button>
           {notice && <span className="small notice">{notice}</span>}
         </div>
+        <h1 className="screen-title">{draft.name || "Novo agente"}</h1>
+        <p className="ae-path mono">
+          {current ? `~/.harness/agentes/${current.id}.md` : "vira um arquivo em ~/.harness/agentes/"}
+        </p>
         {(
           <form
+            id="agente-form"
             className="settings-page"
             onSubmit={(event) => {
               event.preventDefault();
               void save();
             }}
           >
-            <div className="agent-hero">
-              <div className="sprite-box" style={{ borderColor: draft.color }}>
-                {!current && chosenSprite && client ? (
-                  <img className="pixel sprite-img" src={client.spriteJobUrl(chosenSprite)} width={96} height={96} alt="" />
-                ) : current ? (
-                  <AgentSprite agent={{ ...current, color: draft.color, name: draft.name || current.name }} client={client} size={96} />
-                ) : (
-                  <GreekBust seed={`novo${draft.name}`} color={draft.color} size={96} />
-                )}
-              </div>
-              <div className="agent-hero-text">
-                <h1>{draft.name || "Novo agente"}</h1>
-                <p className="small">
-                  {current ? `~/.harness/agentes/${current.id}.md` : "vira um arquivo em ~/.harness/agentes/"}
-                </p>
-                {current && (
-                  <div className="form-buttons">
-                    <button type="button" className="pill" onClick={() => spriteInput.current?.click()}>
-                      Enviar PNG
-                    </button>
-                    {current.sprite && (
-                      <button type="button" className="pill ghost" onClick={() => run((c) => c.clearSprite(current.id))}>
-                        Usar a padrão
-                      </button>
-                    )}
-                    <input
-                      ref={spriteInput}
-                      type="file"
-                      accept="image/*"
-                      hidden
-                      onChange={async (event) => {
-                        const file = event.target.files?.[0];
-                        event.target.value = "";
-                        if (!file) return;
-                        try {
-                          const png = await toPng(file);
-                          await run((c) => c.setSprite(current.id, png));
-                        } catch (cause) {
-                          setNotice(cause instanceof Error ? cause.message : String(cause));
-                        }
-                      }}
-                    />
-                  </div>
-                )}
-                {!current && (
-                  <p className="small">
-                    {chosenSprite ? "Sprite escolhida: entra quando você criar o agente." : "Sem sprite escolhida, fica o busto padrão na cor do agente."}
-                  </p>
-                )}
-              </div>
-            </div>
-
             {selectedId === "novo" && (
-              <div className="card agent-describe">
+              <div className="card agent-describe ae-describe">
                 <span className="setting-label">
-                  Descrever o agente
+                  <span className="ae-describe-title">
+                    <Icon d={ICON.spark} size={14} />
+                    Descrever o agente
+                  </span>
                   <span className="small">Em uma frase: o que ele faz e qual dor sua resolve. O Claude rascunha os campos e você revisa antes de criar.</span>
                 </span>
                 <textarea
@@ -317,7 +274,7 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
                 <div className="form-buttons">
                   <button
                     type="button"
-                    className="btn"
+                    className="btn primary"
                     disabled={drafting || describe.trim().length < 8}
                     onClick={async () => {
                       setDrafting(true);
@@ -345,16 +302,6 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
                 </div>
               </div>
             )}
-
-            <SpriteChat
-              key={selectedId}
-              client={client}
-              name={draft.name}
-              description={draft.description}
-              color={draft.color}
-              chosen={chosenSprite}
-              onUse={(job) => void applySprite(job)}
-            />
 
             <div className="card form-grid">
               <label>
@@ -574,6 +521,66 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
           </form>
         )}
       </div>
+
+      <aside className="ae-side" aria-label="Sprite do agente">
+        <span className="ae-label">Sprite</span>
+        <div className="ae-hero" style={{ ["--glow" as string]: draft.color }}>
+          <span className="ae-hero-glow" aria-hidden="true" />
+          <span className="ae-hero-figure">
+            {!current && chosenSprite && client ? (
+              <img className="pixel sprite-img" src={client.spriteJobUrl(chosenSprite)} width={120} height={120} alt="" />
+            ) : current ? (
+              <AgentSprite agent={{ ...current, color: draft.color, name: draft.name || current.name }} client={client} size={120} />
+            ) : (
+              <GreekBust seed={`novo${draft.name}`} color={draft.color} size={120} />
+            )}
+          </span>
+        </div>
+        {!current && (
+          <p className="small ae-note">
+            {chosenSprite ? "Sprite escolhida: entra quando você criar o agente." : "Sem sprite escolhida, fica o busto padrão na cor do agente."}
+          </p>
+        )}
+        {current && (
+          <div className="form-buttons">
+            <button type="button" className="pill" onClick={() => spriteInput.current?.click()}>
+              <Icon d={ICON.download} size={13} />
+              Enviar PNG
+            </button>
+            {current.sprite && (
+              <button type="button" className="pill ghost" onClick={() => run((c) => c.clearSprite(current.id))}>
+                Usar a padrão
+              </button>
+            )}
+            <input
+              ref={spriteInput}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                try {
+                  const png = await toPng(file);
+                  await run((c) => c.setSprite(current.id, png));
+                } catch (cause) {
+                  setNotice(cause instanceof Error ? cause.message : String(cause));
+                }
+              }}
+            />
+          </div>
+        )}
+        <SpriteChat
+          key={selectedId}
+          client={client}
+          name={draft.name}
+          description={draft.description}
+          color={draft.color}
+          chosen={chosenSprite}
+          onUse={(job) => void applySprite(job)}
+        />
+      </aside>
     </div>
   );
 }

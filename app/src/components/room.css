@@ -881,3 +881,178 @@
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ novo agente e editar
+   (v1.9.0, prancha "Novo agente"): o formulário à esquerda e a sprite à direita, com o chat
+   que desenha outra pelo GPT. */
+
+.ae {
+  background: var(--side);
+}
+
+.ae .ae-main {
+  padding: 18px 36px 40px;
+}
+
+.ae .ae-main > * {
+  max-width: 720px;
+}
+
+.ae .agent-editor-top {
+  margin-bottom: 4px;
+}
+
+.ae-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.ae-back svg {
+  transform: rotate(180deg);
+}
+
+.ae-back:hover {
+  color: var(--tx);
+}
+
+.ae-path {
+  margin: 4px 0 18px;
+  font-size: 12px;
+  color: var(--fnt);
+}
+
+.ae .settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 720px;
+}
+
+.ae .card {
+  border: 0;
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.ae .form-grid.card {
+  padding: 0;
+  background: transparent;
+}
+
+.ae .ae-describe {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ae-describe-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--acct);
+}
+
+.ae .ae-describe textarea {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.ae .form-grid input:not([type="color"]):not([type="radio"]):not([type="checkbox"]),
+.ae .form-grid .ui-select,
+.ae .form-grid textarea {
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.ae .form-grid .setting-label {
+  font-weight: 500;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.ae .form-buttons .btn.primary {
+  background: var(--acc);
+  color: var(--onacc);
+  font-weight: 600;
+}
+
+.ae-side {
+  width: 340px;
+  flex: 0 0 auto;
+  overflow-y: auto;
+  padding: 20px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-left: 1px solid var(--hair);
+  background: var(--side);
+}
+
+.ae-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fnt);
+}
+
+.ae-hero {
+  position: relative;
+  height: 180px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--term);
+}
+
+.ae-hero-glow {
+  position: absolute;
+  left: 50%;
+  bottom: -30px;
+  width: 240px;
+  height: 140px;
+  margin-left: -120px;
+  border-radius: 50%;
+  background: var(--glow);
+  opacity: 0.4;
+  filter: blur(34px);
+}
+
+.ae-hero-figure {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  line-height: 0;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
+}
+
+.ae-note {
+  margin: 0;
+  color: var(--fnt);
+}
+
+.ae-side .sprite-chat {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+@media (max-width: 1100px) {
+  .ae-side {
+    width: 290px;
+  }
+  .ae .ae-main {
+    padding: 18px 22px 32px;
+  }
+}
