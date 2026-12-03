@@ -459,6 +459,7 @@ def test_study_site_label_is_accepted_by_the_native_browser():
     rust = (root / "app/src-tauri/src/browser.rs").read_text()
     prefixes = set(re.findall(r'label\.starts_with\("([^"]+)"\)', rust))
     assert prefixes == {"browser-"}
-    tsx = (root / "app/src/components/StudyNotebook.tsx").read_text()
+    # v1.9.0: o rótulo mora em lib/browser.ts (o Estudo carrega sob demanda e o App também o usa).
+    tsx = (root / "app/src/lib/browser.ts").read_text()
     label = re.search(r'export const STUDY_WEB_LABEL = "([^"]+)"', tsx)
     assert label and label[1].startswith("browser-")
