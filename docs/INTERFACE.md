@@ -26,7 +26,7 @@ A mesma escolha já tinha sido feita no Universo das Divas (decisão no Brain "I
 
 ## 3. Padrão visual
 
-- **Casca:** barra lateral global (`AppSidebar.tsx`, `shell.css`) com as telas (Início, Kanban, Quadros, Brain, Agentes, Estudo, Automações, Conectores), a Equipe com o busto de quem trabalha, os Projetos (abrem os Terminais naquele projeto), o uso do plano, o perfil, o tema, o sino e o Pomodoro. Recolhe para 68 px. A barra de título e a faixa de ícones saíram; o espaço dos botões do macOS fica no topo da barra.
+- **Casca:** barra lateral global (`AppSidebar.tsx`, `shell.css`) com as telas (Início, Projetos, Kanban, Quadros, Brain, Agentes, Estudo, Automações, Conectores), a Equipe com o busto de quem trabalha, os Projetos (abrem os Terminais naquele projeto), o uso do plano, o perfil, o tema, o sino e o Pomodoro. Recolhe para 68 px. A barra de título e a faixa de ícones saíram; o espaço dos botões do macOS fica no topo da barra.
 - **Cores:** os tokens dos temas (`styles.css`, topo). Palco das telas em `--side`, cartões e campos em `--bg`, elevado em `--elev`, barra em `--bar`, fio fino em `--hair`. Botão principal no acento (`--acc` com texto `--onacc`). Verde (`--ok`) só em ponto e texto de concluído; nenhum botão verde ou amarelo.
 - **Texto:** título de tela em `.screen-title` (display, 30 px); rótulo de seção em mono, caixa alta, 11 px, `--fnt`.
 - **Agentes:** a sprite real (`AgentSprite`, animada por estado) ou o busto recortado (`AgentAvatar`) em todo lugar onde um agente aparece: Início, Casa, Equipe, Kanban, cartão da tarefa, Conectores, aprovação, conversa e terminais.
