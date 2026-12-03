@@ -2,7 +2,11 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## v1.9.0 · a MÊTIS sem o Orca e o Maestri
+## v1.9.0 · a MÊTIS sem o Orca e o Maestri, e o lote na coluna Auto
+
+A 1.9.0 junta tarefas do kanban feitas em paralelo, cada uma na sua worktree, num lançamento só.
+
+### A MÊTIS sem o Orca e o Maestri
 
 A tarefa do kanban (id 19ce8b79) pediu a MÊTIS independente do Orca e do Maestri: worktrees, projetos e o resto funcionando com os dois fechados e sem citar nenhum deles.
 
@@ -11,6 +15,20 @@ A tarefa do kanban (id 19ce8b79) pediu a MÊTIS independente do Orca e do Maestr
 - **Sem perda de dados.** Sem `--aplicar`, o comando só mostra o plano. Com ele, nada é apagado nem sobrescrito: destino que já existe deixa o projeto onde está, e se algo falha no meio de um projeto o que já tinha mudado dele volta. Ele não roda com a MÊTIS ligada (os terminais têm as pastas abertas) nem com outro programa usando uma das pastas (lista quem é). No fim, avisa os ambientes Python (`.venv`) que precisam de `uv sync --reinstall`, porque os scripts deles guardam o caminho antigo.
 - **Worktree sem o Orca.** A MÊTIS cria, abre e apaga worktree só com o `git`, sem abrir o Orca nem depender dele. O aviso de "Orca fechado" vinha do `scripts/andar.sh` da Plataforma Seller Pro, que cria a worktree pelo `orca worktree create`; na MÊTIS, o caminho é o Novo workspace (ou `metis worktree nova`) com o script de setup do projeto (`scripts/andar.sh preparar`, que não usa o Orca).
 - **Referências que saíram:** os textos com o Orca (o tema do terminal, o caminho no Novo workspace e na proposta de automação), o "Migrado do Maestri" no cartão do agente e os comentários de origem. **O que fica, de propósito, como isolamento:** as variáveis `ORCA_*` não passam para os terminais (os ganchos que o Orca deixou no `~/.claude/settings.json` saem na hora sem elas), as skills do Maestri ficam desligadas nas sessões da MÊTIS, o agente importado e não migrado continua fora e a pasta `.maestri` do Brain não entra no índice.
+
+### Lote na coluna Auto, com um orquestrador que integra no main
+
+- **Rodar em lote.** O botão de lote no cabeçalho da coluna Auto liga a escolha: cada cartão ganha uma caixa, e você marca de 2 a 8 tarefas abertas de um projeto só (as de outro projeto, as concluídas e as que já estão na fila ficam apagadas, com o motivo). "Rodar em lote…" abre a janela com as escolhidas, na ordem em que você marcou, e o jeito de rodar: a integração, quantas rodam ao mesmo tempo (1 a 4), o orquestrador (Claude Code, Codex ou um agente da MÊTIS) e o modelo dele, e o agente das tarefas, como no Rodar sozinha.
+- **Cada tarefa na própria worktree, como hoje.** As do lote entram na fila do Auto marcadas com ele, sempre numa worktree, e rodam ao mesmo tempo até o número escolhido, fora do limite da fila comum (a tarefa única continua no "N por vez" de sempre). O pedido de cada uma diz que ela faz parte de um lote e que o trabalho precisa estar em commit no branch dela para entrar. O cartão anda como sempre: Em andamento ao começar, Em teste quando o agente termina.
+- **Um orquestrador no main.** Junto com o lote, a MÊTIS cria a worktree do lote (branch `lote-<id>`, a partir do main da pasta do projeto) e abre nela um agente que acompanha as tarefas (`metis lote ver`). A MÊTIS escreve nele, uma por vez, qual tarefa integrar: o branch, a pasta, quantos commits ela trouxe e se ficou mudança sem commit.
+- **Integração coordenada.** O orquestrador faz `git merge --no-ff` do branch da tarefa no branch do lote, resolve os conflitos de texto (versão e CHANGELOG com uma versão só, uma seção por tarefa), lê lado a lado as regras das tarefas do mesmo domínio (estado guardado com chave que a outra tarefa muda, como na 1.8.0), roda os testes e diz o resultado com `metis lote marcar`. A MÊTIS confere no git: só aceita "integrada" com o branch da tarefa dentro do branch do lote e a worktree do lote limpa, sem merge pela metade. Se ele terminar o turno sem dizer, a MÊTIS confere sozinha; se não estiver integrada, cobra uma vez e, na segunda, o lote espera você.
+- **Estratégia:** à medida que cada uma termina (padrão: o conflito aparece cedo, na ordem em que terminam) ou só quando todas terminarem (na ordem da escolha).
+- **O main só anda no fim, e nunca quebrado.** Com tudo resolvido, o orquestrador traz o main atual para o branch do lote, roda a suíte inteira e o build e chama `metis lote concluir`; a MÊTIS leva o main até o branch do lote por fast-forward. Ela recusa se o main andou desde o começo (o orquestrador traz e roda a suíte de novo) ou se a pasta do main tem mudança sem commit (ela não mexe no que é seu). Nunca há merge direto no main, nem push, nem PR.
+- **Falha e conflito.** Tarefa que não abriu ou cujo terminal fechou antes de terminar fica fora ("falhou"); a que terminou sem mudar nada fica como "sem mudança" e não segura o lote. Conflito que o orquestrador não resolve com segurança (decisão de produto, as duas tarefas querem coisas opostas) ele desfaz com `git merge --abort` e marca com o porquê, e o lote segue com as outras. No fim, com alguma fora, o lote não leva nada ao main sozinho: para em "esperando você" e avisa no macOS. Você escolhe: **Retomar** (o conflito volta ao orquestrador, reaberto se tinha fechado), **Levar ao main sem as que ficaram fora** ou **Encerrar** (o main fica como estava; as worktrees e o branch do lote ficam).
+- **O andamento à vista.** Na coluna Auto, um painel por lote: o estado (rodando, verificando antes do main, esperando você, no main, encerrado), a barra de progresso, o aviso, cada tarefa com o estado (na fila, rodando, pronta, integrando, integrada, com conflito, falhou, sem mudança) e a nota do orquestrador, e os atalhos para o terminal de cada tarefa e do orquestrador. O cartão da tarefa mostra "lote · integrada" (ou o estado dela).
+- **Um lote por projeto de cada vez**, para dois orquestradores não levarem ao mesmo main. Se o núcleo reiniciar no meio, o lote fica em "esperando você" (o orquestrador e as tarefas que rodavam fecharam junto).
+- **Comando `metis lote`:** `ver [id]`, `marcar <lote> <tarefa> integrada|conflito --nota "…"` e `concluir <lote>`, usados pelo orquestrador. O orquestrador não hiberna.
+- **O que continua igual:** a tarefa única no Auto (arrastar para a coluna ou o ⚡), a criação de cada worktree, o limite "N por vez" da fila comum.
 
 ## v1.8.0 · terminal estável, menu de contexto e planos de estudo com o agente
 

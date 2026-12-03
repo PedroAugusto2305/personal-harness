@@ -16,11 +16,15 @@ import type {
   GithubIssue,
   GithubPr,
   KanbanTask,
+  Lote,
+  LoteNovo,
+  LoteTarefaEstado,
   Stage,
   TaskState,
 } from "../types";
 import { AgentsBoard } from "./AgentsBoard";
 import { ClickupColumn, LabelChip, ProjectChip } from "./KanbanParts";
+import { LOTE_MAX, LOTE_MIN, LoteDialog, LotePanel, loteActive, TASK_LABEL } from "./KanbanLote";
 import { RunSettingsPanel, saveRunSettings, useRunSettings } from "./KanbanRun";
 import { dayMonth, priorityLabel, TaskModal } from "./TaskModal";
 import "./kanban.css";
@@ -52,6 +56,9 @@ interface Props {
   /** v0.9.9: a coluna Auto e os terminais. */
   auto: AutoQueueView | null;
   onAuto: (view: AutoQueueView) => void;
+  /** v1.9.0: os lotes da coluna Auto. */
+  lotes: Lote[] | null;
+  onLotes: (lotes: Lote[]) => void;
   agents: Agent[];
   onTerminals: () => void;
 }
@@ -176,8 +183,12 @@ function TaskCard(props: {
   onDelete: () => void;
   /** v1.8.0: menu de contexto, mover para outra coluna. */
   onMove: (state: TaskState) => void;
+  /** v1.9.0: a tarefa no lote (estado) e a escolha dos cartões do lote. */
+  lote: LoteTarefaEstado | null;
+  pick: { on: boolean; checked: boolean; disabled: string } | null;
+  onPick: () => void;
 }) {
-  const { task, run } = props;
+  const { task, run, pick } = props;
   const running = run?.status === "rodando";
   const [open, setOpen] = useState(false);
   const [editingLabels, setEditingLabels] = useState<string | null>(null);
@@ -203,12 +214,20 @@ function TaskCard(props: {
       data-cancelled={task.cancelled ? "true" : undefined}
       data-dragging={props.dragging ? "true" : undefined}
       data-open={open ? "true" : undefined}
-      onPointerDown={props.onPointerDown}
+      data-picking={pick?.on ? "true" : undefined}
+      data-picked={pick?.checked ? "true" : undefined}
+      data-unpickable={pick?.on && pick.disabled && !pick.checked ? "true" : undefined}
+      onPointerDown={pick?.on ? undefined : props.onPointerDown}
       onDragStart={(event) => event.preventDefault()}
       onClick={(event) => {
-        if (props.onClick()) return; // o clique só encerrou um arrasto
+        if (!pick?.on && props.onClick()) return; // o clique só encerrou um arrasto
         // Botões, links, rótulos, caixas e campos do próprio cartão fazem a coisa deles.
         if ((event.target as HTMLElement).closest("button, a, input, textarea, select, label, form")) return;
+        // v1.9.0: escolhendo o lote, o clique marca o cartão.
+        if (pick?.on) {
+          if (!pick.disabled || pick.checked) props.onPick();
+          return;
+        }
         props.onOpen();
       }}
       onContextMenu={(event) =>
@@ -237,6 +256,17 @@ function TaskCard(props: {
       aria-label={`${plain(text)}. Enter abre o cartão, ⌫ exclui`}
     >
       <div className="kb2-card-top">
+        {pick?.on && (
+          <input
+            type="checkbox"
+            className="kb2-pick"
+            checked={pick.checked}
+            disabled={!!pick.disabled && !pick.checked}
+            onChange={props.onPick}
+            title={pick.disabled && !pick.checked ? pick.disabled : "Entra no lote"}
+            aria-label="Entra no lote"
+          />
+        )}
         <ProjectChip name={task.projeto} />
         <span className="kb2-num mono">#{task.n}</span>
       </div>
@@ -276,7 +306,12 @@ function TaskCard(props: {
       )}
       {(labels.length > 0 || task.subtasks_total > 0 || run) && editingLabels === null && (
         <div className="kb2-tags">
-          {run && (
+          {run?.lote && props.lote ? (
+            <span className="kb2-auto-chip" data-status={props.lote} title={run.erro || undefined}>
+              <Icon d={ICON.flow} size={11} strokeWidth={2} />
+              lote · {TASK_LABEL[props.lote]}
+            </span>
+          ) : run && (
             <span className="kb2-auto-chip" data-status={run.status} title={run.erro || undefined}>
               <Icon d={ICON.bolt} size={11} strokeWidth={2} />
               {run.status === "rodando" ? "auto · rodando" : run.status === "feito" ? "auto · pronto para revisar" : run.status === "erro" ? "auto · erro" : "auto"}
@@ -500,7 +535,8 @@ function AutoDialog(props: {
 // --- a tela -----------------------------------------------------------------------------
 
 export function KanbanView(props: Props) {
-  const { client, tick, request, onOpenNote, onOpenProject, onRunTask, onRunIssue, onOpenUrl, onError, onOpenSession, clickupAccounts, auto, onAuto, agents } = props;
+  const { client, tick, request, onOpenNote, onOpenProject, onRunTask, onRunIssue, onOpenUrl, onError, onOpenSession, clickupAccounts, auto, onAuto, lotes, onLotes, agents } =
+    props;
   const [projects, setProjects] = useState<BoardProject[]>([]);
   const [tasks, setTasks] = useState<BoardTask[]>([]);
   const [mode, setMode] = useState<"projects" | "tasks" | "agents">("tasks");
@@ -519,6 +555,11 @@ export function KanbanView(props: Props) {
   const [loaded, setLoaded] = useState(false);
   const [reload, setReload] = useState(0);
   const [github, setGithub] = useState<{ issues: GithubIssue[]; prs: GithubPr[] } | null>(null);
+  /** v1.9.0: escolhendo os cartões do lote (chaves projeto::id, na ordem da escolha). */
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [loteDialog, setLoteDialog] = useState(false);
+  const [loteBusy, setLoteBusy] = useState(false);
 
   const project = current === ALL ? null : (projects.find((p) => p.name === current) ?? null);
   const projectOf = (name: string) => projects.find((p) => p.name === name) ?? null;
@@ -543,6 +584,15 @@ export function KanbanView(props: Props) {
   useEffect(() => {
     if (!client || auto) return;
     void client.autoQueue().then(onAuto).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client]);
+
+  useEffect(() => {
+    if (!client || lotes) return;
+    void client
+      .lotes()
+      .then((view) => onLotes(view.lotes))
+      .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
 
@@ -635,6 +685,38 @@ export function KanbanView(props: Props) {
 
   const closeDelete = useCallback(() => setDeleting(null), []);
 
+  const stopPicking = () => {
+    setPicking(false);
+    setPicked([]);
+    setLoteDialog(false);
+  };
+
+  const startLote = async (body: LoteNovo) => {
+    if (!client || loteBusy) return;
+    setLoteBusy(true);
+    try {
+      await client.loteCreate(body);
+      stopPicking();
+      const [view, queue] = await Promise.all([client.lotes(), client.autoQueue()]);
+      onLotes(view.lotes);
+      onAuto(queue);
+    } catch (cause) {
+      onError(message(cause));
+    } finally {
+      setLoteBusy(false);
+    }
+  };
+
+  const loteAction = async (lote: Lote, acao: "retomar" | "levar" | "encerrar") => {
+    if (!client) return;
+    try {
+      await client.loteAction(lote.id, acao);
+      onLotes((await client.lotes()).lotes);
+    } catch (cause) {
+      onError(message(cause));
+    }
+  };
+
   const removeTask = async (task: BoardTask) => {
     if (!client || deleteBusy) return;
     setDeleteBusy(true);
@@ -689,8 +771,35 @@ export function KanbanView(props: Props) {
 
   const queued = (t: BoardTask) => runOf.get(`${t.projeto}::${t.id}`)?.status === "fila";
   const byState = (state: TaskState) => scoped.filter((t) => t.state === state && !(state === "pendente" && queued(t)));
-  const autoCards = scoped.filter(queued);
-  const autoErrors = (auto?.itens ?? []).filter((i) => i.status === "erro" && (current === ALL || i.projeto === current)).slice(-3);
+  // As do lote aparecem no painel do lote, não como cartões soltos da fila (nem como erro solto).
+  const autoCards = scoped.filter((t) => queued(t) && !runOf.get(`${t.projeto}::${t.id}`)?.lote);
+  const autoErrors = (auto?.itens ?? []).filter((i) => i.status === "erro" && !i.lote && (current === ALL || i.projeto === current)).slice(-3);
+
+  // v1.9.0: os lotes deste recorte (os ativos e os dois últimos terminados) e o estado de cada tarefa neles.
+  const shownLotes = useMemo(() => {
+    const mine = (lotes ?? []).filter((l) => current === ALL || l.projeto === current);
+    const done = mine.filter((l) => !loteActive(l)).sort((a, b) => (b.fim || b.criado) - (a.fim || a.criado));
+    return [...mine.filter(loteActive), ...done.slice(0, 2)];
+  }, [lotes, current]);
+  const loteOf = useMemo(() => {
+    const map = new Map<string, LoteTarefaEstado>();
+    for (const lote of lotes ?? []) for (const t of lote.tarefas) if (t.item) map.set(t.item, t.estado);
+    return map;
+  }, [lotes]);
+  const pickedTasks = picked.map((key) => tasks.find((t) => `${t.projeto}::${t.id}` === key)).filter((t): t is BoardTask => !!t);
+  const pickedProject = pickedTasks[0]?.projeto ?? null;
+  /** Por que o cartão não entra no lote ("" se entra). */
+  const unpickable = (task: BoardTask): string => {
+    const run = runOf.get(`${task.projeto}::${task.id}`);
+    if (task.state === "concluida") return "Já está concluída";
+    if (run && (run.status === "fila" || run.status === "rodando")) return "Já está na fila do Auto";
+    if (!projectOf(task.projeto)?.directory) return "O projeto não tem diretorio: na nota";
+    if (pickedProject && task.projeto !== pickedProject) return `O lote é de um projeto só (${pickedProject})`;
+    if ((lotes ?? []).some((l) => l.projeto === task.projeto && loteActive(l))) return `${task.projeto} já tem um lote em andamento`;
+    if (picked.length >= LOTE_MAX) return `No máximo ${LOTE_MAX} tarefas por lote`;
+    return "";
+  };
+  const togglePick = (key: string) => setPicked((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
 
   const labels = useMemo(() => {
     const counts = new Map<string, number>();
@@ -740,6 +849,12 @@ export function KanbanView(props: Props) {
         onLabelClick={toggleLabel}
         onDelete={() => setDeleting(task)}
         onMove={(state) => void moveTask(task, state)}
+        lote={(() => {
+          const item = runOf.get(key);
+          return item?.lote ? (loteOf.get(item.id) ?? null) : null;
+        })()}
+        pick={picking ? { on: true, checked: picked.includes(key), disabled: unpickable(task) } : null}
+        onPick={() => togglePick(key)}
       />
     );
   };
@@ -852,6 +967,26 @@ export function KanbanView(props: Props) {
               limpar
             </button>
           )}
+        </div>
+      )}
+
+      {mode === "tasks" && picking && (
+        <div className="kb2-pickbar" role="status">
+          <Icon d={ICON.flow} size={14} />
+          <span>
+            <b>Rodar em lote:</b> marque de {LOTE_MIN} a {LOTE_MAX} cartões de um projeto só. Cada um roda na sua worktree e um orquestrador integra tudo no main.
+          </span>
+          <span className="grow" />
+          <span className="mono small">
+            {picked.length} {picked.length === 1 ? "escolhida" : "escolhidas"}
+            {pickedProject ? ` · ${pickedProject}` : ""}
+          </span>
+          <button type="button" className="kb2-btn" onClick={stopPicking}>
+            Cancelar
+          </button>
+          <button type="button" className="kb2-btn primary" disabled={pickedTasks.length < LOTE_MIN} onClick={() => setLoteDialog(true)}>
+            Rodar em lote…
+          </button>
         </div>
       )}
 
@@ -971,21 +1106,34 @@ export function KanbanView(props: Props) {
             color="var(--acc)"
             count={autoCards.length}
             head={
-              <select
-                className="kb2-limit mono"
-                value={auto?.limite ?? 1}
-                aria-label="Quantas rodam ao mesmo tempo"
-                title="Quantas tarefas da fila rodam ao mesmo tempo"
-                onChange={(e) => client && void client.autoLimit(Number(e.target.value)).then(onAuto).catch((cause) => onError(message(cause)))}
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {n} por vez
-                  </option>
-                ))}
-              </select>
+              <>
+                <button
+                  type="button"
+                  className="kb2-icon"
+                  data-on={picking ? "true" : undefined}
+                  onClick={() => (picking ? stopPicking() : setPicking(true))}
+                  title={picking ? "Desistir do lote" : "Rodar em lote: escolha os cartões e um orquestrador integra tudo no main"}
+                  aria-label="Rodar em lote"
+                  aria-pressed={picking}
+                >
+                  <Icon d={ICON.flow} size={14} />
+                </button>
+                <select
+                  className="kb2-limit mono"
+                  value={auto?.limite ?? 1}
+                  aria-label="Quantas rodam ao mesmo tempo"
+                  title="Quantas tarefas da fila rodam ao mesmo tempo"
+                  onChange={(e) => client && void client.autoLimit(Number(e.target.value)).then(onAuto).catch((cause) => onError(message(cause)))}
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>
+                      {n} por vez
+                    </option>
+                  ))}
+                </select>
+              </>
             }
-            always={autoErrors.length > 0}
+            always={autoErrors.length > 0 || shownLotes.length > 0}
             sub={
               <div className="kb2-auto-status mono">
                 <span className="kb2-live" data-on={auto?.rodando ? "true" : undefined} />
@@ -994,6 +1142,16 @@ export function KanbanView(props: Props) {
             }
             empty={<EmptyState icon={ICON.bolt} text="Arraste uma tarefa para cá ou use o ⚡ dela. Ela começa sozinha, numa worktree, e vai para Em teste quando o agente terminar." />}
           >
+            {shownLotes.map((lote) => (
+              <LotePanel
+                key={lote.id}
+                lote={lote}
+                numberOf={(tarefa) => tasks.find((t) => t.projeto === lote.projeto && t.id === tarefa)?.n ?? null}
+                onOpenSession={onOpenSession}
+                onAction={(acao) => void loteAction(lote, acao)}
+                onOpenTask={(tarefa) => setOpened({ projeto: lote.projeto, id: tarefa })}
+              />
+            ))}
             {autoCards.map((task) => {
               const item = runOf.get(`${task.projeto}::${task.id}`)!;
               return (
@@ -1147,6 +1305,9 @@ export function KanbanView(props: Props) {
         <div className="kb2-ghost" style={{ left: cardDrag.drag.x + 12, top: cardDrag.drag.y + 8 }} aria-hidden="true">
           {cardDrag.drag.label}
         </div>
+      )}
+      {loteDialog && pickedTasks.length >= LOTE_MIN && (
+        <LoteDialog tasks={pickedTasks} agents={agents} client={client} busy={loteBusy} onCancel={() => setLoteDialog(false)} onStart={(body) => void startLote(body)} />
       )}
       {dialog && <AutoDialog task={dialog} agents={agents} client={client} onCancel={() => setDialog(null)} onQueue={(settings) => void queue(dialog, settings)} />}
       {client && openedTask && (

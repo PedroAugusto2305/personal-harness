@@ -18,7 +18,7 @@ import type {
   SessionKind,
   SessionStatus,
   Usage,
-  SavedCommand, AutoQueueView } from "./types";
+  SavedCommand, AutoQueueView, Lote } from "./types";
 
 const NO_ACCOUNTS: Accounts = { claude: { active: "padrao", accounts: [] }, codex: { active: "padrao", accounts: [] } };
 
@@ -86,6 +86,8 @@ export function useHarness() {
   const [agentEvents, setAgentEvents] = useState<AgentEvent[]>([]);
   /** v0.9.9: a fila da coluna Auto do kanban, ao vivo. */
   const [kanbanAuto, setKanbanAuto] = useState<AutoQueueView | null>(null);
+  /** v1.9.0: os lotes da coluna Auto. */
+  const [kanbanLotes, setKanbanLotes] = useState<Lote[] | null>(null);
   /** Sobe quando os perfis do navegador ou os temas da tela mudam no núcleo. */
   const [profilesTick, setProfilesTick] = useState(0);
   const [appThemesTick, setAppThemesTick] = useState(0);
@@ -293,6 +295,9 @@ export function useHarness() {
           break;
         case "kanban.auto":
           setKanbanAuto({ limite: event.limite, rodando: event.rodando, na_fila: event.na_fila, itens: event.itens });
+          break;
+        case "kanban.lotes":
+          setKanbanLotes(event.lotes);
           break;
         case "activity.event":
           setAgentEvents((list) => [event.item, ...list.filter((e) => e.id !== event.item.id)].slice(0, 300));
@@ -518,6 +523,8 @@ export function useHarness() {
     setAgentEvents,
     kanbanAuto,
     setKanbanAuto,
+    kanbanLotes,
+    setKanbanLotes,
     profilesTick,
     appThemesTick,
     sidebar,

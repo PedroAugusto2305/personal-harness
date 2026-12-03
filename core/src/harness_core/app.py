@@ -53,6 +53,7 @@ from .commands import CommandError, CommandStore, Keymap, UnknownCommand
 from .transcript import context_breakdown, last_messages
 from . import conversa
 from .kanban_auto import AutoError, AutoItem, AutoQueue, auto_prompt
+from .kanban_lote import LoteError, LoteManager
 from .kanban import Kanban, task_brief
 from .task_log import TaskLog, TaskLogError
 from .clickup_rest import ClickupBoard, ClickupError
@@ -338,6 +339,33 @@ class AutoEnqueue(BaseModel):
 
 class AutoLimit(BaseModel):
     limite: int = Field(ge=1, le=4)
+
+
+class LoteOrquestrador(BaseModel):
+    cli: str = Field(default="claude", pattern="^(claude|codex)$")
+    agente: str = Field(default="", max_length=80)
+    modelo: str = Field(default="", pattern=r"^[A-Za-z0-9._:/-]{0,80}$")
+    esforco: str = Field(default="", pattern="^(|low|medium|high|xhigh)$")
+
+
+class LoteNovo(BaseModel):
+    """v1.9.0: lote da coluna Auto (as tarefas rodam em paralelo; um orquestrador integra)."""
+
+    projeto: str = Field(min_length=1, max_length=200)
+    tarefas: list[str] = Field(min_length=2, max_length=8)
+    estrategia: str = Field(default="ao-terminar", pattern="^(ao-terminar|no-fim)$")
+    paralelo: int = Field(default=3, ge=1, le=4)
+    cli: str = Field(default="claude", pattern="^(claude|codex)$")
+    agente: str = Field(default="", max_length=80)
+    modelo: str = Field(default="", pattern=r"^[A-Za-z0-9._:/-]{0,80}$")
+    esforco: str = Field(default="", pattern="^(|low|medium|high|xhigh)$")
+    permissao: str = Field(default="auto", pattern="^(padrao|manual|auto|yolo)$")
+    orquestrador: LoteOrquestrador = Field(default_factory=LoteOrquestrador)
+
+
+class LoteMarca(BaseModel):
+    estado: str = Field(pattern="^(integrada|conflito)$")
+    nota: str = Field(default="", max_length=2000)
 
 
 class NotePath(BaseModel):
@@ -1019,6 +1047,7 @@ def create_app(
         install_cli_shim(settings.relay_path.parent, settings.home, settings.profile)
         engine.bind(asyncio.get_running_loop())  # eventos de outras threads disparam automações neste loop
         app.state.auto.bind(asyncio.get_running_loop())  # v0.9.9: a fila Auto do kanban roda neste loop
+        app.state.lotes.bind(asyncio.get_running_loop())  # v1.9.0: os lotes da coluna Auto também
         # Primeiro índice do Brain em segundo plano: a janela abre sem esperar por ele.
         asyncio.get_running_loop().run_in_executor(None, lambda: brain.refresh(max_age=0))
         pollers = []
@@ -2677,12 +2706,15 @@ def create_app(
             if auto_seen.get(item["id"]) == item["status"]:
                 continue
             auto_seen[item["id"]] = item["status"]
-            dados = {k: item[k] for k in ("id", "status", "cli", "agente", "modelo", "esforco", "onde", "sessao", "erro")}
+            dados = {k: item.get(k, "") for k in ("id", "status", "cli", "agente", "modelo", "esforco", "onde", "sessao", "erro", "lote")}
             try:
                 task_log.add(item["projeto"], item["tarefa"], "Auto", "auto", dados=dados)
             except Exception:  # noqa: BLE001 - a atividade nunca segura a fila
                 pass
         manager.events.publish(event)
+        lote_manager = getattr(app.state, "lotes", None)
+        if lote_manager is not None:
+            lote_manager.sync(event.get("itens") or [])  # v1.9.0: o estado das tarefas de cada lote
 
     auto = AutoQueue(settings.home / "kanban-auto.json", start=auto_start, move=auto_move, publish=auto_publish)
     auto_seen.update({i.id: i.status for i in auto.items})  # o que já estava no arquivo não vira evento de novo
@@ -2691,6 +2723,135 @@ def create_app(
     kanban.on_delete = auto.forget_task
     manager.events.listen(auto.on_bus_event)
     app.state.auto = auto
+
+    # --- lote da coluna Auto (v1.9.0) ---
+
+    async def lote_prepare(lote) -> dict:
+        """A worktree do lote, a partir do HEAD da pasta do projeto (de onde saem as das tarefas)."""
+        cwd = await asyncio.to_thread(project_directory, lote.projeto)
+        try:
+            repo = await gitops.toplevel(cwd)
+            base = (await gitops.git(repo, "rev-parse", "--abbrev-ref", "HEAD")).strip()
+            base_oid = (await gitops.git(repo, "rev-parse", "HEAD")).strip()
+        except gitops.GitError as exc:
+            raise LoteError(f"a pasta de {lote.projeto} não é um repositório git: {exc}") from exc
+        if not base or base == "HEAD":
+            raise LoteError(f"a pasta de {lote.projeto} está sem branch (HEAD solto): o lote precisa de um branch para levar adiante")
+        try:
+            project = projects.add(str(repo))
+            projects_changed()
+            name = f"lote-{lote.id}"
+            created = await gitops.create_worktree(project.path, settings.worktrees, name, None, True, "nova")
+        except (ProjectError, gitops.GitError) as exc:
+            raise LoteError(f"não deu para criar a worktree do lote: {exc}") from exc
+        created = worktree_created(project.id, created, name)
+        return {"repo": str(repo), "base": base, "base_oid": base_oid, "branch": created["branch"], "pasta": created["path"]}
+
+    async def lote_open(lote, prompt: str) -> str:
+        who = lote.orquestrador
+        agent = None
+        if who.get("agente"):
+            try:
+                agent = agents.get(who["agente"])
+            except AgentError as exc:
+                raise LoteError(f"o agente {who['agente']} não existe mais") from exc
+        kind = agent.cli if agent is not None and agent.cli in ("claude", "codex") else who.get("cli") or "claude"
+        if not shutil.which(kind):
+            raise LoteError(f"o {kind} não está instalado (comando {kind} não encontrado)")
+        session = manager.create(kind, lote.pasta, title=f"Lote · {lote.projeto}", agent=agent, permission=who.get("permissao") or "auto", prompt=prompt,
+                                 model=who.get("modelo") or None, effort=who.get("esforco") or None, tag="lote")  # fmt: skip
+        return session.id
+
+    def lote_send(session_id: str, text: str) -> bool:
+        manager.wake(session_id)
+        return manager.send_text(session_id, text)
+
+    def lote_alive(session_id: str) -> bool:
+        session = manager.get(session_id) if session_id else None
+        return session is not None and session.status != "exited" and session.pty.alive
+
+    def lote_notify(title: str, text: str) -> None:
+        notices = manager.prefs.get()["avisos"]
+        if not notices["silencio"]:
+            mac_notify(title, text, notices["som"])
+
+    lotes = LoteManager(settings.home / "kanban-lotes.json", queue=auto, prepare=lote_prepare, open_agent=lote_open, send=lote_send,
+                        alive=lote_alive, notify=lote_notify, publish=lambda event: manager.events.publish(event))  # fmt: skip
+    lotes.sync([i.to_dict() for i in auto.items])  # o que rodava quando o núcleo caiu volta como falha
+    manager.events.listen(lotes.on_bus_event)
+    app.state.lotes = lotes
+
+    def lote_fail(exc: LoteError) -> HTTPException:
+        return HTTPException(status_code=exc.code or 400, detail=str(exc))
+
+    @app.get("/kanban/lotes", dependencies=[Depends(require_token)])
+    def lotes_view() -> dict:
+        return lotes.view()
+
+    @app.get("/kanban/lotes/{lote_id}", dependencies=[Depends(require_token)])
+    def lote_view(lote_id: str) -> dict:
+        try:
+            return lotes.get(lote_id).to_dict()
+        except LoteError as exc:
+            raise lote_fail(exc) from exc
+
+    @app.post("/kanban/lotes", dependencies=[Depends(require_token)], status_code=201)
+    async def lote_new(body: LoteNovo, x_harness_session: str | None = Header(default=None)) -> dict:
+        # Começar um lote abre vários agentes: só pela janela (um terminal recebe 403).
+        if x_harness_session:
+            raise HTTPException(status_code=403, detail="só o Pedro começa um lote, pela coluna Auto da MÊTIS")
+        try:
+            tasks = await asyncio.to_thread(kanban.tasks, body.projeto)
+        except VaultError as exc:
+            raise brain_fail(exc) from exc
+        chosen = []
+        for task_id in body.tarefas:
+            task = next((t for t in tasks if t["id"] == task_id), None)
+            if task is None:
+                raise HTTPException(status_code=404, detail=f"tarefa não encontrada (a nota mudou?): {task_id}")
+            if task["state"] == "concluida":
+                raise HTTPException(status_code=400, detail=f"a tarefa já está concluída: {task_id}")
+            chosen.append((task_id, task.get("texto") or task["text"]))
+        for who in {body.agente, body.orquestrador.agente} - {""}:
+            try:
+                agents.get(who)
+            except AgentError as exc:
+                raise HTTPException(status_code=400, detail=f"o agente {who} não existe mais") from exc
+        run = {"cli": body.cli, "agente": body.agente, "modelo": body.modelo, "esforco": body.esforco, "permissao": body.permissao}
+        try:
+            lote = await lotes.create(body.projeto, chosen, estrategia=body.estrategia, paralelo=body.paralelo, run=run,
+                                      orquestrador={**body.orquestrador.model_dump(), "permissao": body.permissao})  # fmt: skip
+        except (LoteError, AutoError) as exc:
+            raise HTTPException(status_code=getattr(exc, "code", None) or 400, detail=str(exc)) from exc
+        return lote.to_dict()
+
+    @app.post("/kanban/lotes/{lote_id}/tarefas/{tarefa}", dependencies=[Depends(require_token)])
+    async def lote_mark(lote_id: str, tarefa: str, body: LoteMarca) -> dict:
+        try:
+            return (await lotes.report(lote_id, tarefa, body.estado, body.nota)).to_dict()
+        except LoteError as exc:
+            raise lote_fail(exc) from exc
+
+    @app.post("/kanban/lotes/{lote_id}/{acao}", dependencies=[Depends(require_token)])
+    async def lote_action(lote_id: str, acao: str, x_harness_session: str | None = Header(default=None)) -> dict:
+        # Concluir é do orquestrador; retomar, levar ao main sem as que ficaram fora e encerrar são
+        # decisões do Pedro: o orquestrador (um terminal) não decide por ele.
+        if acao in ("retomar", "levar", "encerrar") and x_harness_session:
+            raise HTTPException(status_code=403, detail="só o Pedro decide o lote (retomar, levar ao main, encerrar), pela coluna Auto da MÊTIS")
+        try:
+            if acao == "concluir":
+                lote = await lotes.conclude(lote_id)
+            elif acao == "retomar":
+                lote = await lotes.resume(lote_id)
+            elif acao == "levar":
+                lote = await lotes.accept(lote_id)
+            elif acao == "encerrar":
+                lote = lotes.close(lote_id)
+            else:
+                raise HTTPException(status_code=404, detail=f"ação desconhecida: {acao}")
+        except LoteError as exc:
+            raise lote_fail(exc) from exc
+        return lote.to_dict()
 
     @app.get("/kanban/auto", dependencies=[Depends(require_token)])
     def auto_view() -> dict:

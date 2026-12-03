@@ -54,6 +54,9 @@ class AutoItem:
     erro: str = ""
     inicio: float = 0.0
     fim: float = 0.0
+    #: v1.9.0: id do lote (vazio: tarefa única, como sempre) e quantas do lote rodam por vez.
+    lote: str = ""
+    paralelo: int = 0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -141,7 +144,7 @@ class AutoQueue:
     # --- escrita --------------------------------------------------------------------
 
     def enqueue(self, projeto: str, tarefa: str, texto: str, *, cli: str = "claude", agente: str = "", modelo: str = "", esforco: str = "",
-                permissao: str = "auto", onde: str = "worktree") -> AutoItem:  # fmt: skip
+                permissao: str = "auto", onde: str = "worktree", lote: str = "", paralelo: int = 0) -> AutoItem:  # fmt: skip
         if cli not in CLIS:
             raise AutoError(f"CLI desconhecida: {cli} (claude ou codex)")
         if permissao not in PERMISSIONS:
@@ -152,11 +155,15 @@ class AutoQueue:
             raise AutoError("onde: worktree ou pasta")
         if not projeto or not tarefa:
             raise AutoError("falta o projeto ou a tarefa")
+        if lote:
+            # v1.9.0: no lote, cada tarefa na própria worktree (o orquestrador integra pelo branch).
+            onde, paralelo = "worktree", max(1, min(MAX_LIMIT, paralelo or 1))
         with self._lock:
             if any(i.projeto == projeto and i.tarefa == tarefa and i.status in ("fila", "rodando") for i in self.items):
                 raise AutoError("esta tarefa já está na fila do Auto")
             item = AutoItem(id=secrets.token_hex(5), projeto=projeto, tarefa=tarefa, texto=" ".join(texto.split())[:2000], criado=time.time(),
-                            cli=cli, agente=agente, modelo=modelo, esforco=esforco, permissao=permissao, onde=onde)  # fmt: skip
+                            cli=cli, agente=agente, modelo=modelo, esforco=esforco, permissao=permissao, onde=onde,
+                            lote=lote, paralelo=paralelo if lote else 0)  # fmt: skip
             self.items.append(item)
         self._changed()
         self.kick()
@@ -256,6 +263,13 @@ class AutoQueue:
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
 
+    def _has_room(self, item: AutoItem) -> bool:
+        """Com o lock pego. A tarefa única conta só com as outras únicas (o `limite` de sempre);
+        a do lote (v1.9.0) conta só com as do mesmo lote, até o `paralelo` dele."""
+        if item.lote:
+            return sum(i.status == "rodando" and i.lote == item.lote for i in self.items) < item.paralelo
+        return sum(i.status == "rodando" and not i.lote for i in self.items) < self.limit
+
     async def pump(self) -> None:
         if self._pumping:
             return
@@ -263,8 +277,7 @@ class AutoQueue:
         try:
             while True:
                 with self._lock:
-                    busy = sum(i.status == "rodando" for i in self.items)
-                    nxt = next((i for i in self.items if i.status == "fila"), None) if busy < self.limit else None
+                    nxt = next((i for i in self.items if i.status == "fila" and self._has_room(i)), None)
                     if nxt is None:
                         return
                     nxt.status, nxt.inicio = "rodando", time.time()
@@ -313,6 +326,14 @@ class AutoQueue:
         self.kick()
 
 
+#: v1.9.0: o que a tarefa de um lote precisa saber a mais (o orquestrador integra pelo branch).
+LOTE_NOTE = (
+    "Esta tarefa faz parte de um lote: outras tarefas do mesmo projeto rodam ao mesmo tempo, cada uma na sua worktree, e um "
+    "agente orquestrador junta tudo no main quando terminarem. Antes de terminar, faça commit de todo o seu trabalho no branch "
+    "desta worktree (mudança sem commit não entra na integração). Não mexa no main nem nas worktrees das outras tarefas."
+)
+
+
 def auto_prompt(item: AutoItem, detalhes: str = "") -> str:
     """O pedido que entra no agente. `detalhes` (v1.1) é o resto do cartão: descrição,
     checklist, datas e anexos, lido da nota na hora de começar."""
@@ -322,6 +343,7 @@ def auto_prompt(item: AutoItem, detalhes: str = "") -> str:
             "",
             item.texto,
             *(["", detalhes] if detalhes.strip() else []),
+            *(["", LOTE_NOTE] if getattr(item, "lote", "") else []),
             "",
             "Você está rodando sozinho, sem o Pedro olhando: faça a tarefa de ponta a ponta nesta pasta, rode os testes que houver e "
             "deixe tudo pronto para ele revisar. Não faça push nem abra PR. Quando terminar, resuma em poucas linhas o que mudou e "

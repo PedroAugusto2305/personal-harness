@@ -2352,6 +2352,8 @@ export default function App() {
             clickupAccounts={(harness.connectors ?? []).filter((a) => a.kind === "clickup")}
             auto={harness.kanbanAuto}
             onAuto={harness.setKanbanAuto}
+            lotes={harness.kanbanLotes}
+            onLotes={harness.setKanbanLotes}
             agents={harness.agents}
             onTerminals={() => setView("term")}
           />

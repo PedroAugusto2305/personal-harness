@@ -940,3 +940,296 @@
     animation: none;
   }
 }
+
+/* --- v1.9.0: lote da coluna Auto ------------------------------------------------------ */
+
+.kb2-icon[data-on="true"] {
+  background: var(--soft);
+  color: var(--acct);
+}
+
+.kb2-pickbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 16px 0;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--line));
+  background: var(--soft);
+  color: var(--tx);
+  font-size: 12.5px;
+}
+
+.kb2-pickbar > svg {
+  color: var(--acct);
+  flex: none;
+}
+
+.kb2-pick {
+  margin: 0 2px 0 0;
+  accent-color: var(--acc);
+  cursor: pointer;
+}
+
+.kb2-card[data-picking="true"] {
+  cursor: pointer;
+}
+
+.kb2-card[data-picked="true"] {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 1px var(--acc) inset;
+}
+
+.kb2-card[data-unpickable="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kb2-auto-chip[data-status="integrada"] {
+  background: color-mix(in srgb, var(--kb-green) 16%, transparent);
+  color: var(--kb-green);
+}
+
+.kb2-auto-chip[data-status="conflito"],
+.kb2-auto-chip[data-status="falhou"] {
+  background: color-mix(in srgb, var(--err) 14%, transparent);
+  color: var(--err);
+}
+
+.kb2-auto-chip[data-status="pronta"],
+.kb2-auto-chip[data-status="integrando"] {
+  background: color-mix(in srgb, var(--run) 14%, transparent);
+  color: var(--run);
+}
+
+.kb2-lote {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--acc) 40%, var(--line));
+  background: var(--bg);
+  color: var(--tx);
+  font-size: 12px;
+}
+
+.kb2-lote[data-status="esperando"] {
+  border-color: color-mix(in srgb, var(--wait) 70%, var(--line));
+}
+
+.kb2-lote[data-status="concluido"],
+.kb2-lote[data-status="encerrado"] {
+  border-color: var(--line);
+  opacity: 0.8;
+}
+
+.kb2-lote-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kb2-lote-head > svg {
+  color: var(--acct);
+  flex: none;
+}
+
+.kb2-lote-title {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb2-lote-status {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--acct);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.kb2-lote[data-status="esperando"] .kb2-lote-status {
+  background: color-mix(in srgb, var(--wait) 16%, transparent);
+  color: var(--wait);
+}
+
+.kb2-lote[data-status="concluido"] .kb2-lote-status {
+  background: color-mix(in srgb, var(--kb-green) 16%, transparent);
+  color: var(--kb-green);
+}
+
+.kb2-lote-bar {
+  position: relative;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.kb2-lote-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--acc) 45%, transparent);
+  transition: width 0.3s ease;
+}
+
+.kb2-lote-bar > span[data-kind="ok"] {
+  background: var(--kb-green);
+}
+
+.kb2-lote-aviso {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--wait) 10%, transparent);
+  color: var(--tx);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.kb2-lote-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb2-lote-tasks li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 6px;
+}
+
+.kb2-lote-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fnt);
+}
+
+.kb2-lote-tasks li[data-estado="rodando"] .kb2-lote-dot,
+.kb2-lote-tasks li[data-estado="integrando"] .kb2-lote-dot {
+  background: var(--acc);
+  animation: kb2-pulse 1.4s ease-in-out infinite;
+}
+
+.kb2-lote-tasks li[data-estado="pronta"] .kb2-lote-dot {
+  background: var(--run);
+}
+
+.kb2-lote-tasks li[data-estado="integrada"] .kb2-lote-dot {
+  background: var(--kb-green);
+}
+
+.kb2-lote-tasks li[data-estado="conflito"] .kb2-lote-dot,
+.kb2-lote-tasks li[data-estado="falhou"] .kb2-lote-dot {
+  background: var(--err);
+}
+
+.kb2-lote-task {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kb2-lote-task:hover {
+  color: var(--acct);
+}
+
+.kb2-lote-task .kb2-num {
+  margin-left: 0;
+}
+
+.kb2-lote-state {
+  color: var(--mut);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.kb2-lote-tasks li[data-estado="conflito"] .kb2-lote-state,
+.kb2-lote-tasks li[data-estado="falhou"] .kb2-lote-state {
+  color: var(--err);
+}
+
+.kb2-lote-tasks li[data-estado="integrada"] .kb2-lote-state {
+  color: var(--kb-green);
+}
+
+.kb2-lote-tasks li[data-atual="true"] .kb2-lote-task {
+  font-weight: 600;
+}
+
+.kb2-lote-nota {
+  grid-column: 2 / -1;
+  color: var(--mut);
+  line-height: 1.35;
+}
+
+.kb2-lote-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fnt);
+}
+
+.kb2-lote-foot .mono {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb2-lote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kb2-lote-modal {
+  width: min(620px, 94vw);
+}
+
+.kb2-lote-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.kb2-lote-pick li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kb2-lote-pick .kb2-num {
+  margin-left: 0;
+}

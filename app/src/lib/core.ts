@@ -1,5 +1,8 @@
 import type {
   ActivityItem,
+  Lote,
+  LoteNovo,
+  LotesView,
   AttachmentInfo,
   SessionModels,
   Approval,
@@ -1030,6 +1033,19 @@ export class CoreClient {
 
   autoLimit(limite: number): Promise<AutoQueueView> {
     return this.request("PUT", "/kanban/auto/limite", { limite });
+  }
+
+  /** v1.9.0: os lotes da coluna Auto. */
+  lotes(): Promise<LotesView> {
+    return this.request("GET", "/kanban/lotes");
+  }
+
+  loteCreate(body: LoteNovo): Promise<Lote> {
+    return this.request("POST", "/kanban/lotes", body);
+  }
+
+  loteAction(id: string, acao: "retomar" | "levar" | "encerrar"): Promise<Lote> {
+    return this.request("POST", `/kanban/lotes/${encodeURIComponent(id)}/${acao}`);
   }
 
   /** v0.9.9: as ferramentas de uma conta, com o modo de cada uma. */

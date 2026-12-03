@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.8.0)
+## O que já faz (v1.9.0)
+
+**Na 1.9.0:** dá para rodar várias tarefas do kanban em lote. O botão de lote na coluna Auto deixa marcar de 2 a 8 cartões de um projeto; cada tarefa roda na própria worktree, ao mesmo tempo, e um agente orquestrador, numa worktree do lote a partir do main, integra o trabalho delas conforme terminam (merge, conflitos, a leitura das regras lado a lado e os testes). O main só anda no fim, por fast-forward, depois da suíte verde; o conflito que o orquestrador não resolve fica marcado para você decidir, sem tocar no main. O andamento do lote e o estado de cada tarefa ficam num painel na coluna Auto.
 
 **Na 1.9.0:** a MÊTIS não depende mais do Orca nem do Maestri. Os projetos novos nascem em `~/metis/projetos` e as worktrees em `~/metis/worktrees`, e `metis projetos migrar` traz o que ainda mora em `~/orca` (primeiro mostra o plano; com `--aplicar`, e a MÊTIS desligada, move, conserta o git e troca os caminhos na lista de projetos, na coluna Auto, no `diretorio:` do Brain, nos agentes, nas automações e no histórico do Claude). Criar e abrir worktree é só pelo `git`, sem abrir o Orca.
 

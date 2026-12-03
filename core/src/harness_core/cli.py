@@ -15,6 +15,10 @@
     metis tarefa nova "<texto>"        acrescenta uma tarefa (--descricao, --prioridade, --entrega,
                                        --inicio, --rotulo e --subtarefa, estes dois repetíveis)
     metis tarefa mover <id> <estado>   pendente, em-andamento, em-teste ou concluida
+    metis lote ver [id]                o lote da coluna Auto e o estado de cada tarefa (sem id: os ativos)
+    metis lote marcar <id> <tarefa> integrada|conflito [--nota "…"]
+                                       o orquestrador diz como ficou a integração de uma tarefa
+    metis lote concluir <id>           o orquestrador fecha o lote: a MÊTIS leva o main adiante
     metis lembrete "<texto>" <quando>  o bot da MÊTIS avisa no Slack na hora (ex.: sexta 9h, em 20 min)
     metis desligar                     desliga a MÊTIS de vez (fecha os terminais dos agentes)
     metis sessoes                      os terminais abertos na MÊTIS, com o id
@@ -250,6 +254,52 @@ def _tasks_command(home, args) -> int:
     return 0
 
 
+LOTE_STATUS = {"rodando": "rodando", "verificando": "verificando", "esperando": "esperando você", "concluido": "concluído", "encerrado": "encerrado"}
+
+
+def _print_lote(lote: dict) -> None:
+    print(f"lote {lote['id']} · {lote['projeto']} · {LOTE_STATUS.get(lote['status'], lote['status'])} · {lote['estrategia']} · branch {lote['branch']} sobre {lote['base']}")
+    if lote.get("aviso"):
+        print(f"  aviso: {lote['aviso']}")
+    for t in lote["tarefas"]:
+        extra = f" · {t['branch']}" if t.get("branch") else ""
+        print(f"  {t['tarefa']}  {t['estado']:<11} {t['texto'][:90]}{extra}")
+        if t.get("nota"):
+            print(f"      {t['nota'][:200]}")
+
+
+def _lote_command(home, args) -> int:
+    """v1.9.0: metis lote ver|marcar|concluir (o orquestrador do lote acompanha e responde por aqui)."""
+    resto = list(args.resto)
+    if args.acao == "ver":
+        if resto:
+            lotes = [_core(home, "GET", f"/kanban/lotes/{urllib.parse.quote(resto[0], safe='')}")]
+        else:
+            lotes = [lote for lote in _core(home, "GET", "/kanban/lotes")["lotes"] if lote["status"] in ("rodando", "verificando", "esperando")]
+        if args.json:
+            print(json.dumps(lotes, ensure_ascii=False))
+            return 0
+        if not lotes:
+            print("nenhum lote em andamento.")
+        for lote in lotes:
+            _print_lote(lote)
+        return 0
+    if args.acao == "marcar":
+        if len(resto) != 3 or resto[2] not in ("integrada", "conflito"):
+            raise CoreRefused('uso: metis lote marcar <lote> <tarefa> integrada|conflito [--nota "…"]')
+        lote_id, tarefa, estado = resto
+        path = f"/kanban/lotes/{urllib.parse.quote(lote_id, safe='')}/tarefas/{urllib.parse.quote(tarefa, safe='')}"
+        lote = _core(home, "POST", path, {"estado": estado, "nota": args.nota})
+        print(f"{tarefa} → {estado} no lote {lote_id}.")
+        return 0
+    if len(resto) != 1:
+        raise CoreRefused("uso: metis lote concluir <lote>")
+    lote = _core(home, "POST", f"/kanban/lotes/{urllib.parse.quote(resto[0], safe='')}/concluir")
+    done = sum(t["estado"] == "integrada" for t in lote["tarefas"])
+    print(f"lote {lote['id']} concluído: o {lote['base']} avançou até {lote['branch']} com {done} tarefa(s) (sem push).")
+    return 0
+
+
 def web_url(target: str) -> str:
     """localhost:5173 → http://localhost:5173; exemplo.com → https://exemplo.com."""
     target = target.strip()
@@ -429,6 +479,10 @@ def main(argv: list[str] | None = None) -> int:
     task.add_argument("--entrega", default="", help="nova: prazo, AAAA-MM-DD")
     task.add_argument("--rotulo", action="append", default=[], help="nova: rótulo sem o # (repetível)")
     task.add_argument("--subtarefa", action="append", default=[], help="nova: etapa, na ordem (repetível)")
+    lote = sub.add_parser("lote", help="o lote da coluna Auto: ver, marcar uma integração, concluir")
+    lote.add_argument("acao", choices=("ver", "marcar", "concluir"))
+    lote.add_argument("resto", nargs="*", help="ver: [lote]; marcar: <lote> <tarefa> integrada|conflito; concluir: <lote>")
+    lote.add_argument("--nota", default="", help="marcar: o porquê (obrigatório no conflito)")
     reminder = sub.add_parser("lembrete", help="agenda um lembrete no Slack (toca no iPhone)")
     reminder.add_argument("texto")
     reminder.add_argument("quando", nargs="+", help="ex.: sexta 9h, amanhã 14:30, em 20 min, 13/11 9h")
@@ -609,8 +663,10 @@ def main(argv: list[str] | None = None) -> int:
             print(text)
         return 0
 
-    if args.command in ("brain", "tarefas", "tarefa"):
+    if args.command in ("brain", "tarefas", "tarefa", "lote"):
         try:
+            if args.command == "lote":
+                return _lote_command(home, args)
             return _brain_command(home, args) if args.command == "brain" else _tasks_command(home, args)
         except CoreRefused as exc:
             print(str(exc), file=sys.stderr)

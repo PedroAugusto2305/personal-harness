@@ -239,6 +239,7 @@ export type CoreEvent =
   | { type: "temas-app" }
   | { type: "activity.event"; item: AgentEvent }
   | ({ type: "kanban.auto" } & AutoQueueView)
+  | ({ type: "kanban.lotes" } & LotesView)
   | { type: "estudo.mudou" }
   | { type: "notebooklm"; status: Omit<NotebookStatus, "caderno"> }
   | { type: "notebooklm.caderno"; caderno: StudyNotebookChoice }
@@ -742,6 +743,63 @@ export interface AutoItem {
   erro: string;
   inicio: number;
   fim: number;
+  /** v1.9.0: o lote da tarefa (vazio: tarefa única). */
+  lote?: string;
+  paralelo?: number;
+}
+
+/** v1.9.0: estado da tarefa dentro do lote. */
+export type LoteTarefaEstado = "na-fila" | "rodando" | "pronta" | "integrando" | "integrada" | "conflito" | "falhou" | "sem-mudanca" | "cancelada";
+
+export interface LoteTarefa {
+  tarefa: string;
+  texto: string;
+  item: string;
+  estado: LoteTarefaEstado;
+  branch: string;
+  pasta: string;
+  sessao: string;
+  nota: string;
+  terminou: number;
+  integrada: number;
+}
+
+export interface Lote {
+  id: string;
+  projeto: string;
+  criado: number;
+  estrategia: "ao-terminar" | "no-fim";
+  paralelo: number;
+  status: "rodando" | "verificando" | "esperando" | "concluido" | "encerrado";
+  base: string;
+  base_oid: string;
+  repo: string;
+  branch: string;
+  pasta: string;
+  sessao: string;
+  atual: string;
+  aviso: string;
+  fim: number;
+  tarefas: LoteTarefa[];
+  contagem: Partial<Record<LoteTarefaEstado, number>>;
+}
+
+export interface LotesView {
+  lotes: Lote[];
+}
+
+/** O que a tela manda para começar um lote. */
+export interface LoteNovo {
+  projeto: string;
+  tarefas: string[];
+  estrategia: Lote["estrategia"];
+  paralelo: number;
+  cli: AutoItem["cli"];
+  agente: string;
+  modelo: string;
+  esforco: AutoItem["esforco"];
+  permissao: AutoItem["permissao"];
+  orquestrador: { cli: AutoItem["cli"]; agente: string; modelo: string; esforco: AutoItem["esforco"] };
 }
 
 export interface AutoQueueView {

@@ -107,7 +107,8 @@ class CommandError(ValueError):
 
 
 #: Etiquetas de sessão que nunca hibernam: o motor das automações e as rotinas esperam por elas.
-NO_HIBERNATE_TAGS = ("automacao", "rotina")
+#: v1.9.0: o orquestrador do lote (tag "lote") espera as tarefas parado, e o núcleo escreve nele.
+NO_HIBERNATE_TAGS = ("automacao", "rotina", "lote")
 EFFORTS = ("low", "medium", "high", "xhigh")
 #: v1.7.0: a força (nível de raciocínio) que cada CLI aceita. O Claude Code recebe `--effort` e
 #: o `/effort`; o Codex, `model_reasoning_effort` (cada modelo aceita uma parte, na lista dele).
