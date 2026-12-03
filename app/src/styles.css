@@ -3860,6 +3860,31 @@ table.activity td {
   }
 }
 
+/* v1.13.0: os efeitos vivos (SpriteFx.tsx). O invólucro tem o tamanho da sprite e recebe o
+   movimento do estado; o canvas de trás (aura) e o da frente (brilho, raios, faíscas) passam da
+   borda e acompanham o corpo. Nunca pegam o clique. */
+.sprite-live {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+
+.sprite-live > .sprite-img {
+  position: relative;
+  z-index: 1;
+}
+
+.sprite-fx {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.sprite-fx-front {
+  z-index: 2;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sprite-anim > *,
   .sprite-paint.breathing,

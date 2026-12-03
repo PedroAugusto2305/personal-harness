@@ -42,7 +42,17 @@ TIPOS = ("trabalho", "estudo")
 #: Estudo é só do Claude e do Codex: o modo de estudo vai no papel de sistema e a conversa do
 #: Estudo é desenhada do transcript deles.
 STUDY_CLIS = ("claude", "codex")
-FIELDS = ("nome", "descricao", "tipo", "dor", "cli", "comando", "modelo", "conta", "pasta", "cor", "origem", "migrado", "conectores", "args", "env")
+FIELDS = (
+    "nome", "descricao", "tipo", "dor", "cli", "comando", "modelo", "conta", "pasta", "cor",
+    "efeitos", "efeito_cor", "efeito_forca", "origem", "migrado", "conectores", "args", "env",
+)
+#: v1.13.0: os efeitos vivos que a tela desenha em volta da sprite pintada (raios que estalam no
+#: contorno, aura que pulsa, faíscas que sobem da magia, brilho que pisca no que a sprite tem de
+#: aceso). São da tela, não do desenho: não gastam o plano e não tremem como quadros pintados.
+EFFECTS = ("raios", "aura", "faiscas", "brilho")
+#: A força dos efeitos; a cor vazia é a automática (a da magia pintada na sprite, senão a do agente).
+STRENGTHS = ("suave", "normal", "forte")
+HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 ENV_KEY = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 MAX_SPRITE_BYTES = 2 * 1024 * 1024
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -109,6 +119,11 @@ class Agent:
     sprite_frames: int = 0
     #: v1.12.0: os estados com pose pintada própria (`<id>-pose-<estado>.png`), na ordem de POSES.
     poses: list[str] = field(default_factory=list)
+    #: v1.13.0: os efeitos vivos em volta da sprite (na ordem de EFFECTS), a cor deles ("" = automática)
+    #: e a força.
+    effects: list[str] = field(default_factory=list)
+    effect_color: str = ""
+    effect_strength: str = "normal"
     updated_at: float = 0.0
     #: v0.9.8: argumentos extras da CLI (sintaxe de shell), variáveis (uma por linha,
     #: CHAVE=valor) e, quando cli é "outra", a linha de comando da CLI.
@@ -140,6 +155,12 @@ def _strip_frames(path: Path) -> int:
     height = int.from_bytes(head[20:24], "big")
     frames = width // height if height else 0
     return frames if frames > 1 else 0
+
+
+def parse_effects(text: str) -> list[str]:
+    """`raios,brilho` → os efeitos conhecidos, sem repetir, na ordem de EFFECTS."""
+    chosen = {part.strip().lower() for part in (text or "").split(",")}
+    return [effect for effect in EFFECTS if effect in chosen]
 
 
 def parse_agent(text: str) -> tuple[dict[str, str], str]:
@@ -210,6 +231,9 @@ class AgentStore:
             account=meta.get("conta", ""),
             folder=meta.get("pasta", ""),
             color=meta.get("cor") or "#82a0ff",
+            effects=parse_effects(meta.get("efeitos", "")),
+            effect_color=meta.get("efeito_cor", "") if HEX_COLOR.match(meta.get("efeito_cor", "")) else "",
+            effect_strength=meta.get("efeito_forca", "") if meta.get("efeito_forca", "") in STRENGTHS else "normal",
             origin=meta.get("origem", ""),
             migrated=meta.get("migrado", ""),
             connectors=meta.get("conectores", ""),
@@ -294,6 +318,10 @@ class AgentStore:
             "conta": str(data.get("account", "")).strip(),
             "pasta": str(data.get("folder", "")).strip(),
             "cor": str(data.get("color", "") or "#82a0ff").strip(),
+            # Os efeitos vivos são do estúdio da sprite (set_effects): salvar o formulário os mantém.
+            "efeitos": previous.get("efeitos", ""),
+            "efeito_cor": previous.get("efeito_cor", ""),
+            "efeito_forca": previous.get("efeito_forca", ""),
             # Origem e migração só vêm do arquivo: a MÊTIS não importa mais do Maestri (v1.6.0).
             "origem": previous.get("origem", ""),
             "migrado": previous.get("migrado", ""),
@@ -305,6 +333,27 @@ class AgentStore:
         self.dir.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(render_agent(meta, str(data.get("prompt", ""))), encoding="utf-8")
+        tmp.replace(path)
+        return self._read(path)
+
+    def set_effects(self, agent_id: str, effects: list[str], color: str = "", strength: str = "normal") -> Agent:
+        """v1.13.0: os efeitos vivos do agente. O resto do arquivo (campos e papel) fica como está."""
+        path = self._file(agent_id)
+        self.get(agent_id)
+        unknown = [effect for effect in effects if effect not in EFFECTS]
+        if unknown:
+            raise AgentError(f"efeito desconhecido: {unknown[0]} (use {', '.join(EFFECTS)})")
+        color = (color or "").strip()
+        if color and not HEX_COLOR.match(color):
+            raise AgentError("cor do efeito inválida: use #rrggbb ou deixe vazia para a automática")
+        if strength not in STRENGTHS:
+            raise AgentError(f"força do efeito desconhecida: {strength} (use {', '.join(STRENGTHS)})")
+        meta, body = parse_agent(path.read_text(encoding="utf-8"))
+        meta["efeitos"] = ",".join(parse_effects(",".join(effects)))
+        meta["efeito_cor"] = color.lower()
+        meta["efeito_forca"] = "" if strength == "normal" else strength
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(render_agent(meta, body), encoding="utf-8")
         tmp.replace(path)
         return self._read(path)
 

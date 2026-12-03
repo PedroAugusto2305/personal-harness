@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { CoreClient } from "../lib/core";
 import type { Agent } from "../types";
+import { FX_MIN, LiveSprite, analyzeSprite, fxOf, type FxConfig } from "./SpriteFx";
 
 /** Hash simples e estável do nome, para o desenho padrão não mudar entre aberturas. */
 function hash(text: string): number {
@@ -209,6 +210,8 @@ const preloaded = new Set<string>();
 function AgentFigure({ agent, client, size, state }: { agent: Agent; client: CoreClient | null; size: number; state?: SpriteState }) {
   const poses = agent.sprite && client && state ? (agent.poses ?? []) : [];
   const posesKey = poses.join(",");
+  // v1.13.0: os efeitos vivos, só nas sprites grandes (a Casa, o Hoje, o Estudo), nunca nos ícones.
+  const fx = agent.sprite && client && size >= FX_MIN && (agent.sprite_frames ?? 0) <= 1 ? fxOf(agent) : null;
   useEffect(() => {
     if (!client) return;
     for (const pose of poses) {
@@ -216,18 +219,21 @@ function AgentFigure({ agent, client, size, state }: { agent: Agent; client: Cor
       if (preloaded.has(url)) continue;
       preloaded.add(url);
       new Image().src = url;
+      // Com efeitos, a leitura do contorno da pose também já fica pronta: trocar de estado não apaga o raio.
+      if (fx) void analyzeSprite(url);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, agent.id, agent.updated_at, posesKey]);
+  }, [client, agent.id, agent.updated_at, posesKey, !!fx]);
   const pose = poseOf(agent, state);
   if (agent.sprite && client && (agent.sprite_frames ?? 0) > 1) {
     return <SpriteStrip url={client.spriteUrl(agent.id, agent.updated_at, true)} frames={agent.sprite_frames!} size={size} />;
   }
   if (agent.sprite && client) {
-    return (
+    const src = pose ? client.poseUrl(agent.id, pose, agent.updated_at) : client.spriteUrl(agent.id, agent.updated_at);
+    const img = (
       <img
-        className="sprite-img sprite-paint"
-        src={pose ? client.poseUrl(agent.id, pose, agent.updated_at) : client.spriteUrl(agent.id, agent.updated_at)}
+        className={fx ? "sprite-img" : "sprite-img sprite-paint"}
+        src={src}
         width={size}
         height={size}
         alt=""
@@ -235,13 +241,19 @@ function AgentFigure({ agent, client, size, state }: { agent: Agent; client: Cor
         decoding="async"
         onLoad={(event) => {
           // v1.11.0: a arte pintada (640 px) sempre reduz suave. Só a pixel art antiga, aumentada,
-          // fica com o pixel marcado.
+          // fica com o pixel marcado. Com efeitos, quem se mexe é o invólucro (LiveSprite).
           const img = event.currentTarget;
           const pixelArt = img.naturalWidth <= PIXEL_ART_MAX;
-          img.classList.toggle("sprite-paint", !pixelArt);
+          if (!fx) img.classList.toggle("sprite-paint", !pixelArt);
           img.style.imageRendering = pixelArt && img.naturalWidth < size * (window.devicePixelRatio || 1) ? "pixelated" : "auto";
         }}
       />
+    );
+    if (!fx) return img;
+    return (
+      <LiveSprite url={src} size={size} config={fx} state={state} color={agent.color} className="sprite-paint">
+        {img}
+      </LiveSprite>
     );
   }
   return <GreekBust seed={agent.id + agent.name} color={agent.color} size={size} />;
@@ -292,7 +304,22 @@ const BUST_SHARE = 0.6;
  * palco todo, reduzida suave, e respira; a pixel art antiga e o busto usam a escala inteira. Mede o palco e a sprite e refaz a
  * conta quando a janela muda de tamanho ou de tela (outra densidade de pixels).
  */
-export function SpriteStage({ source, label, className, state }: { source: StageSource; label?: string; className?: string; state?: SpriteState }) {
+export function SpriteStage({
+  source,
+  label,
+  className,
+  state,
+  fx,
+  fxColor = "#82a0ff",
+}: {
+  source: StageSource;
+  label?: string;
+  className?: string;
+  state?: SpriteState;
+  /** v1.13.0: os efeitos vivos em volta da arte pintada (o palco do estúdio mostra antes de salvar). */
+  fx?: FxConfig | null;
+  fxColor?: string;
+}) {
   const box = useRef<HTMLSpanElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0, dpr: typeof window === "undefined" ? 1 : window.devicePixelRatio || 1 });
   const still = source.kind === "image" ? source.still : null;
@@ -348,15 +375,24 @@ export function SpriteStage({ source, label, className, state }: { source: Stage
     } else if (source.strip && (source.frames ?? 0) > 1) {
       figure = <SpriteStrip url={source.strip} frames={source.frames!} size={fit.size} crisp={fit.pixelated} />;
     } else {
+      const live = painted && !!fx?.effects.length;
+      const motion = state ? "sprite-paint" : "sprite-paint breathing";
       figure = (
         <img
-          className={painted ? (state ? "sprite-img sprite-paint" : "sprite-img sprite-paint breathing") : "pixel sprite-img"}
+          className={live ? "sprite-img" : painted ? `sprite-img ${motion}` : "pixel sprite-img"}
           src={source.still}
           alt=""
           draggable={false}
           style={{ width: fit.size, height: fit.size, imageRendering: fit.pixelated ? "pixelated" : "auto" }}
         />
       );
+      if (live) {
+        figure = (
+          <LiveSprite url={source.still} size={fit.size} config={fx!} state={state} color={fxColor} className={motion}>
+            {figure}
+          </LiveSprite>
+        );
+      }
       // v1.12.0: o palco do estúdio mostra a pose com o movimento do estado, como na Casa.
       if (painted && state) {
         figure = (

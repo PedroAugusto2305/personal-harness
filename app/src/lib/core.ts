@@ -676,6 +676,11 @@ export class CoreClient {
     return this.request("DELETE", `/agents/${encodeURIComponent(agentId)}/poses`);
   }
 
+  /** v1.13.0: os efeitos vivos em volta da sprite (raios, aura, faiscas, brilho). */
+  setEffects(agentId: string, body: { effects: string[]; color: string; strength: string }): Promise<Agent> {
+    return this.request("PUT", `/agents/${encodeURIComponent(agentId)}/effects`, body);
+  }
+
   // --- Brain e kanban ---------------------------------------------------------
 
   brainSearch(q: string, options: { tipo?: string[]; projeto?: string; limit?: number } = {}): Promise<BrainHit[]> {

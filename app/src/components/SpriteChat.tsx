@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import templeDay from "../assets/templo-dia.jpg";
 import templeNight from "../assets/templo-noite.jpg";
 import { SpriteStage, type SpriteState, type StageSource } from "./AgentSprite";
+import { FX_KINDS, fxFromRequest, type FxConfig, type FxKind, type FxStrength } from "./SpriteFx";
 import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
 import { clock } from "../lib/format";
@@ -56,7 +57,30 @@ const IDEAS: Record<string, string[]> = {
   Asas: ["asas de anjo brancas", "asas de dragão, uma delas rasgada", "asinhas nos tornozelos, como Hermes", "sem asas"],
   Cores: ["na cor do agente", "dourado e branco", "azul profundo e prata", "vermelho e bronze", "verde-oliva e ouro"],
   Jeito: ["expressão serena", "sorriso confiante", "olhar sério e concentrado", "mais jovem", "mais velho e sábio"],
+  Magia: ["raios em volta do corpo", "espada envolta em fogo", "cajado com cristal aceso", "aura dourada divina", "runas acesas nas mãos"],
 };
+
+/** v1.13.0: as cores prontas dos efeitos vivos (vazio = automática, a da magia pintada). */
+const FX_COLORS: [string, string][] = [
+  ["#7fd8ff", "Azul elétrico"],
+  ["#ffd166", "Ouro"],
+  ["#b98cff", "Violeta arcano"],
+  ["#ff7a3d", "Fogo"],
+  ["#6dffb0", "Verde"],
+  ["#ff5d8f", "Rosa"],
+];
+const FX_STRENGTHS: [FxStrength, string][] = [
+  ["suave", "Suave"],
+  ["normal", "Normal"],
+  ["forte", "Forte"],
+];
+
+const fxKey = (fx: FxConfig) => `${fx.effects.join(",")}|${fx.color}|${fx.strength}`;
+const savedFx = (agent: Agent | null): FxConfig => ({
+  effects: FX_KINDS.map((kind) => kind.id).filter((kind) => agent?.effects?.includes(kind)),
+  color: agent?.effect_color ?? "",
+  strength: agent?.effect_strength === "suave" || agent?.effect_strength === "forte" ? agent.effect_strength : "normal",
+});
 
 /** v1.12.0: as poses dos estados, na ordem da folha que o GPT pinta (parado é a própria sprite). */
 const POSE_STATES: [SpriteState, string][] = [
@@ -132,6 +156,10 @@ export function SpriteChat({ client, agent, name, description, color, current, c
   const [playing, setPlaying] = useState(false);
   const [posesWish, setPosesWish] = useState("");
   const [posesProblem, setPosesProblem] = useState<string | null>(null);
+  // Efeitos vivos (v1.13.0): o rascunho aparece na hora no palco e é salvo logo depois.
+  const [fx, setFx] = useState<FxConfig>(() => savedFx(agent));
+  const [fxNote, setFxNote] = useState<string | null>(null);
+  const [fxProblem, setFxProblem] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -449,6 +477,36 @@ export function SpriteChat({ client, agent, name, description, color, current, c
     }
   };
 
+  // --- efeitos vivos (v1.13.0)
+  const savedKey = fxKey(savedFx(agent));
+  useEffect(() => {
+    if (!client || !agent || fxKey(fx) === savedKey) return;
+    const timer = window.setTimeout(() => {
+      setFxProblem(null);
+      client.setEffects(agent.id, fx).catch((cause) => setFxProblem(cause instanceof Error ? cause.message : String(cause)));
+    }, 350);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fxKey(fx), savedKey]);
+
+  const toggleFx = (kind: FxKind) => {
+    setFxNote(null);
+    setFx((value) => ({ ...value, effects: value.effects.includes(kind) ? value.effects.filter((k) => k !== kind) : [...value.effects, kind] }));
+  };
+
+  /** Usar um desenho: se o pedido falava em raio, fogo, aura ou magia e o agente não tem efeito
+   * nenhum, os que combinam já ligam (o Pedro desliga ou troca na seção Efeitos vivos). */
+  const use = (job: SpriteJob) => {
+    onUse(job);
+    if (!agent || fx.effects.length) return;
+    const found = fxFromRequest(`${job.prompt} ${job.note ?? ""}`);
+    if (!found.length) return;
+    setFx((value) => ({ ...value, effects: found }));
+    const names = found.map((kind) => FX_KINDS.find((k) => k.id === kind)?.label ?? kind);
+    setFxNote(`Liguei ${names.join(" e ")} pelo que o pedido descreve: a tela anima em volta da sprite. Mude abaixo quando quiser.`);
+  };
+  const live: FxConfig | null = agent && fx.effects.length ? fx : null;
+
   const poseLabel = (state: SpriteState) => POSE_STATES.find(([key]) => key === state)?.[1] ?? state;
   const cost = versions > 1 ? `${versions} desenhos do seu plano` : "1 desenho do seu plano";
 
@@ -524,19 +582,19 @@ export function SpriteChat({ client, agent, name, description, color, current, c
               <>
                 <figure className="studio-half">
                   <span className="ae-hero-floor" aria-hidden="true" />
-                  <SpriteStage className="ae-hero-figure" source={current} label="Sprite atual" />
+                  <SpriteStage className="ae-hero-figure" source={current} label="Sprite atual" fx={live} fxColor={color} />
                   <figcaption>Atual</figcaption>
                 </figure>
                 <figure className="studio-half">
                   <span className="ae-hero-floor" aria-hidden="true" />
-                  <SpriteStage className="ae-hero-figure" source={stageOf(shown!)} label="Rascunho" />
+                  <SpriteStage className="ae-hero-figure" source={stageOf(shown!)} label="Rascunho" fx={live} fxColor={color} />
                   <figcaption>Rascunho</figcaption>
                 </figure>
               </>
             ) : posed && poseView ? (
               <>
                 <span className="ae-hero-floor" aria-hidden="true" />
-                <SpriteStage className="ae-hero-figure" source={posed} state={poseView} label={`Pose: ${poseLabel(poseView)}`} />
+                <SpriteStage className="ae-hero-figure" source={posed} state={poseView} label={`Pose: ${poseLabel(poseView)}`} fx={live} fxColor={color} />
               </>
             ) : (
               <>
@@ -545,6 +603,8 @@ export function SpriteChat({ client, agent, name, description, color, current, c
                   className="ae-hero-figure"
                   source={shown && client ? stageOf(shown) : current}
                   label={shown ? "Rascunho da sprite" : `Sprite de ${name.trim() || "o agente novo"}`}
+                  fx={live}
+                  fxColor={color}
                 />
               </>
             )}
@@ -569,7 +629,7 @@ export function SpriteChat({ client, agent, name, description, color, current, c
                 {shown.note || shown.prompt}
               </span>
               <span className="form-buttons">
-                <button type="button" className={chosen === shown.id ? "btn" : "btn primary"} disabled={chosen === shown.id} onClick={() => onUse(shown)}>
+                <button type="button" className={chosen === shown.id ? "btn" : "btn primary"} disabled={chosen === shown.id} onClick={() => use(shown)}>
                   <Icon d={ICON.check} size={13} strokeWidth={2.2} />
                   {chosen === shown.id ? "Em uso" : "Usar esta"}
                 </button>
@@ -585,6 +645,93 @@ export function SpriteChat({ client, agent, name, description, color, current, c
           ) : (
             tools && <div className="studio-caption">{tools}</div>
           )}
+
+          <div className="studio-fx" aria-label="Efeitos vivos">
+            <div className="studio-poses-head">
+              <span className="ae-label">Efeitos vivos</span>
+              <span className="small studio-fx-free">a tela anima · não gasta desenho</span>
+            </div>
+            {!agent ? (
+              <p className="small studio-empty">Os efeitos andam em volta da sprite do agente: crie o agente e escolha a sprite antes.</p>
+            ) : !hasSprite ? (
+              <p className="small studio-empty">Os efeitos andam em volta da sprite pintada: escolha uma sprite antes.</p>
+            ) : (
+              <>
+                <div className="studio-fx-kinds" role="group" aria-label="Quais efeitos">
+                  {FX_KINDS.map((kind) => {
+                    const on = fx.effects.includes(kind.id);
+                    return (
+                      <button
+                        key={kind.id}
+                        type="button"
+                        className={on ? "chip on" : "chip"}
+                        aria-pressed={on}
+                        title={kind.hint}
+                        onClick={() => toggleFx(kind.id)}
+                      >
+                        <Icon d={kind.id === "raios" ? ICON.bolt : kind.id === "aura" ? ICON.sun : kind.id === "faiscas" ? ICON.spark : ICON.star} size={12} />
+                        {kind.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {fx.effects.length > 0 && (
+                  <div className="studio-fx-row">
+                    <span className="studio-fx-colors" role="group" aria-label="Cor dos efeitos">
+                      <button
+                        type="button"
+                        className={fx.color ? "chip" : "chip on"}
+                        aria-pressed={!fx.color}
+                        title="A cor da magia pintada na sprite (sem magia pintada, a cor do agente)"
+                        onClick={() => setFx((value) => ({ ...value, color: "" }))}
+                      >
+                        Automática
+                      </button>
+                      {[[color, "Cor do agente"] as [string, string], ...FX_COLORS].map(([hex, label]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className="studio-fx-swatch"
+                          aria-label={label}
+                          title={label}
+                          aria-pressed={fx.color.toLowerCase() === hex.toLowerCase()}
+                          style={{ background: hex }}
+                          onClick={() => setFx((value) => ({ ...value, color: hex.toLowerCase() }))}
+                        />
+                      ))}
+                      <label className="studio-fx-swatch studio-fx-pick" title="Outra cor">
+                        <input
+                          type="color"
+                          value={fx.color || color}
+                          aria-label="Outra cor"
+                          onChange={(event) => setFx((value) => ({ ...value, color: event.target.value.toLowerCase() }))}
+                        />
+                      </label>
+                    </span>
+                    <span className="studio-seg studio-fx-strength" role="group" aria-label="Força dos efeitos">
+                      {FX_STRENGTHS.map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={fx.strength === value}
+                          className={fx.strength === value ? "on" : ""}
+                          onClick={() => setFx((current) => ({ ...current, strength: value }))}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                )}
+                {fxNote && <p className="small studio-fx-note">{fxNote}</p>}
+                {fxProblem && <p className="small error-text">{fxProblem}</p>}
+                <p className="small studio-hint">
+                  Raios estalam em volta do corpo e saem do que está aceso; a aura pulsa no contorno; faíscas sobem da magia; o brilho faz piscar a arma, as
+                  runas e os olhos pintados. Na Casa, trabalhando estala mais e dormindo quase apaga.
+                </p>
+              </>
+            )}
+          </div>
 
           <div className="studio-poses" aria-label="Poses dos estados">
             <div className="studio-poses-head">
@@ -726,7 +873,7 @@ export function SpriteChat({ client, agent, name, description, color, current, c
                     data-on={shown?.id === job.id ? "true" : undefined}
                     data-used={chosen === job.id ? "true" : undefined}
                     onClick={() => setSelected(job.id)}
-                    onDoubleClick={() => onUse(job)}
+                    onDoubleClick={() => use(job)}
                     title={`${job.prompt}\nclique para ver no palco · dois cliques usam esta`}
                   >
                     {client && <SpriteStage className="studio-thumb-figure" source={stageOf(job)} label={job.prompt} />}
@@ -802,12 +949,7 @@ export function SpriteChat({ client, agent, name, description, color, current, c
                           <div className="sprite-result-side">
                             {job.note && <span className="small">{job.note}</span>}
                             <div className="form-buttons">
-                              <button
-                                type="button"
-                                className={chosen === job.id ? "btn" : "btn primary"}
-                                disabled={chosen === job.id}
-                                onClick={() => onUse(job)}
-                              >
+                              <button type="button" className={chosen === job.id ? "btn" : "btn primary"} disabled={chosen === job.id} onClick={() => use(job)}>
                                 <Icon d={ICON.check} size={13} strokeWidth={2.2} />
                                 {chosen === job.id ? "Em uso" : "Usar esta"}
                               </button>

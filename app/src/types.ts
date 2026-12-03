@@ -165,6 +165,10 @@ export interface Agent {
   sprite_frames?: number;
   /** v1.12.0: os estados com pose pintada própria (working, waiting, sleeping, done, error). */
   poses?: string[];
+  /** v1.13.0: os efeitos vivos que a tela desenha em volta da sprite, a cor deles ("" = automática) e a força. */
+  effects?: string[];
+  effect_color?: string;
+  effect_strength?: "suave" | "normal" | "forte";
   updated_at: number;
   /** Contas de conector liberadas pela central: "" = todas; "nenhum" = nenhuma; senão ids separados por vírgula. */
   connectors: string;

@@ -1613,6 +1613,71 @@
   border-color: var(--acc);
 }
 
+/* Efeitos vivos (v1.13.0): quais efeitos, a cor e a força; a prévia anda no palco na hora. */
+.studio-fx {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.studio-fx-free {
+  color: var(--fnt);
+}
+
+.studio-fx-kinds,
+.studio-fx-row,
+.studio-fx-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.studio-fx-row {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.studio-fx-kinds .chip,
+.studio-fx-colors .chip {
+  cursor: pointer;
+}
+
+.studio-fx-swatch {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.studio-fx-swatch[aria-pressed="true"] {
+  border-color: var(--tx);
+}
+
+.studio-fx-pick {
+  overflow: hidden;
+  background: conic-gradient(#ff5d5d, #ffd166, #6dffb0, #7fd8ff, #b98cff, #ff5d8f, #ff5d5d);
+}
+
+.studio-fx-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.studio-fx-note {
+  margin: 0;
+  color: var(--acc);
+}
+
 /* Com espaço, o chat vira uma coluna em altura cheia ao lado do palco (vem por último: as regras
    acima valem para o estúdio estreito). */
 @container studio (min-width: 700px) {

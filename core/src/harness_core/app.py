@@ -280,6 +280,15 @@ class PosesRequest(BaseModel):
     request: str = Field(default="", max_length=600)
 
 
+class EffectsBody(BaseModel):
+    """v1.13.0: os efeitos vivos em volta da sprite (raios, aura, faiscas, brilho), a cor (vazia =
+    automática) e a força."""
+
+    effects: list[str] = Field(default_factory=list, max_length=8)
+    color: str = Field(default="", pattern="^(#[0-9a-fA-F]{6})?$")
+    strength: str = Field(default="normal", pattern="^(suave|normal|forte)$")
+
+
 class OpenTarget(BaseModel):
     url: str | None = None
     reveal: str | None = None
@@ -4805,6 +4814,22 @@ def create_app(
         if path is None:
             raise HTTPException(status_code=404, detail="agente sem essa pose")
         return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    # --- efeitos vivos (v1.13.0) ---------------------------------------------------------
+
+    @app.put("/agents/{agent_id}/effects", dependencies=[Depends(require_token)])
+    def set_effects(agent_id: str, body: EffectsBody) -> dict:
+        """Os efeitos que a tela desenha em volta da sprite: não gastam desenho do plano."""
+        try:
+            agents.get(agent_id)
+        except AgentError as exc:
+            raise fail(exc, 404) from exc
+        try:
+            agent = agents.set_effects(agent_id, body.effects, body.color, body.strength)
+        except AgentError as exc:
+            raise fail(exc) from exc
+        agents_changed()
+        return agent.to_dict()
 
     # --- hooks do Claude Code ----------------------------------------------
 

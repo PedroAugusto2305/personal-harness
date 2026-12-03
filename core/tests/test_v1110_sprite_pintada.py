@@ -18,11 +18,12 @@ def test_painted_sprite_is_smooth_everywhere():
     sprite = read("components/AgentSprite.tsx")
     assert "export const PIXEL_ART_MAX = 160;" in sprite
     # A figura das listas e da sala: suave, a não ser a pixel art antiga aumentada.
-    assert 'className="sprite-img sprite-paint"' in sprite
+    # (v1.13.0: com efeitos vivos, quem recebe o movimento é o invólucro LiveSprite.)
+    assert 'className={fx ? "sprite-img" : "sprite-img sprite-paint"}' in sprite
     assert "img.naturalWidth <= PIXEL_ART_MAX" in sprite
     # O palco: a arte pintada ocupa o espaço todo (sem a escala inteira de pixel) e respira.
     assert "const painted = source.kind === \"image\" && px > PIXEL_ART_MAX;" in sprite
-    assert '"sprite-img sprite-paint breathing"' in sprite
+    assert 'const motion = state ? "sprite-paint" : "sprite-paint breathing";' in sprite and "`sprite-img ${motion}`" in sprite
     # O avatar só fica com pixel marcado na pixel art antiga (tira de quadros).
     assert 'className={frames > 1 ? "agent-avatar pixel" : "agent-avatar"}' in sprite
     shell = read("components/shell.css")

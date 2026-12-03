@@ -72,6 +72,16 @@ STYLE = (
     "walking or attacking), nothing touching the ground besides the feet, and the held object close to the body."
 )
 
+#: v1.13.0: raio, fogo, aura e arma mágica pintados soltos em volta do corpo ficariam parados (e o
+#: recorte joga fora o que não encosta na figura). A MÊTIS desenha os efeitos vivos em volta da
+#: sprite; o GPT pinta a magia como um brilho preso à arma ou ao corpo, que a tela faz pulsar.
+MAGIC = (
+    "Magic, only if the request asks for it (lightning, electricity, fire, an aura, runes or a magic weapon): paint it "
+    "as a bright glow in one vivid saturated color, attached to the weapon, the hands or close around the body, with a "
+    "white-hot core; never as loose bolts, sparks, particles or smoke floating away from the figure. MÊTIS animates the "
+    "moving bolts, sparks and aura around the sprite on its own."
+)
+
 CANVAS = (
     "One single character only (no sprite sheet, no extra poses or views): portrait canvas 2:3 (1024x1536), "
     "the character centered, the whole body inside the canvas with a small margin, filling most of the height."
@@ -125,6 +135,7 @@ def build_prompt(request: str, name: str, description: str, color: str, editing:
             "stop and say so in one sentence.",
             task,
             STYLE,
+            MAGIC,
             CANVAS,
             f"Main clothing or accent color, unless the request says otherwise: {color}.",
             f"Character: {who}{role}.",
