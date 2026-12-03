@@ -62,6 +62,8 @@ def world(tmp_path):
     ]
     (home / "projects.json").write_text(json.dumps(projects))
     (home / "kanban-auto.json").write_text(json.dumps({"limite": 3, "itens": [{"id": "1", "pasta": str(wt_site)}, {"id": "2", "pasta": str(fora)}]}))
+    lote = {"id": "l1", "projeto": "site", "repo": str(site), "pasta": str(wt_site), "tarefas": [{"tarefa": "t1", "pasta": str(wt_site)}, {"tarefa": "t2", "pasta": str(fora)}]}
+    (home / "kanban-lotes.json").write_text(json.dumps({"lotes": [lote]}))
     (home / "agentes").mkdir()
     (home / "agentes" / "ana.md").write_text(f"---\nnome: Ana\npasta: {site}\n---\nRode {site}/tools/x.py e não {site}-velho/y.py\n")
     vault = tmp_path / "Brain"
@@ -122,6 +124,10 @@ def test_aplicar_move_e_conserta_git_e_caminhos(world):
     assert paths == {"site": str(site), "solto": str(world["new_projects"] / "solto"), "loja": str(world["fora"])}
     auto = json.loads((world["home"] / "kanban-auto.json").read_text())
     assert [i["pasta"] for i in auto["itens"]] == [str(world["new_worktrees"] / "site" / "tarefa"), str(world["fora"])]
+    # O lote (v1.9.0) guarda o repositório, a worktree dele e a de cada tarefa: tudo segue junto.
+    lote = json.loads((world["home"] / "kanban-lotes.json").read_text())["lotes"][0]
+    assert lote["repo"] == str(site) and lote["pasta"] == str(world["new_worktrees"] / "site" / "tarefa")
+    assert [t["pasta"] for t in lote["tarefas"]] == [str(world["new_worktrees"] / "site" / "tarefa"), str(world["fora"])]
     agent = (world["home"] / "agentes" / "ana.md").read_text()
     assert f"pasta: {site}\n" in agent and f"Rode {site}/tools/x.py" in agent
     assert f"{world['site']}-velho/y.py" in agent  # outra pasta com o mesmo começo não muda

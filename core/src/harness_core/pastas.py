@@ -308,6 +308,23 @@ def rewrite_references(home: Path, vault: Path, mapping: dict[str, str], claude_
     if _rewrite_json(home / "kanban-auto.json", auto):
         done["coluna Auto"] = ["kanban-auto.json"]
 
+    def lotes(data) -> bool:
+        """O lote guarda o repositório e a própria worktree, e cada tarefa dele a worktree dela."""
+        hit = False
+        for lote in (data.get("lotes") if isinstance(data, dict) else None) or []:
+            if not isinstance(lote, dict):
+                continue
+            places = [(lote, "repo"), (lote, "pasta")] + [(t, "pasta") for t in lote.get("tarefas") or [] if isinstance(t, dict)]
+            for holder, key in places:
+                if holder.get(key):
+                    new = translate(str(holder[key]), mapping)
+                    if new != holder[key]:
+                        holder[key], hit = new, True
+        return hit
+
+    if _rewrite_json(home / "kanban-lotes.json", lotes):
+        done.setdefault("coluna Auto", []).append("kanban-lotes.json")
+
     texts = [*sorted((home / "agentes").glob("*.md")), *sorted((home / "rotinas").glob("*.md")), *sorted((home / "automacoes").rglob("*.yaml"))]
     changed = [str(p.relative_to(home)) for p in texts if _rewrite_file(p, lambda t: replace_in_text(t, mapping))]
     if changed:
