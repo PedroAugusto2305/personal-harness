@@ -2,6 +2,23 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.13.0 · efeitos vivos em volta das sprites
+
+Pedido do Pedro depois da 1.12.0: faltava movimento no parado, porque raio em volta do corpo e arma mágica pintados ficavam congelados na Casa.
+
+- **Efeitos vivos:** a tela desenha em volta da sprite pintada quatro efeitos, que se combinam. Eles não gastam desenho do plano e não tremem, porque a sprite continua um quadro só.
+  - **Raios:** estalam em arco junto ao corpo, saem do que a pintura tem de aceso (a arma, a magia) e de vez em quando estalam para fora; cada um muda de forma enquanto dura.
+  - **Aura:** pulsa em volta do contorno, com fiapos subindo.
+  - **Faíscas:** sobem da magia pintada (ou do corpo) e somem.
+  - **Brilho:** o que a sprite tem de aceso pulsa e pisca. Sprite clara, com muito aceso, pulsa menos para não desbotar.
+- **Como a tela sabe onde desenhar:** lê os pixels da sprite (e de cada pose) uma vez, numa grade de 256: o contorno do personagem, os pés e as partes acesas. Dois canvas, um atrás e um na frente da sprite, ficam dentro do mesmo invólucro que respira e pula, e os efeitos acompanham o corpo.
+- **Cor:** automática, da magia pintada quando ela não é dos tons quentes de pele, ouro e bronze (as 9 sprites atuais davam todas 20° a 33° de matiz, isto é, metal, não magia), senão a cor do agente, acesa. Também dá para escolher uma das prontas (azul elétrico, ouro, violeta arcano, fogo, verde, rosa) ou qualquer outra. Força suave, normal ou forte.
+- **Pelo estado:** trabalhando estala mais, comemorando solta mais faíscas, com erro e dormindo quase apaga.
+- **Onde aparece:** nas sprites grandes (64 px ou mais): a Casa, o Início, o Estudo e o palco do estúdio. Nos ícones das listas, não. Um relógio só, a uns 30 quadros por segundo, anima todas e para a sprite que sai da tela. Com "reduzir movimento" do macOS, fica um quadro parado com a aura e o brilho.
+- **No estúdio:** a seção **Efeitos vivos**, entre o palco e as poses, liga os efeitos, a cor e a força. O palco mostra na hora, na sprite atual, num rascunho ou numa pose, e salva sozinho. "Usar esta" num desenho pedido com raio, fogo, aura ou magia liga os efeitos que combinam (raio: Raios e Brilho; fogo: Faíscas e Brilho; aura: Aura e Brilho) e avisa. As sugestões do chat ganharam o tema Magia.
+- **Pedido ao GPT:** quando o pedido tem magia, o GPT pinta como um brilho preso à arma ou ao corpo, sem raio, faísca ou fumaça soltos em volta. Esses ficariam parados, e o recorte joga fora o que não encosta na figura. Quem mexe em volta agora é a tela.
+- **Núcleo:** `PUT /agents/{id}/effects` (`effects`, `color`, `strength`). O agente ganhou `effects`, `effect_color` e `effect_strength`, que ficam no arquivo como `efeitos`, `efeito_cor` e `efeito_forca`. Salvar o formulário mantém os efeitos.
+
 ## v1.12.0 · o estúdio da sprite e as poses dos estados
 
 Dois pedidos do Pedro depois da 1.11.0: a criação da sprite era uma coluna minúscula no canto da tela de Agentes, com um vão em branco no meio, e os agentes precisavam de animação de verdade.
