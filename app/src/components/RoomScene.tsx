@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import sceneDay from "../assets/escritorio-dia.mp4";
 import sceneNight from "../assets/escritorio-noite.mp4";
+import posterDay from "../assets/escritorio-dia-fundo.jpg";
+import posterNight from "../assets/escritorio-noite-fundo.jpg";
 import type { CoreClient } from "../lib/core";
 import type { Agent } from "../types";
 import { AgentSprite, type SpriteState } from "./AgentSprite";
@@ -154,19 +156,41 @@ export interface SceneAgent {
   status: string;
 }
 
+/** Nome do lugar do agente na sala ("mesa do cristal", "piso da esquerda", "lugar livre"). */
+export function placeName(place: Place | undefined): string {
+  if (place === undefined) return "";
+  if (isPoint(place)) return "lugar livre";
+  return SLOTS[place]?.nome ?? "piso da frente";
+}
+
+/** Os lugares guardados, para a ficha dizer onde cada um senta. */
+export function savedPlaces(ids: string[]): Record<string, Place> {
+  return placesFor(ids, loadPlaces());
+}
+
 interface Props {
   client: CoreClient | null;
   items: SceneAgent[];
   selected: string | null;
   onSelect: (id: string) => void;
   onOpen: (agent: Agent) => void;
+  /** v1.9.0: dia ou noite escolhido à mão; sem ele, a hora decide. */
+  period?: "dia" | "noite" | null;
+  /** v1.9.0: com alguém escolhido, a câmera aproxima e o deixa no meio do espaço livre. */
+  zoom?: boolean;
+  /** Largura coberta por cima da cena à direita (a ficha), que a câmera evita. */
+  reserveRight?: number;
 }
 
-export function RoomScene({ client, items, selected, onSelect, onOpen }: Props) {
+/** Quanto a câmera aproxima no agente escolhido. */
+const ZOOM = 1.5;
+
+export function RoomScene({ client, items, selected, onSelect, onOpen, period, zoom, reserveRight = 0 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [saved, setSaved] = useState(loadPlaces);
-  const [day, setDay] = useState(isDay);
+  const [autoDay, setDay] = useState(isDay);
+  const day = period ? period === "dia" : autoDay;
   const [drag, setDrag] = useState<{ id: string; x: number; y: number; moved: boolean } | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
 
@@ -197,13 +221,32 @@ export function RoomScene({ client, items, selected, onSelect, onOpen }: Props) 
   }, []);
 
   // O desenho cobre a sala inteira (como object-fit: cover), centrado: o que sobra sai das bordas.
-  const scale = size.w && size.h ? Math.max(size.w / SCENE_W, size.h / SCENE_H) : 0;
+  // v1.9.0: em janela muito larga, a cena para de crescer em 112% da altura e o fundo desfocado completa.
+  const scale = size.w && size.h ? Math.min(Math.max(size.w / SCENE_W, size.h / SCENE_H), (size.h * 1.12) / SCENE_H) : 0;
   const sw = SCENE_W * scale;
   const sh = SCENE_H * scale;
   const offset = { x: (size.w - sw) / 2, y: (size.h - sh) / 2 };
+  // A câmera: com alguém escolhido, aproxima e põe o agente no meio do que a ficha não cobre.
+  const camera = (() => {
+    const chosen = zoom && selected ? items.find((i) => i.agent.id === selected) : null;
+    if (!chosen || !scale) return { x: 0, y: 0, z: 1 };
+    const home = placePoint(placesFor(ids, saved)[chosen.agent.id] ?? 0);
+    const px = { x: offset.x + (home.x / 100) * sw, y: offset.y + (home.y / 100) * sh - sh * 0.06 };
+    const free = Math.max(200, size.w - reserveRight);
+    const fit = (target: number, p: number, start: number, length: number, room: number) => {
+      const t = target - ZOOM * p;
+      const lo = room - ZOOM * (start + length);
+      const hi = -ZOOM * start;
+      return lo > hi ? (lo + hi) / 2 : Math.min(Math.max(t, lo), hi);
+    };
+    return { x: fit(free * 0.5, px.x, offset.x, sw, size.w), y: fit(size.h * 0.55, px.y, offset.y, sh, size.h), z: ZOOM };
+  })();
+
   const toScene = (event: { clientX: number; clientY: number }) => {
     const rect = box.current!.getBoundingClientRect();
-    return { x: ((event.clientX - rect.left - offset.x) / sw) * 100, y: ((event.clientY - rect.top - offset.y) / sh) * 100 };
+    const lx = (event.clientX - rect.left - camera.x) / camera.z;
+    const ly = (event.clientY - rect.top - camera.y) / camera.z;
+    return { x: ((lx - offset.x) / sw) * 100, y: ((ly - offset.y) / sh) * 100 };
   };
 
   // Sprite própria (corpo inteiro) na escala dos móveis: 15% da altura do desenho, pouco menos que
@@ -239,83 +282,107 @@ export function RoomScene({ client, items, selected, onSelect, onOpen }: Props) 
   };
 
   return (
-    <div className="scene" ref={box} data-period={day ? "dia" : "noite"}>
-      {scale > 0 && (
-        <video
-          key={day ? "dia" : "noite"}
-          className="scene-video"
-          src={day ? sceneDay : sceneNight}
-          autoPlay
-          muted
-          loop
-          playsInline
-          style={{ left: offset.x, top: offset.y, width: sw, height: sh }}
-        />
-      )}
-      {scale > 0 &&
-        items.map((item) => {
-          const id = item.agent.id;
-          const home = placePoint(places[id] ?? 0);
-          const dragging = drag?.id === id && drag.moved;
-          const on = id === selected;
-          const px = item.agent.sprite ? full : bust;
-          const point = inView(dragging ? { x: drag.x, y: drag.y } : home, px);
-          // Corpo inteiro numa mesa: as pernas ficam atrás do móvel (escondidas), como quem trabalha nela.
-          const seated = !!home.mesa && item.agent.sprite && !dragging;
-          const hidden = seated ? Math.round(px * 0.3) : 0;
-          return (
-            <button
-              key={id}
-              type="button"
-              className="scene-agent"
-              data-on={on ? "true" : undefined}
-              data-dragging={dragging ? "true" : undefined}
-              style={{
-                left: offset.x + (point.x / 100) * sw,
-                top: offset.y + (point.y / 100) * sh,
-                zIndex: dragging ? 999 : Math.round(point.y * 10),
-                ["--h" as string]: `${px - hidden}px`,
-              }}
-              aria-pressed={on}
-              aria-label={`${item.agent.name}, ${item.status}. Ver agente`}
-              title={`${item.agent.name} · ${item.status} · arraste para mudar de lugar`}
-              onPointerDown={(event) => {
-                if (event.button !== 0) return;
-                start.current = { x: event.clientX, y: event.clientY };
-                (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-                setDrag({ id, ...toScene(event), moved: false });
-              }}
-              onPointerMove={(event) => {
-                if (!drag || drag.id !== id || !start.current) return;
-                const movedNow = drag.moved || Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > 5;
-                setDrag({ id, ...toScene(event), moved: movedNow });
-              }}
-              onPointerUp={(event) => {
-                const current = drag;
-                setDrag(null);
-                start.current = null;
-                if (!current || current.id !== id) return;
-                if (current.moved) drop(id, inView(toScene(event), px));
-                else onSelect(id);
-              }}
-              onPointerCancel={() => {
-                setDrag(null);
-                start.current = null;
-              }}
-              onDoubleClick={() => onOpen(item.agent)}
-            >
-              {(item.loud || on || item.state === "working") && (
-                <span className="scene-bubble" data-loud={item.loud ? "true" : undefined} style={item.loud ? { background: item.color } : undefined}>
-                  {item.bubble}
+    <div className="scene" ref={box} data-period={day ? "dia" : "noite"} style={{ ["--poster" as string]: `url("${day ? posterDay : posterNight}")` }}>
+      <div className="scene-world" style={{ transform: camera.z === 1 ? undefined : `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})` }}>
+        {scale > 0 && (
+          <video
+            key={day ? "dia" : "noite"}
+            className="scene-video"
+            src={day ? sceneDay : sceneNight}
+            autoPlay
+            muted
+            loop
+            playsInline
+            style={{ left: offset.x, top: offset.y, width: sw, height: sh }}
+          />
+        )}
+        {scale > 0 &&
+          items.map((item) => {
+            const id = item.agent.id;
+            const home = placePoint(places[id] ?? 0);
+            const dragging = drag?.id === id && drag.moved;
+            const on = id === selected;
+            const px = item.agent.sprite ? full : bust;
+            const point = inView(dragging ? { x: drag.x, y: drag.y } : home, px);
+            // Corpo inteiro numa mesa: as pernas ficam atrás do móvel (escondidas), como quem trabalha nela.
+            const seated = !!home.mesa && item.agent.sprite && !dragging;
+            const hidden = seated ? Math.round(px * 0.3) : 0;
+            const sleeping = item.state === "sleeping";
+            const talks = !sleeping && (item.loud || on || item.state === "working" || item.state === "done") && !!item.bubble;
+            const live = item.state === "working" || item.state === "waiting";
+            return (
+              <button
+                key={id}
+                type="button"
+                className="scene-agent"
+                data-on={on ? "true" : undefined}
+                data-dragging={dragging ? "true" : undefined}
+                data-state={item.state}
+                data-seated={seated ? "true" : undefined}
+                style={{
+                  left: offset.x + (point.x / 100) * sw,
+                  top: offset.y + (point.y / 100) * sh,
+                  zIndex: dragging ? 999 : Math.round(point.y * 10) + (on ? 500 : 0),
+                  ["--h" as string]: `${px - hidden}px`,
+                }}
+                aria-pressed={on}
+                aria-label={`${item.agent.name}, ${item.status}. Ver agente`}
+                title={`${item.agent.name} · ${item.status} · arraste para mudar de lugar`}
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return;
+                  start.current = { x: event.clientX, y: event.clientY };
+                  (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+                  setDrag({ id, ...toScene(event), moved: false });
+                }}
+                onPointerMove={(event) => {
+                  if (!drag || drag.id !== id || !start.current) return;
+                  const movedNow = drag.moved || Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > 5;
+                  setDrag({ id, ...toScene(event), moved: movedNow });
+                }}
+                onPointerUp={(event) => {
+                  const current = drag;
+                  setDrag(null);
+                  start.current = null;
+                  if (!current || current.id !== id) return;
+                  if (current.moved) drop(id, inView(toScene(event), px));
+                  else onSelect(id);
+                }}
+                onPointerCancel={() => {
+                  setDrag(null);
+                  start.current = null;
+                }}
+                onDoubleClick={() => onOpen(item.agent)}
+              >
+                {on && !dragging && (
+                  <svg className="scene-caret" width="18" height="18" viewBox="0 0 256 256" aria-hidden="true" style={{ color: item.agent.color }}>
+                    <path fill="currentColor" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z" />
+                  </svg>
+                )}
+                {talks && (
+                  <span className="scene-bubble" data-state={item.state}>
+                    <span className="pixel-bubble">{item.bubble}</span>
+                    <span className="scene-bubble-tail" aria-hidden="true">
+                      <span />
+                      <span />
+                    </span>
+                  </span>
+                )}
+                {sleeping && (
+                  <span className="scene-zzz" aria-hidden="true">
+                    z z z
+                  </span>
+                )}
+                <span className="scene-sprite" style={seated ? { bottom: -hidden, clipPath: `inset(0 0 ${hidden}px 0)` } : undefined}>
+                  <AgentSprite agent={item.agent} client={client} size={px} state={item.state} />
                 </span>
-              )}
-              <span className="scene-sprite" style={seated ? { bottom: -hidden, clipPath: `inset(0 0 ${hidden}px 0)` } : undefined}>
-                <AgentSprite agent={item.agent} client={client} size={px} state={item.state} />
-              </span>
-              <span className="scene-name">{item.agent.name}</span>
-            </button>
-          );
-        })}
+                <span className="scene-name" style={on ? { borderColor: item.agent.color } : item.state === "waiting" ? { borderColor: "var(--wait)" } : undefined}>
+                  <span className={live ? "scene-dot pulse" : "scene-dot"} style={{ background: item.color }} />
+                  {item.agent.name}
+                </span>
+              </button>
+            );
+          })}
+      </div>
     </div>
   );
 }

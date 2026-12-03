@@ -1,513 +1,209 @@
-/* Sala dos agentes (v0.9.9): o mockup "Agentes · E Sala" com os dados de verdade. */
+/* Casa dos agentes (v1.9.0, o protótipo aprovado em 2026-12-03): o escritório animado de ponta a
+   ponta, a fila de todos à esquerda e a ficha de quem você clicou, flutuando à direita; ou a lista,
+   com a ficha ao lado. As cores são do tema; a cena tem as cores do desenho. */
 
 .room-screen {
   flex: 1 1 auto;
   min-width: 0;
-  display: flex;
-  --floor: color-mix(in srgb, var(--bg) 88%, var(--bar));
-  --desk: color-mix(in srgb, var(--line2) 70%, var(--mut));
-  --ink: #0d0e13;
-}
-
-.room-files {
-  flex: 0 0 220px;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 10px 6px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
   background: var(--side);
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
-}
-
-.room-files-head {
-  padding: 0 8px 6px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  color: var(--fnt);
-}
-
-.room-file {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--mut);
-  text-align: left;
-  cursor: pointer;
-}
-
-.room-file:hover {
-  background: color-mix(in srgb, var(--sel) 55%, transparent);
-}
-
-.room-file[aria-current="true"] {
-  background: var(--sel);
-  color: var(--tx);
-}
-
-.room-dot {
-  flex: 0 0 7px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
-.room-file-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.room-file-cli {
-  font-size: var(--fs-xs);
-  color: var(--fnt);
-}
-
-.room-new {
-  margin-top: 10px;
-  height: 32px;
-  border-radius: var(--r-sm);
-  border: 1px dashed var(--line2);
-  background: transparent;
-  color: var(--mut);
-  cursor: pointer;
-}
-
-.room-new:hover {
-  border-color: var(--acc);
-  background: var(--soft);
-  color: var(--acct);
-}
-
-.room-notice {
-  padding: 0 8px;
-  color: var(--mut);
-}
-
-.room-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .room-head {
+  flex: 0 0 auto;
+  height: 64px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--line);
+  gap: 8px;
+  padding: 0 20px 0 28px;
 }
 
-.room-title {
-  font-size: var(--fs-lg);
-  font-weight: 700;
+.room-head .screen-title {
+  margin-right: 10px;
 }
 
-.room-sub {
-  color: var(--mut);
-}
-
-.room-hint {
-  margin-left: auto;
-  color: var(--fnt);
-}
-
-.room-floor {
+.room-head .grow {
   flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  box-sizing: border-box;
-  padding: 24px 22px;
-  background-color: var(--floor);
-  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 40px 40px;
 }
 
-.room-empty {
-  max-width: 520px;
-  color: var(--mut);
-  line-height: 1.55;
-}
-
-
-.room-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 20px;
-  padding: 10px 18px;
-  border-top: 1px solid var(--line);
-  background: var(--bg);
-}
-
-.room-legend-title {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--fnt);
-}
-
-.room-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-sm);
-}
-
-.room-aside {
-  flex: 0 0 340px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--side);
-  border-left: 1px solid var(--line);
-}
-
-.room-aside-tabs {
-  display: flex;
-  align-items: stretch;
-  height: 38px;
-  flex: 0 0 38px;
+.room-views,
+.room-period {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
   background: var(--bar);
-  border-bottom: 1px solid var(--line);
 }
 
-.room-aside-tab {
-  display: flex;
+.room-views {
+  margin-right: 6px;
+}
+
+.room-views button,
+.room-period button {
+  height: 28px;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px 0 14px;
-  background: var(--side);
-  border-right: 1px solid var(--line);
-  font-weight: 500;
-}
-
-.room-aside-tab.muted {
-  padding-right: 14px;
-  background: transparent;
-  color: var(--fnt);
-  font-weight: 400;
-}
-
-.room-aside-close {
-  width: 22px;
-  height: 22px;
+  gap: 6px;
   border: 0;
-  border-radius: var(--r-xs);
+  border-radius: var(--r-md);
   background: transparent;
-  color: var(--fnt);
-  cursor: pointer;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease;
 }
 
-.room-aside-close:hover {
+.room-views button {
+  padding: 0 11px 0 9px;
+}
+
+.room-period button {
+  width: 32px;
+  justify-content: center;
+}
+
+.room-views button:hover,
+.room-period button:hover {
+  color: var(--tx);
+}
+
+.room-views button[aria-selected="true"],
+.room-period button[aria-pressed="true"] {
   background: var(--elev);
   color: var(--tx);
 }
 
-.room-aside-empty {
-  padding: 18px;
-  color: var(--fnt);
-  line-height: 1.55;
-}
-
-.room-card {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  padding: 16px 18px;
+.room-chips {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.room-card-hero {
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-}
-
-.room-card-who {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  gap: 8px;
   min-width: 0;
+  overflow: hidden;
 }
 
-.room-card-name {
-  font-size: var(--fs-3xl);
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.room-card-role {
-  color: var(--mut);
-}
-
-.room-card-status {
-  font-size: var(--fs-xs);
-}
-
-.room-props {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.room-label {
-  margin-bottom: 4px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--fnt);
-}
-
-.room-prop {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+.room-chip {
+  height: 28px;
+  padding: 0 11px 0 9px;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 27px;
-}
-
-.room-prop-key {
-  color: var(--fnt);
-}
-
-.room-prop-value {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.room-mission {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.room-mission-title {
-  font-weight: 700;
-}
-
-.room-mission-text {
+  gap: 7px;
+  border-radius: 14px;
+  background: var(--bg);
+  font-size: 12.5px;
   color: var(--mut);
-  line-height: 1.55;
+  white-space: nowrap;
 }
 
-.room-msg {
-  padding: 10px 12px;
-  border-radius: var(--r-sm);
-  background: var(--term);
-  font-size: var(--fs-sm);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
+.room-chip b {
+  font-weight: 600;
+  color: var(--tx);
 }
 
-.room-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.room-chip-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
 }
 
-.room-open,
-.room-edit {
-  flex: 1 1 120px;
+.room-new {
   height: 34px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-}
-
-.room-open {
+  padding: 0 14px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 0;
+  border-radius: 10px;
   background: var(--acc);
   color: var(--onacc);
   font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  transition: filter var(--dur-1) ease;
 }
 
-.room-edit {
-  border: 1px solid var(--line2);
-  background: transparent;
-  color: var(--tx);
+.room-new:hover {
+  filter: brightness(1.1);
 }
 
-.room-edit:hover {
-  background: var(--elev);
+.room-notice {
+  margin: -4px 28px 10px;
+  color: var(--acct);
 }
 
-.room-sprite {
+.room-empty {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.room-sprite-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.room-sprite-title {
-  font-weight: 600;
-}
-
-.room-link {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--acct);
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-
-.room-link:hover {
-  text-decoration: underline;
-}
-
-.room-sprite-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.room-sprite-cell {
-  display: flex;
   align-items: center;
   justify-content: center;
-  width: 62px;
-  height: 62px;
-  flex: 0 0 62px;
-  border-radius: var(--r-md);
-  border: 2px solid var(--line);
-  background: var(--bg);
-}
-
-.room-sprite-cell[data-on="true"] {
-  border-color: var(--acc);
-}
-
-.room-sprite-note {
-  color: var(--fnt);
-  line-height: 1.45;
-}
-
-.agent-editor-top {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-@media (max-width: 1100px) {
-  .room-aside {
-    flex-basis: 290px;
-  }
-  .room-files {
-    flex-basis: 180px;
-  }
-}
-
-/* v0.9.9: apagar agente, pela lista (lixeira ao passar o mouse) e pelo painel. */
-.room-file-row {
-  position: relative;
-  display: flex;
-}
-
-.room-file-row .room-file {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.room-file-del {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: var(--elev);
-  color: var(--fnt);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.room-file-row:hover .room-file-del,
-.room-file-del:focus-visible {
-  opacity: 1;
-}
-
-.room-file-del:hover {
-  color: var(--err);
-}
-
-.room-delete {
-  flex: 0 0 34px;
-  height: 34px;
-  border: 1px solid var(--line2);
-  border-radius: var(--r-sm);
-  background: transparent;
+  gap: 16px;
   color: var(--mut);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+  text-align: center;
 }
 
-.room-delete:hover {
-  border-color: var(--err);
-  color: var(--err);
-}
+/* ------------------------------------------------------------------ a casa */
 
-/* v0.9.9: a casa de trabalho dos agentes. O escritório animado (dia ou noite) cobre a sala
-   inteira; cada agente é um ponto (os pés) com a sprite em cima, o nome embaixo e o balão acima. */
-.room-floor {
+.room-house {
   position: relative;
-  padding: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-left: 14px;
+  border-radius: 18px 0 0 0;
   overflow: hidden;
-  background-image: none;
+  background: #14151b;
 }
 
 .scene {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  user-select: none;
-  background: #1d1812;
-  /* A profundidade dos agentes (z-index pela altura na sala, até ~1000) vale só aqui dentro:
-     sem isto eles subiam por cima dos diálogos do app (z 100). */
-  isolation: isolate;
 }
 
-.scene[data-period="noite"] {
-  background: #0c0f1d;
+/* O mesmo desenho, desfocado, completa a sala quando a janela não tem a proporção dele. */
+.scene::before {
+  content: "";
+  position: absolute;
+  inset: -48px;
+  background: var(--poster) center / cover no-repeat;
+  filter: blur(30px) brightness(0.5);
+}
+
+.scene-world {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  transition: transform 0.7s var(--ease);
 }
 
 .scene-video {
   position: absolute;
-  object-fit: cover;
+  image-rendering: pixelated;
   pointer-events: none;
+}
+
+/* Vinheta: as bordas escurecem e o meio fica em destaque. */
+.room-house::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 110px rgba(13, 14, 18, 0.6);
 }
 
 .scene-agent {
   position: absolute;
-  width: 0;
-  height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
+  color: var(--tx);
+  font: inherit;
+  transform: translate(-50%, -100%);
   cursor: grab;
   touch-action: none;
 }
@@ -517,78 +213,671 @@
 }
 
 .scene-sprite {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  line-height: 0;
-  transition: transform 0.12s ease, filter 0.12s ease;
-  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.45));
+  position: relative;
+  display: block;
+  height: var(--h);
+  overflow: visible;
+  transition: filter var(--dur-2) ease;
 }
 
-.scene-agent:hover .scene-sprite {
-  transform: translateX(-50%) translateY(-3px);
+.scene-agent:not([data-seated]) .scene-sprite {
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.4));
 }
 
+/* Contorno branco de pixel em quem está sob o mouse ou escolhido. */
+.scene-agent:hover .scene-sprite,
 .scene-agent[data-on="true"] .scene-sprite {
-  filter: drop-shadow(0 0 2px var(--acc)) drop-shadow(0 0 8px var(--acc));
+  filter: drop-shadow(2px 0 0 #f8f8f2) drop-shadow(-2px 0 0 #f8f8f2) drop-shadow(0 -2px 0 #f8f8f2);
 }
 
 .scene-agent[data-dragging="true"] .scene-sprite {
-  transform: translateX(-50%) scale(1.08);
-  opacity: 0.9;
+  transform: translateY(-6px);
+  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.45));
 }
 
+/* Quem dorme fica sem cor; ao passar o mouse, acorda na tela. */
+.scene-agent[data-state="sleeping"] .scene-sprite {
+  filter: saturate(0.3) brightness(0.72);
+}
+
+.scene-agent[data-state="sleeping"]:hover .scene-sprite,
+.scene-agent[data-state="sleeping"][data-on="true"] .scene-sprite {
+  filter: drop-shadow(2px 0 0 #f8f8f2) drop-shadow(-2px 0 0 #f8f8f2) drop-shadow(0 -2px 0 #f8f8f2);
+}
+
+/* A placa com o nome, embaixo dos pés. */
 .scene-name {
   position: absolute;
+  top: 100%;
   left: 50%;
-  top: 3px;
   transform: translateX(-50%);
-  padding: 1px 7px;
-  border-radius: var(--r-sm);
-  background: rgba(24, 18, 12, 0.78);
-  color: #f6ecd9;
-  font-size: var(--fs-sm);
+  margin-top: 3px;
+  height: 21px;
+  padding: 0 8px 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 21, 27, 0.9);
+  color: #f8f8f2;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  pointer-events: none;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
 }
 
-.scene-agent[data-on="true"] .scene-name {
-  background: var(--acc);
-  color: var(--onacc);
+.scene-agent[data-state="sleeping"] .scene-name {
+  color: #a9aec9;
+}
+
+.scene-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.scene-caret {
+  margin-bottom: 2px;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
+  animation: room-bob 1s steps(2) infinite;
 }
 
 .scene-bubble {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--h, 64px) + 4px);
-  transform: translateX(-50%);
-  max-width: 180px;
-  padding: 3px 8px;
-  border-radius: var(--r-sm);
-  background: #fbf3e2;
-  color: #2a2016;
-  font-family: "Pixelify Sans", var(--mono);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 2px;
   pointer-events: none;
 }
 
-.scene-bubble[data-loud="true"] {
-  color: #fff;
+.scene-bubble .pixel-bubble {
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(25, 26, 33, 0.94);
+  color: #f8f8f2;
 }
 
-/* v1.5.0: o agente de estudo na lista de arquivos da sala. */
-.room-file-tipo {
+.scene-bubble[data-state="waiting"] {
+  animation: room-bob 1s steps(2) infinite;
+}
+
+.scene-bubble[data-state="waiting"] .pixel-bubble,
+.scene-bubble[data-state="waiting"] .scene-bubble-tail span {
+  background: var(--wait);
+  color: #191a21;
+}
+
+.scene-bubble[data-state="error"] .pixel-bubble,
+.scene-bubble[data-state="error"] .scene-bubble-tail span {
+  background: var(--err);
+  color: #191a21;
+}
+
+.scene-bubble[data-state="done"] .pixel-bubble {
+  color: var(--ok);
+}
+
+.scene-bubble-tail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scene-bubble-tail span {
+  height: 3px;
+  background: rgba(25, 26, 33, 0.94);
+}
+
+.scene-bubble-tail span:first-child {
+  width: 8px;
+}
+
+.scene-bubble-tail span:last-child {
+  width: 4px;
+}
+
+.scene-zzz {
+  font-family: var(--pixel);
+  font-size: 13px;
+  line-height: 1;
+  color: #d7daea;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+  animation: room-zzz 2.6s steps(4) infinite;
+}
+
+@keyframes room-bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes room-zzz {
+  0% {
+    opacity: 0.25;
+    transform: translate(0, 5px);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.25;
+    transform: translate(7px, -5px);
+  }
+}
+
+/* A fila de todos, na lateral: acha qualquer um sem procurar na cena. */
+.room-dock {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 5px;
+  border-radius: 16px;
+  background: rgba(25, 26, 33, 0.92);
+  border: 1px solid #3b3e4f;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+
+.room-dock button {
+  position: relative;
+  width: 42px;
+  height: 42px;
   flex: 0 0 auto;
-  padding: 0 5px;
-  border-radius: var(--r-xs);
-  background: color-mix(in srgb, var(--acct) 14%, transparent);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  transition: background-color var(--dur-1) ease;
+}
+
+.room-dock button:hover,
+.room-dock button[aria-pressed="true"] {
+  background: #343746;
+}
+
+.room-dock-dot {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #191a21;
+}
+
+.room-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 2;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 14px;
+  background: rgba(25, 26, 33, 0.88);
+  border: 1px solid #3b3e4f;
+  font-size: 12.5px;
+  color: #a9aec9;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.room-sheet {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 3;
+  overflow: auto;
+  scrollbar-width: none;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bar) 95%, transparent);
+  border: 1px solid var(--line2);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  animation: room-in var(--dur-3) var(--ease);
+}
+
+@keyframes room-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+/* ------------------------------------------------------------------ a lista */
+
+.room-list-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.room-list {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  padding: 6px 16px 20px 20px;
+}
+
+.room-list-head,
+.room-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) 92px minmax(0, 1fr) minmax(0, 1fr) 170px 36px;
+  gap: 0 14px;
+  align-items: center;
+  padding: 0 10px;
+}
+
+.room-list-head {
+  height: 30px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fnt);
+}
+
+.room-list-row {
+  min-height: 54px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background-color var(--dur-1) ease;
+}
+
+.room-list-row:hover,
+.room-list-row[aria-selected="true"] {
+  background: var(--bg);
+}
+
+.room-list-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.room-list-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.room-list-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.room-list-role,
+.room-list-cli {
+  font-size: 12px;
+  color: var(--fnt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room-list-cli {
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.room-list-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room-list-row .room-icon-btn {
+  opacity: 0;
+}
+
+.room-list-row:hover .room-icon-btn,
+.room-list-row .room-icon-btn:focus-visible {
+  opacity: 1;
+}
+
+.room-side {
+  width: 348px;
+  flex: 0 0 auto;
+  overflow: auto;
+  scrollbar-width: none;
+  border-left: 1px solid var(--hair);
+}
+
+/* ------------------------------------------------------------------ a ficha */
+
+.room-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.room-hero {
+  position: relative;
+  flex: 0 0 auto;
+  height: 176px;
+  overflow: hidden;
+  background: var(--term);
+}
+
+.room-hero-glow {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 280px;
+  height: 150px;
+  margin-left: -140px;
+  border-radius: 50%;
+  background: var(--glow);
+  opacity: 0.42;
+  filter: blur(34px);
+}
+
+.room-hero-figure {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
+  line-height: 0;
+}
+
+/* O chão de meandro sob a sprite. */
+.room-hero-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12' viewBox='0 0 7 6'%3E%3Cpath d='M0 5.5H7M6.5 5.5V0.5H2.5V3.5H4.5V2.5' fill='none' stroke='%233b3e4f' stroke-width='1'/%3E%3C/svg%3E") 0 0 / 14px 12px repeat-x,
+    var(--bar);
+}
+
+.room-hero-state {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  max-width: calc(100% - 70px);
+  height: 26px;
+  padding: 0 10px 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--bar) 85%, transparent);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room-hero-close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bar) 85%, transparent);
+  color: var(--mut);
+}
+
+.room-hero-close:hover {
+  color: var(--tx);
+}
+
+.room-card-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.room-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.room-card-name {
+  font-family: var(--disp);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.room-card-role {
+  margin-top: 5px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+
+.room-tag {
+  height: 20px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--mut);
+  font-size: 11.5px;
+}
+
+.room-tag[data-tipo="estudo"] {
+  background: color-mix(in srgb, var(--wait) 16%, transparent);
+  color: var(--wait);
+}
+
+.room-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fnt);
+}
+
+.room-now {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.room-now-text {
+  font-size: 13.5px;
+  line-height: 1.45;
+  user-select: text;
+}
+
+.room-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.room-open {
+  flex: 1 1 auto;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--acc);
+  color: var(--onacc);
+  font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  transition: filter var(--dur-1) ease;
+}
+
+.room-open:hover {
+  filter: brightness(1.1);
+}
+
+.room-edit {
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  font-size: 13.5px;
+}
+
+.room-edit:hover {
+  background: var(--elev);
+}
+
+.room-icon-btn {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mut);
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease, opacity var(--dur-1) ease;
+}
+
+.room-icon-btn.bordered {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.room-icon-btn:hover {
+  background: color-mix(in srgb, var(--err) 14%, transparent);
+  color: var(--err);
+}
+
+.room-props {
+  display: flex;
+  flex-direction: column;
+}
+
+.room-prop {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 13px;
+}
+
+.room-prop-key {
+  width: 84px;
+  flex: 0 0 auto;
+  color: var(--fnt);
+}
+
+.room-prop-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.room-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.room-block-text {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--tx);
+}
+
+.room-mission-text {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bar);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--mut);
+  user-select: text;
+}
+
+.room-card[data-floating] .room-mission-text {
+  background: var(--side);
+}
+
+.room-sprite-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.room-sprite-note {
+  flex: 1 1 auto;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.room-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
   color: var(--acct);
-  font-size: var(--fs-xs);
-  line-height: 16px;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.room-link:hover {
+  text-decoration: underline;
+}
+
+/* O formulário de agente (Agents.tsx) usa o topo com o caminho de volta. */
+.agent-editor-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 1200px) {
+  .room-chips .room-chip:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-world,
+  .room-sheet {
+    transition: none;
+    animation: none;
+  }
+  .scene-caret,
+  .scene-bubble,
+  .scene-zzz {
+    animation: none;
+  }
 }
