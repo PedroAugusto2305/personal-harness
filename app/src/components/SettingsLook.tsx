@@ -13,28 +13,27 @@ import {
   type Density,
 } from "../lib/appearance";
 import { ICON, Icon } from "../icons";
+import { AJ_ICON } from "./settingsIcons";
 import type { AppTheme, AppThemeSource, BrowserProfile, CookieSource, ThemeName } from "../types";
 import { Select } from "../ui/Select";
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
-/** Prévia de um tema: os tokens do tema do núcleo por cima do de base. */
+/** Miniatura de um tema (v1.9.0, do protótipo): a barra lateral, um título, um cartão e o botão no
+ *  acento, nas cores do próprio tema (os tokens do tema do núcleo por cima do de base). */
 function Preview({ name, theme }: { name: ThemeName; theme?: AppTheme }) {
   const style = theme ? (Object.fromEntries(Object.entries(theme.cores).map(([k, v]) => [`--${k}`, v])) as CSSProperties) : undefined;
   return (
-    <span className="theme-preview" data-theme={theme ? (theme.base === "claro" ? "claro" : "dracula") : name} style={style} aria-hidden="true">
-      <span className="tp-bar" />
-      <span className="tp-body">
-        <span className="tp-side">
-          <span className="tp-line acc" />
-          <span className="tp-line" />
-          <span className="tp-line" />
-        </span>
-        <span className="tp-term">
-          <span className="tp-line acc short" />
-          <span className="tp-line" />
-          <span className="tp-line short" />
-        </span>
+    <span className="aj-tp" data-theme={theme ? (theme.base === "claro" ? "claro" : "dracula") : name} style={style} aria-hidden="true">
+      <span className="aj-tp-side">
+        <span className="aj-tp-line strong" />
+        <span className="aj-tp-line" />
+        <span className="aj-tp-line short" />
+      </span>
+      <span className="aj-tp-main">
+        <span className="aj-tp-title" />
+        <span className="aj-tp-card" />
+        <span className="aj-tp-acc" />
       </span>
     </span>
   );
@@ -64,6 +63,8 @@ export function AppearanceSection({ client, theme, onTheme, themes, appearance, 
   const [sources, setSources] = useState<AppThemeSource[] | null>(null);
   const [source, setSource] = useState("");
   const [importing, setImporting] = useState(false);
+  /** O zoom escolhido no controle deslizante, enquanto ele não é solto. */
+  const [zoomDraft, setZoomDraft] = useState<number | null>(null);
 
   const created = (made: AppTheme) => {
     onTheme(themeKey(made));
@@ -127,163 +128,218 @@ export function AppearanceSection({ client, theme, onTheme, themes, appearance, 
   const set = (change: Partial<Appearance>) => onAppearance({ ...appearance, ...change });
   const grouped = (origin: AppThemeSource["origem"]) => (sources ?? []).filter((s) => s.origem === origin);
 
-  return (
-    <section className="settings-page">
-      <h1>Aparência</h1>
-      <p className="lead">O tema é um conjunto de cores. Trocar aqui muda a interface e os terminais na hora.</p>
-      <div className="themes">
-        {BUILTIN_THEMES.map((name) => (
-          <button key={name} type="button" className="theme-card" aria-pressed={theme === name} onClick={() => onTheme(name)}>
-            <Preview name={name} />
-            <span className="theme-name">{themeLabel(name)}</span>
-          </button>
-        ))}
-        {themes.map((item) => (
-          <div key={item.id} className="theme-card custom" aria-pressed={theme === themeKey(item)}>
-            <button type="button" className="theme-pick" onClick={() => onTheme(themeKey(item))} title={item.fonte}>
-              <Preview name={themeKey(item)} theme={item} />
-              <span className="theme-name">{item.nome}</span>
-              <span className="small">{ORIGIN[item.origem]}</span>
-            </button>
-            <button type="button" className="icon-btn theme-remove" title="Apagar este tema" aria-label={`Apagar o tema ${item.nome}`} onClick={() => void remove(item)}>
-              <Icon d={ICON.trash} size={13} />
-            </button>
-          </div>
-        ))}
-      </div>
+  const termSizes = [11, 12, 13, 14, 15, 16];
+  const termSize = Math.min(16, Math.max(11, appearance.termSize));
+  const zoomIndex = (value: number) => {
+    const i = ZOOM_STEPS.findIndex((step) => Math.abs(step - value) < 0.001);
+    return i >= 0 ? i : ZOOM_STEPS.indexOf(1);
+  };
+  const shownZoom = zoomDraft ?? appearance.zoom;
+  const commitZoom = () => {
+    if (zoomDraft != null && Math.abs(zoomDraft - appearance.zoom) > 0.001) set({ zoom: zoomDraft });
+    setZoomDraft(null);
+  };
+  const fill = (index: number, count: number) => ({ "--p": `${(index / Math.max(1, count - 1)) * 100}%` }) as CSSProperties;
+  const check = <Icon d={AJ_ICON.checkCircle} size={16} />;
 
-      <div className="card theme-maker">
-        <div className="setting-row">
-          <span className="setting-label">
-            Criar tema com prompt
-            <span className="small">Descreva as cores; o Claude gera o tema e a MÊTIS confere o contraste do texto (e corrige o que precisar).</span>
-          </span>
+  return (
+    <section className="settings-page aj-look">
+      <div className="aj-block">
+        <div className="aj-block-head">
+          <h2>Tema</h2>
+          <p className="lead">As cores saem do tema. Trocar aqui muda o app inteiro na hora, da barra lateral aos terminais.</p>
         </div>
+        <div className="aj-themes">
+          {BUILTIN_THEMES.map((name) => (
+            <button key={name} type="button" className="aj-theme" aria-pressed={theme === name} onClick={() => onTheme(name)}>
+              <Preview name={name} />
+              <span className="aj-theme-label">
+                <span className="theme-name">{themeLabel(name)}</span>
+                {theme === name && check}
+              </span>
+            </button>
+          ))}
+          {themes.map((item) => (
+            <div key={item.id} className="aj-theme custom" data-on={theme === themeKey(item) ? "true" : undefined}>
+              <button type="button" className="aj-theme-pick" aria-pressed={theme === themeKey(item)} onClick={() => onTheme(themeKey(item))} title={item.fonte}>
+                <Preview name={themeKey(item)} theme={item} />
+                <span className="aj-theme-label">
+                  <span className="theme-name">{item.nome}</span>
+                  {theme === themeKey(item) && check}
+                </span>
+                <span className="small aj-theme-origin">{ORIGIN[item.origem]}</span>
+              </button>
+              <button type="button" className="icon-btn aj-theme-remove" title="Apagar este tema" aria-label={`Apagar o tema ${item.nome}`} onClick={() => void remove(item)}>
+                <Icon d={ICON.trash} size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+
         <form
-          className="theme-prompt"
+          className="aj-prompt"
+          data-find="Criar tema com prompt"
           onSubmit={(event) => {
             event.preventDefault();
             void make();
           }}
         >
+          <span className="aj-prompt-icon">
+            <Icon d={AJ_ICON.magicWand} size={18} />
+          </span>
           <input
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
-            placeholder="ex.: noite em Atenas, mármore escuro com dourado e azul do Egeu"
+            placeholder="Criar tema com prompt: “noite em Atenas, mármore escuro com dourado e azul do Egeu”"
+            aria-label="Criar tema com prompt"
             maxLength={400}
             disabled={making}
           />
           <button type="submit" className="btn primary" disabled={!client || making || prompt.trim().length < 3}>
-            {making ? "Criando…" : "Criar"}
+            {making ? "Gerando…" : "Gerar"}
           </button>
         </form>
-        <div className="setting-row">
-          <span className="setting-label">
-            Importar do VS Code ou do Obsidian
-            <span className="small">Os temas instalados no VS Code (e no Cursor) e os dos cofres do Obsidian, convertidos para as cores da MÊTIS.</span>
-          </span>
-          {sources === null ? (
-            <button type="button" className="btn" disabled={!client} onClick={() => void loadSources()}>
-              Ver temas
+        <div className="aj-prompt-foot">
+          <Icon d={AJ_ICON.shieldCheck} size={15} />
+          <span>O Claude gera o tema e a MÊTIS confere o contraste do texto (e corrige o que precisar).</span>
+          <span className="grow" />
+          {sources === null && (
+            <button type="button" className="aj-link" data-find="Importar do VS Code ou do Obsidian" disabled={!client} onClick={() => void loadSources()}>
+              Importar do VS Code ou do Obsidian
             </button>
-          ) : (
-            <div className="theme-import">
-              <Select value={source} onChange={(choice) => setSource(choice)} aria-label="Tema para importar">
-                {(["vscode", "obsidian"] as const).map((origin) =>
-                  grouped(origin).length ? (
-                    <optgroup key={origin} label={origin === "vscode" ? "VS Code" : "Obsidian"}>
-                      {grouped(origin).map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.nome} · {item.base}
-                          {item.em_uso ? " (em uso)" : ""}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null,
-                )}
-              </Select>
-              <button type="button" className="btn" disabled={!source || importing} onClick={() => void importOne()}>
-                {importing ? "Importando…" : "Importar"}
-              </button>
-            </div>
           )}
         </div>
-        {problem && <div className="error-box">{problem}</div>}
-        {notes.length > 0 && (
-          <p className="small theme-notes">
-            Ajustes de contraste: {notes.join("; ")}.
-          </p>
+        {sources !== null && (
+          <div className="card aj-import">
+            <div className="setting-row">
+              <span className="setting-label">
+                Importar do VS Code ou do Obsidian
+                <span className="small">Os temas instalados no VS Code (e no Cursor) e os dos cofres do Obsidian, convertidos para as cores da MÊTIS.</span>
+              </span>
+              <div className="theme-import">
+                <Select value={source} onChange={(choice) => setSource(choice)} aria-label="Tema para importar">
+                  {(["vscode", "obsidian"] as const).map((origin) =>
+                    grouped(origin).length ? (
+                      <optgroup key={origin} label={origin === "vscode" ? "VS Code" : "Obsidian"}>
+                        {grouped(origin).map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.nome} · {item.base}
+                            {item.em_uso ? " (em uso)" : ""}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null,
+                  )}
+                </Select>
+                <button type="button" className="btn" disabled={!source || importing} onClick={() => void importOne()}>
+                  {importing ? "Importando…" : "Importar"}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
+        {problem && <div className="error-box">{problem}</div>}
+        {notes.length > 0 && <p className="small theme-notes">Ajustes de contraste: {notes.join("; ")}.</p>}
       </div>
 
-      <h2 className="sub">Letras e tamanho</h2>
-      <div className="card">
-        <div className="setting-row">
-          <span className="setting-label">
-            Fonte da interface
-            <span className="small">Só aparecem as instaladas neste Mac.</span>
-          </span>
-          <Select value={appearance.ui} onChange={(choice) => set({ ui: choice })} aria-label="Fonte da interface">
-            {fonts.ui.map((f) => (
-              <option key={f.valor} value={f.valor}>
-                {f.nome}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="setting-row">
-          <span className="setting-label">
-            Fonte do terminal e do código
-            <span className="small">Terminais, editores e diffs.</span>
-          </span>
-          <Select value={appearance.mono} onChange={(choice) => set({ mono: choice })} aria-label="Fonte mono" style={{ fontFamily: `"${appearance.mono}"` }}>
-            {fonts.mono.map((f) => (
-              <option key={f.valor} value={f.valor}>
-                {f.nome}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="setting-row">
-          <span className="setting-label">Tamanho da letra do terminal</span>
-          <div className="segmented" role="radiogroup" aria-label="Tamanho da letra do terminal">
-            {[11, 12, 13, 14, 15, 16].map((size) => (
-              <button key={size} type="button" role="radio" aria-checked={appearance.termSize === size} onClick={() => set({ termSize: size })}>
-                {size}
-              </button>
-            ))}
+      <div className="aj-block">
+        <h2>Letras e tamanho</h2>
+        <div className="aj-rows">
+          <div className="setting-row">
+            <span className="setting-label">
+              Fonte da interface
+              <span className="small">Menus, cartões e conversa. Só aparecem as instaladas neste Mac.</span>
+            </span>
+            <Select className="aj-select" value={appearance.ui} onChange={(choice) => set({ ui: choice })} aria-label="Fonte da interface">
+              {fonts.ui.map((f) => (
+                <option key={f.valor} value={f.valor}>
+                  {f.nome}
+                </option>
+              ))}
+            </Select>
           </div>
-        </div>
-        <div className="setting-row">
-          <span className="setting-label">
-            Densidade
-            <span className="small">Quanto espaço entre as linhas das listas, das abas e da barra lateral.</span>
-          </span>
-          <div className="segmented" role="radiogroup" aria-label="Densidade">
-            {(
-              [
-                ["compacta", "Compacta"],
-                ["normal", "Normal"],
-                ["confortavel", "Confortável"],
-              ] as [Density, string][]
-            ).map(([value, label]) => (
-              <button key={value} type="button" role="radio" aria-checked={appearance.density === value} onClick={() => set({ density: value })}>
-                {label}
-              </button>
-            ))}
+          <div className="setting-row">
+            <span className="setting-label">
+              Fonte do terminal e do código
+              <span className="small">Monoespaçada: terminais, editores e comparações.</span>
+            </span>
+            <Select
+              className="aj-select"
+              value={appearance.mono}
+              onChange={(choice) => set({ mono: choice })}
+              aria-label="Fonte mono"
+              style={{ fontFamily: `"${appearance.mono}", var(--mono)` }}
+            >
+              {fonts.mono.map((f) => (
+                <option key={f.valor} value={f.valor}>
+                  {f.nome}
+                </option>
+              ))}
+            </Select>
           </div>
-        </div>
-        <div className="setting-row">
-          <span className="setting-label">
-            Zoom da janela
-            <span className="small">⌘+ e ⌘- também mudam; ⌘0 volta a 100%.</span>
-          </span>
-          <div className="segmented" role="radiogroup" aria-label="Zoom da janela">
-            {ZOOM_STEPS.map((step) => (
-              <button key={step} type="button" role="radio" aria-checked={Math.abs(appearance.zoom - step) < 0.001} onClick={() => set({ zoom: step })}>
-                {Math.round(step * 100)}%
-              </button>
-            ))}
+          <div className="setting-row">
+            <span className="setting-label">
+              Tamanho da letra do terminal
+              <span className="small">De 11 a 16.</span>
+            </span>
+            <span className="aj-range">
+              <input
+                type="range"
+                min={11}
+                max={16}
+                step={1}
+                value={termSize}
+                style={fill(termSizes.indexOf(termSize), termSizes.length)}
+                aria-label="Tamanho da letra do terminal"
+                onChange={(event) => set({ termSize: Number(event.target.value) })}
+              />
+              <span className="mono aj-range-value">{termSize}</span>
+            </span>
+          </div>
+          <div className="setting-row">
+            <span className="setting-label">
+              Densidade
+              <span className="small">Quanto espaço entre as linhas das listas, das abas e da barra lateral.</span>
+            </span>
+            <div className="segmented" role="radiogroup" aria-label="Densidade">
+              {(
+                [
+                  ["compacta", "Compacta"],
+                  ["normal", "Normal"],
+                  ["confortavel", "Confortável"],
+                ] as [Density, string][]
+              ).map(([value, label]) => (
+                <button key={value} type="button" role="radio" aria-checked={appearance.density === value} onClick={() => set({ density: value })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="setting-row">
+            <span className="setting-label">
+              Zoom da janela
+              <span className="small">
+                De {Math.round(ZOOM_STEPS[0] * 100)}% a {Math.round(ZOOM_STEPS[ZOOM_STEPS.length - 1] * 100)}%. ⌘+ e ⌘- também mudam; ⌘0 volta a 100%.
+              </span>
+            </span>
+            <span className="aj-range">
+              {/* O zoom só vale ao soltar: mudar a escala no meio do arrasto tiraria o controle de baixo do ponteiro. */}
+              <input
+                type="range"
+                min={0}
+                max={ZOOM_STEPS.length - 1}
+                step={1}
+                value={zoomIndex(shownZoom)}
+                style={fill(zoomIndex(shownZoom), ZOOM_STEPS.length)}
+                aria-label="Zoom da janela"
+                aria-valuetext={`${Math.round(shownZoom * 100)}%`}
+                onChange={(event) => setZoomDraft(ZOOM_STEPS[Number(event.target.value)] ?? 1)}
+                onPointerUp={commitZoom}
+                onKeyUp={commitZoom}
+                onBlur={commitZoom}
+              />
+              <span className="mono aj-range-value">{Math.round(shownZoom * 100)}%</span>
+            </span>
           </div>
         </div>
       </div>

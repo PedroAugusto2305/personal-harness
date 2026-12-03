@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { KindIcon } from "./KindIcon";
 import type { CoreClient } from "../lib/core";
 import { ago, money, tokens } from "../lib/format";
@@ -43,7 +43,11 @@ function storedPeriod(): number {
 
 const usd = (value: number) => (value >= 1000 ? `US$ ${Math.round(value).toLocaleString("pt-BR")}` : money(value));
 
-export function ModelUsagePanel({ client }: { client: CoreClient | null }) {
+/**
+ * `accounts` (v1.9.0): os cartões das contas entram entre o gráfico e a tabela, como no
+ * protótipo. Aparecem também enquanto o uso carrega ou quando a leitura falha.
+ */
+export function ModelUsagePanel({ client, accounts }: { client: CoreClient | null; accounts?: ReactNode }) {
   const [dias, setDias] = useState(storedPeriod);
   const [metric, setMetric] = useState<"custo" | "tokens">("custo");
   const [report, setReport] = useState<ModelUsageReport | null>(null);
@@ -85,8 +89,19 @@ export function ModelUsagePanel({ client }: { client: CoreClient | null }) {
   const share = top && report && report.total.custo > 0 ? Math.round((top.custo / report.total.custo) * 100) : 0;
   const written = report ? report.total.cache_5m + report.total.cache_1h : 0;
 
+  const metricSeg = (
+    <div className="uso-seg small-seg" role="group" aria-label="Medida">
+      <button type="button" aria-pressed={metric === "custo"} onClick={() => setMetric("custo")}>
+        Custo
+      </button>
+      <button type="button" aria-pressed={metric === "tokens"} onClick={() => setMetric("tokens")}>
+        Tokens
+      </button>
+    </div>
+  );
+
   return (
-    <div className="card uso" aria-label="Uso dos modelos">
+    <div className="uso" aria-label="Uso dos modelos">
       <header className="uso-head">
         <div className="uso-title">
           <h2>Uso dos modelos</h2>
@@ -118,21 +133,16 @@ export function ModelUsagePanel({ client }: { client: CoreClient | null }) {
 
           {report.dias > 1 && (
             <div className="uso-chart-block">
-              <div className="uso-chart-bar">
-                <span className="uso-chart-title">{metric === "custo" ? "Custo por dia (US$)" : "Tokens por dia"}</span>
-                <div className="uso-seg small-seg" role="group" aria-label="Medida">
-                  <button type="button" aria-pressed={metric === "custo"} onClick={() => setMetric("custo")}>
-                    Custo
-                  </button>
-                  <button type="button" aria-pressed={metric === "tokens"} onClick={() => setMetric("tokens")}>
-                    Tokens
-                  </button>
-                </div>
-              </div>
-              <DailyChart report={report} metric={metric} />
+              <DailyChart report={report} metric={metric} controls={metricSeg} />
             </div>
           )}
+        </>
+      )}
 
+      {accounts}
+
+      {report && (
+        <>
           <ModelTable models={report.por_modelo} total={report.total.custo} written={written} />
 
           {report.por_projeto.length > 0 && (
@@ -165,7 +175,7 @@ export function ModelUsagePanel({ client }: { client: CoreClient | null }) {
 
           <p className="small uso-note">
             Custo equivalente em API: quanto essas respostas custariam pagando por token (entrada, saída, cache gravado a 1,25× ou 2× e cache lido, pelo preço de
-            cada modelo). O plano não cobra assim; o limite dele é o 5h e o 7d das contas abaixo. Do Codex, a CLI registra só o total de tokens.
+            cada modelo). O plano não cobra assim; o limite dele é o 5h e o 7d das contas acima. Do Codex, a CLI registra só o total de tokens.
             {written > 0 && ` Cache gravado no período: ${tokens(written)}.`}
             {report.sem_preco.length > 0 && ` Sem preço conhecido: ${report.sem_preco.join(", ")}.`}
           </p>
@@ -192,7 +202,7 @@ function familyVar(family: Family): string {
 }
 
 /** Barras empilhadas por dia, uma cor por família; passar o mouse mostra o dia. */
-function DailyChart({ report, metric }: { report: ModelUsageReport; metric: "custo" | "tokens" }) {
+function DailyChart({ report, metric, controls }: { report: ModelUsageReport; metric: "custo" | "tokens"; controls?: ReactNode }) {
   const [hover, setHover] = useState<number | null>(null);
   const days = useMemo(
     () =>
@@ -222,10 +232,9 @@ function DailyChart({ report, metric }: { report: ModelUsageReport; metric: "cus
   const every = days.length > 14 ? 5 : 1;
   const hovered = hover != null ? days[hover] : null;
 
-  if (!present.length) return <p className="small uso-wait">Nada no período.</p>;
-
-  return (
-    <div className="uso-chart">
+  const head = (
+    <div className="uso-chart-bar">
+      <span className="uso-chart-title">{metric === "custo" ? "Custo equivalente em API, por dia (US$)" : "Tokens por dia"}</span>
       <div className="uso-legend" aria-label="Legenda">
         {present.map((f) => (
           <span key={f} className="uso-legend-item">
@@ -234,6 +243,21 @@ function DailyChart({ report, metric }: { report: ModelUsageReport; metric: "cus
           </span>
         ))}
       </div>
+      {controls}
+    </div>
+  );
+
+  if (!present.length)
+    return (
+      <div className="uso-chart">
+        {head}
+        <p className="small uso-wait">Nada no período.</p>
+      </div>
+    );
+
+  return (
+    <div className="uso-chart">
+      {head}
       <div className="uso-plot" onMouseLeave={() => setHover(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={metric === "custo" ? "Custo por dia" : "Tokens por dia"}>
           {ticks.map((t, i) => {

@@ -381,6 +381,20 @@ function ThemePreview({ colors }: { colors: TerminalColors }) {
   );
 }
 
+/** Sem tema de terminal escolhido: a prévia nas cores do tema da MÊTIS (o fundo, o texto e o cursor saem dos tokens). */
+function MetisPreview() {
+  return (
+    <div className="term-preview mono aj-term-metis" aria-hidden="true">
+      <span>
+        <span style={{ color: "var(--acct)" }}>~/metis</span> claude
+      </span>
+      <span style={{ color: "var(--fnt)" }}>
+        o fundo, o texto e o cursor seguem o tema <span className="aj-term-cursor" />
+      </span>
+    </div>
+  );
+}
+
 /**
  * Tema do terminal (v0.9.3): por padrão, as cores do tema da MÊTIS. Dá para usar um tema do
  * Ghostty (os do Ghostty.app e da sua pasta de temas, o do seu config, e o Ghostty Default
@@ -400,6 +414,8 @@ export function TerminalThemeCard({
   const [themes, setThemes] = useState<ThemeEntry[]>([]);
   const [pick, setPick] = useState("");
   const [pasting, setPasting] = useState(false);
+  /** v1.9.0: a escolha do tema importado abre pelo botão, como no protótipo. */
+  const [importing, setImporting] = useState(false);
   const [text, setText] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -431,6 +447,7 @@ export function TerminalThemeCard({
     try {
       onChange(await load());
       setPasting(false);
+      setImporting(false);
       setText("");
       setName("");
     } catch (cause) {
@@ -441,90 +458,92 @@ export function TerminalThemeCard({
   };
 
   return (
-    <div className="card term-theme">
-      <header className="card-head">
-        <span className="card-glyph">
-          <Icon d={ICON.terminal} size={16} />
-        </span>
+    <div className="aj-block term-theme">
+      <div className="aj-block-head">
         <h2>Tema do terminal</h2>
-        <span className="grow" />
-        {value && (
-          <button type="button" className="pill ghost" onClick={() => onChange(null)}>
+        <p className="lead">{value ? `Em uso: ${value.nome}.` : "As cores do tema da MÊTIS (mudam com o tema acima)."}</p>
+      </div>
+      <div className="aj-term">
+        {value ? <ThemePreview colors={value.cores} /> : <MetisPreview />}
+        <div className="aj-term-actions">
+          <button type="button" className="btn" disabled={!value} title={value ? undefined : "Já está com as cores da MÊTIS"} onClick={() => onChange(null)}>
             Voltar às cores da MÊTIS
           </button>
-        )}
-      </header>
-      <div className="setting-row">
-        <span className="setting-label">
-          Em uso
-          <span className="small">{value ? value.nome : "As cores do tema da MÊTIS (mudam com o tema acima)."}</span>
-        </span>
-        {value && <ThemePreview colors={value.cores} />}
+          <button type="button" className="btn" aria-expanded={importing} data-find="Importar do Ghostty" onClick={() => setImporting((v) => !v)}>
+            Importar do Ghostty, Kitty ou Warp
+          </button>
+          <button type="button" className="btn" aria-expanded={pasting} data-find="Colar um tema" onClick={() => setPasting((v) => !v)}>
+            {pasting ? "Fechar a colagem" : "Colar um tema"}
+          </button>
+        </div>
       </div>
-      <div className="setting-row">
-        <span className="setting-label">
-          Importar do Ghostty, Kitty ou Warp
-          <span className="small">
-            {info?.config
-              ? `Seu config: ${shortPath(info.config.arquivo)}${info.config.tema ? `, com o tema ${info.config.tema}` : ""}.`
-              : "O Ghostty não está neste Mac; a MÊTIS traz o Ghostty Default Style Dark."}
-          </span>
-        </span>
-        <Select value={pick} disabled={!themes.length && !info?.temas.length} onChange={(choice) => setPick(choice)} aria-label="Tema importado">
-          {(themes.length ? themes : (info?.temas ?? []).map((t) => ({ ...t, formato: "ghostty" as const }))).map((t) => (
-            <option key={`${t.formato}::${t.nome}`} value={`${t.formato}::${t.nome}`}>
-              {t.nome} · {t.formato === "ghostty" ? ORIGIN_LABEL[t.origem] : t.formato === "kitty" ? "do Kitty" : "do Warp"}
-            </option>
-          ))}
-        </Select>
-        <button
-          type="button"
-          className="pill"
-          disabled={!client || !pick || busy}
-          onClick={() => {
-            const [formato, ...rest] = pick.split("::");
-            const nome = rest.join("::");
-            void use(() => (themes.length ? client!.theme(nome, formato) : client!.ghosttyTheme(nome)));
-          }}
-        >
-          Usar
-        </button>
-      </div>
-      <div className="setting-row">
-        <span className="setting-label">
-          Colar um tema
-          <span className="small">
-            Do Ghostty (<span className="mono">palette = 0=#1d1f21</span>), do Kitty (<span className="mono">color0 #1d1f21</span>) ou do Warp
-            (YAML com <span className="mono">terminal_colors</span>): o formato é reconhecido sozinho.
-          </span>
-        </span>
-        <button type="button" className="pill" onClick={() => setPasting((v) => !v)}>
-          {pasting ? "Fechar" : "Colar…"}
-        </button>
-      </div>
-      {pasting && (
-        <form
-          className="term-theme-paste"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (text.trim() && client)
-              void use(() => client.readTheme(text, name.trim() || undefined).catch(() => client.readGhosttyTheme(text, name.trim() || undefined)));
-          }}
-        >
-          <input value={name} maxLength={60} placeholder="Nome (opcional)" onChange={(event) => setName(event.target.value)} />
-          <textarea
-            className="mono"
-            rows={8}
-            value={text}
-            placeholder={"background = #282c34\nforeground = #ffffff\npalette = 0=#1d1f21\npalette = 1=#cc6666\n…"}
-            onChange={(event) => setText(event.target.value)}
-          />
-          <div className="form-buttons">
-            <button type="submit" className="btn primary" disabled={!text.trim() || busy}>
-              {busy ? "Lendo…" : "Importar e usar"}
+      {importing && (
+        <div className="card aj-term-panel">
+          <div className="setting-row">
+            <span className="setting-label">
+              Importar do Ghostty, Kitty ou Warp
+              <span className="small">
+                {info?.config
+                  ? `Seu config: ${shortPath(info.config.arquivo)}${info.config.tema ? `, com o tema ${info.config.tema}` : ""}.`
+                  : "O Ghostty não está neste Mac; a MÊTIS traz o Ghostty Default Style Dark."}
+              </span>
+            </span>
+            <Select value={pick} disabled={!themes.length && !info?.temas.length} onChange={(choice) => setPick(choice)} aria-label="Tema importado">
+              {(themes.length ? themes : (info?.temas ?? []).map((t) => ({ ...t, formato: "ghostty" as const }))).map((t) => (
+                <option key={`${t.formato}::${t.nome}`} value={`${t.formato}::${t.nome}`}>
+                  {t.nome} · {t.formato === "ghostty" ? ORIGIN_LABEL[t.origem] : t.formato === "kitty" ? "do Kitty" : "do Warp"}
+                </option>
+              ))}
+            </Select>
+            <button
+              type="button"
+              className="pill"
+              disabled={!client || !pick || busy}
+              onClick={() => {
+                const [formato, ...rest] = pick.split("::");
+                const nome = rest.join("::");
+                void use(() => (themes.length ? client!.theme(nome, formato) : client!.ghosttyTheme(nome)));
+              }}
+            >
+              Usar
             </button>
           </div>
-        </form>
+        </div>
+      )}
+      {pasting && (
+        <div className="card aj-term-panel">
+          <div className="setting-row">
+            <span className="setting-label">
+              Colar um tema
+              <span className="small">
+                Do Ghostty (<span className="mono">palette = 0=#1d1f21</span>), do Kitty (<span className="mono">color0 #1d1f21</span>) ou do Warp
+                (YAML com <span className="mono">terminal_colors</span>): o formato é reconhecido sozinho.
+              </span>
+            </span>
+          </div>
+          <form
+            className="term-theme-paste"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (text.trim() && client)
+                void use(() => client.readTheme(text, name.trim() || undefined).catch(() => client.readGhosttyTheme(text, name.trim() || undefined)));
+            }}
+          >
+            <input value={name} maxLength={60} placeholder="Nome (opcional)" onChange={(event) => setName(event.target.value)} />
+            <textarea
+              className="mono"
+              rows={8}
+              value={text}
+              placeholder={"background = #282c34\nforeground = #ffffff\npalette = 0=#1d1f21\npalette = 1=#cc6666\n…"}
+              onChange={(event) => setText(event.target.value)}
+            />
+            <div className="form-buttons">
+              <button type="submit" className="btn primary" disabled={!text.trim() || busy}>
+                {busy ? "Lendo…" : "Importar e usar"}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
       {error && <div className="error-box">{error}</div>}
     </div>

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KindIcon } from "./KindIcon";
 import type { CoreClient } from "../lib/core";
-import { KIND_COLOR, PROVIDERS, ago, fold, shortPath } from "../lib/format";
+import { PROVIDERS, ago, fold, pct, resetIn, shortPath } from "../lib/format";
 import { ACTIONS, formatCombo, hintFor, type Overrides } from "../lib/keymap";
 import { ICON, Icon } from "../icons";
-import type { Accounts, AppTheme, BrowserProfile, Prefs, Project, Provider, SavedCommand, Session, TerminalTheme, ThemeName, Usage, VersionInfo, VoiceStatus } from "../types";
+import type { Accounts, AppTheme, BrowserProfile, Prefs, Project, Provider, RateWindow, SavedCommand, Session, TerminalTheme, ThemeName, Usage, VersionInfo, VoiceStatus } from "../types";
 import type { Appearance } from "../lib/appearance";
 import { AppearanceSection, BrowserSection, type LinkTarget } from "./SettingsLook";
 import { ProfilesSection } from "./SettingsProfiles";
@@ -12,23 +12,24 @@ import { AgentsPrefsSection, ResourcesSection, SkillsSection } from "./SettingsS
 import { CommandsSection, KeymapSection, TerminalThemeCard, type FindEntry } from "./SettingsTerminal";
 import { GitSection } from "./SettingsGit";
 import { ModelUsagePanel } from "./ModelUsagePanel";
-import { Limits } from "./StatusBar";
 import { Select } from "../ui/Select";
+import { SECTION_ICON } from "./settingsIcons";
+import "./settings.css";
 
 export type SettingsSection = "contas" | "agentes" | "git" | "skills" | "recursos" | "aparencia" | "navegador" | "atalhos" | "comandos" | "voz" | "perfis" | "sobre";
 
-const SECTIONS: { key: SettingsSection; label: string; icon: keyof typeof ICON }[] = [
-  { key: "contas", label: "Contas e uso", icon: "user" },
+const SECTIONS: { key: SettingsSection; label: string; icon: keyof typeof SECTION_ICON }[] = [
+  { key: "contas", label: "Contas e uso", icon: "chartBar" },
   { key: "agentes", label: "Agentes e avisos", icon: "bell" },
-  { key: "git", label: "Git", icon: "branch" },
-  { key: "skills", label: "Skills", icon: "spark" },
+  { key: "git", label: "Git", icon: "gitBranch" },
+  { key: "skills", label: "Skills", icon: "stack" },
   { key: "recursos", label: "Recursos", icon: "cpu" },
   { key: "aparencia", label: "Aparência", icon: "palette" },
   { key: "navegador", label: "Navegador", icon: "globe" },
-  { key: "atalhos", label: "Atalhos", icon: "keyboard" },
-  { key: "comandos", label: "Comandos salvos", icon: "terminal" },
+  { key: "atalhos", label: "Atalhos", icon: "command" },
+  { key: "comandos", label: "Comandos salvos", icon: "bookmark" },
   { key: "voz", label: "Voz", icon: "mic" },
-  { key: "perfis", label: "Perfis e backup", icon: "folder" },
+  { key: "perfis", label: "Perfis e backup", icon: "userCircle" },
   { key: "sobre", label: "Sobre", icon: "info" },
 ];
 
@@ -37,7 +38,7 @@ const SECTIONS: { key: SettingsSection; label: string; icon: keyof typeof ICON }
  * Os termos trazem sinônimos e o mesmo em inglês e espanhol, para achar como lembrar.
  */
 const FIND: FindEntry[] = [
-  { section: "contas", label: "Contas e uso", terms: "account accounts login usage limits plan plano cuenta uso limites" },
+  { section: "contas", label: "Contas e uso", find: "Uso dos modelos", terms: "account accounts login usage limits plan plano cuenta uso limites" },
   { section: "contas", label: "Adicionar conta", terms: "add account new login nova conta agregar cuenta" },
   { section: "contas", label: "Trocar a conta em uso", find: "Usar esta", terms: "switch account activate ativa trocar cambiar cuenta" },
   { section: "contas", label: "Atualizar uso do Codex", find: "Atualizar uso", terms: "refresh usage codex limites" },
@@ -56,7 +57,7 @@ const FIND: FindEntry[] = [
   { section: "git", label: "Editor externo", terms: "editor vscode visual studio code cursor zed sublime xcode abrir em open in" },
   { section: "skills", label: "Skills", terms: "skills habilidades plugins claude" },
   { section: "recursos", label: "Recursos", terms: "resources memory cpu memoria processos procesos sessões" },
-  { section: "aparencia", label: "Aparência", terms: "appearance theme colors dark light tema cores escuro claro dracula grafite apariencia" },
+  { section: "aparencia", label: "Aparência", find: "Tema", terms: "appearance theme colors dark light tema cores escuro claro dracula grafite apariencia" },
   { section: "aparencia", label: "Tema do terminal", terms: "terminal theme colors palette paleta cores xterm" },
   { section: "aparencia", label: "Importar do Ghostty", terms: "ghostty import theme importar tema" },
   { section: "aparencia", label: "Colar um tema", terms: "paste theme pegar tema ghostty" },
@@ -174,7 +175,7 @@ function SettingsFind({ entries, onPick }: { entries: FindEntry[]; onPick: (entr
   return (
     <div className="settings-find">
       <span className="settings-find-input">
-        <Icon d={ICON.search} size={13} strokeWidth={2} />
+        <Icon d={ICON.search} size={15} />
         <input
           autoFocus
           value={query}
@@ -241,8 +242,10 @@ export function Settings(props: Props) {
     let lit: Element | null = null;
     const timer = window.setInterval(() => {
       tries += 1;
-      const candidates = body.current?.querySelectorAll("h1, h2, .setting-label, .theme-name, .skill-name, button.pill") ?? [];
-      const hit = [...candidates].find((el) => fold(el.textContent ?? "").startsWith(wanted)) ?? [...candidates].find((el) => fold(el.textContent ?? "").includes(wanted));
+      // data-find: o nome de um controle que não tem rótulo em texto (o campo do tema por prompt).
+      const candidates = body.current?.querySelectorAll("h1, h2, .setting-label, .theme-name, .skill-name, button.pill, [data-find]") ?? [];
+      const textOf = (el: Element) => fold(el.getAttribute("data-find") ?? el.textContent ?? "");
+      const hit = [...candidates].find((el) => textOf(el).startsWith(wanted)) ?? [...candidates].find((el) => textOf(el).includes(wanted));
       if (hit || tries > 15) {
         window.clearInterval(timer);
         if (!hit) return;
@@ -261,25 +264,30 @@ export function Settings(props: Props) {
   return (
     <div className="settings">
       <nav className="settings-nav" aria-label="Seções dos ajustes">
-        <span className="section-title">Ajustes</span>
-        <SettingsFind
-          entries={entries}
-          onPick={(entry) => {
-            props.onSection(entry.section as SettingsSection);
-            setFlash((last) => ({ text: entry.find ?? entry.label, n: (last?.n ?? 0) + 1 }));
-          }}
-        />
-        {SECTIONS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            aria-current={props.section === item.key ? "page" : undefined}
-            onClick={() => props.onSection(item.key)}
-          >
-            <Icon d={ICON[item.icon]} size={15} />
-            {item.label}
-          </button>
-        ))}
+        <div className="aj-nav-head">
+          <h1 className="screen-title">Ajustes</h1>
+          <SettingsFind
+            entries={entries}
+            onPick={(entry) => {
+              props.onSection(entry.section as SettingsSection);
+              setFlash((last) => ({ text: entry.find ?? entry.label, n: (last?.n ?? 0) + 1 }));
+            }}
+          />
+        </div>
+        <div className="aj-nav-list">
+          {SECTIONS.map((item) => {
+            const on = props.section === item.key;
+            return (
+              <button key={item.key} type="button" aria-current={on ? "page" : undefined} onClick={() => props.onSection(item.key)}>
+                <Icon d={on ? SECTION_ICON[item.icon].fill : SECTION_ICON[item.icon].regular} size={17} />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="aj-nav-foot">
+          MÊTIS v{__APP_VERSION__} · {props.client ? "núcleo conectado" : "núcleo fora do ar"}
+        </div>
       </nav>
       <div className="settings-body" ref={body}>
         {props.section === "contas" && <AccountsSection {...props} />}
@@ -334,6 +342,41 @@ export function Settings(props: Props) {
   );
 }
 
+/** Quando a janela do plano zera, em hora local: "zera às 02:10", "zera amanhã às 09:00" ou "zera em 4d6h". */
+function resetText(epochSeconds: number | null | undefined): string {
+  if (!epochSeconds) return "";
+  const at = new Date(epochSeconds * 1000);
+  const now = new Date();
+  const hour = at.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (at.toDateString() === now.toDateString()) return `zera às ${hour}`;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (at.toDateString() === tomorrow.toDateString()) return `zera amanhã às ${hour}`;
+  const left = resetIn(epochSeconds);
+  return left ? `zera em ${left}` : "";
+}
+
+/** Uma janela do plano (5 h ou 7 dias): a barra no acento, que passa à cor de alerta a partir de 80%. */
+function LimitBar({ label, window }: { label: string; window?: RateWindow }) {
+  const hot = !!window && window.used_pct >= 80;
+  const reset = window ? resetText(window.resets_at) : "";
+  return (
+    <div
+      className="aj-limit"
+      data-hot={hot ? "true" : undefined}
+      title={window ? `Janela de ${label} do plano: ${pct(window.used_pct)} usado${reset ? `, ${reset}` : ""}` : `Janela de ${label}: ainda sem leitura`}
+    >
+      <span className="aj-limit-k">{label}</span>
+      <span className="aj-limit-bar" aria-hidden="true">
+        <span style={{ width: `${window ? Math.min(100, Math.max(0, window.used_pct)) : 0}%` }} />
+      </span>
+      <span className="aj-limit-v mono">
+        {window ? `${pct(window.used_pct)}${hot ? " · acima de 80%" : ""}${reset ? ` · ${reset}` : ""}` : "—"}
+      </span>
+    </div>
+  );
+}
+
 function AccountsSection({ client, accounts, usage, run, onOpenSession }: Props) {
   const [adding, setAdding] = useState<Provider | null>(null);
   const [name, setName] = useState("");
@@ -347,127 +390,146 @@ function AccountsSection({ client, accounts, usage, run, onOpenSession }: Props)
     onOpenSession(provider, account.id, `Login · ${account.name}`);
   };
 
-  return (
-    <section className="settings-page">
-      <h1>Contas e uso</h1>
-      <p className="lead">
-        Cada conta é uma pasta de configuração com o próprio login, e o Claude Code e o Codex rodam aqui como no seu
-        terminal. A MÊTIS não lê nem guarda token: o login acontece na própria CLI, na primeira vez que você abre uma
-        sessão da conta.
-      </p>
-      <ModelUsagePanel client={client} />
-      {PROVIDERS.map((provider) => {
-        const info = PROVIDER_INFO[provider];
-        const entry = accounts[provider];
-        return (
-          <div className="card" key={provider}>
-            <header className="card-head">
-              <span className="card-glyph" style={{ color: KIND_COLOR[provider] }}>
-                <KindIcon kind={provider} size={18} />
-              </span>
-              <h2>{info.title}</h2>
-              <span className="path-chip">{info.env}</span>
-              <span className="grow" />
-              {provider === "codex" && (
+  const cards = (
+    <>
+      <div className="aj-accounts">
+        {PROVIDERS.map((provider) => {
+          const info = PROVIDER_INFO[provider];
+          const entry = accounts[provider];
+          const active = entry.accounts.find((a) => a.active) ?? entry.accounts.find((a) => a.id === entry.active);
+          const activePlan = active ? usage[provider][active.id]?.plan : undefined;
+          return (
+            <div className="aj-account-card" key={provider}>
+              <header className="card-head aj-acc-head">
+                <span className="aj-acc-glyph">
+                  <KindIcon kind={provider} size={18} />
+                </span>
+                <span className="aj-acc-title">
+                  <h2>{info.title}</h2>
+                  <span className="small">
+                    {active ? `conta ${active.name}` : "sem conta"}
+                    {activePlan ? ` · plano ${activePlan}` : ""}
+                    {entry.accounts.length > 1 ? ` · ${entry.accounts.length} contas` : ""}
+                  </span>
+                </span>
+                <span className="path-chip" title="A variável que aponta a pasta da conta">
+                  {info.env}
+                </span>
+              </header>
+              <ul className="aj-acc-list">
+                {entry.accounts.map((account) => {
+                  const limits = usage[provider][account.id];
+                  return (
+                    <li key={account.id} className="aj-acc" data-active={account.active ? "true" : undefined}>
+                      <div className="aj-acc-row">
+                        <span className="aj-acc-main">
+                          <span className="aj-acc-name">
+                            {account.name}
+                            {limits?.plan && <span className="chip plan-chip">{limits.plan}</span>}
+                          </span>
+                          <span className="small mono">{account.dir ? shortPath(account.dir) : `${info.home} (pasta de sempre)`}</span>
+                        </span>
+                        {account.active ? (
+                          <span className="aj-on">em uso</span>
+                        ) : (
+                          <button type="button" className="pill" onClick={() => run((core) => core.activateAccount(provider, account.id))}>
+                            Usar esta
+                          </button>
+                        )}
+                      </div>
+                      <LimitBar label="5 h" window={limits?.five_hour} />
+                      <LimitBar label="7 dias" window={limits?.seven_day} />
+                      <div className="aj-acc-row aj-acc-foot">
+                        {limits?.updated_at ? (
+                          <span className="small" title="O limite do Claude chega pela statusline das sessões abertas pela MÊTIS">
+                            visto {ago(limits.updated_at * 1000)}
+                          </span>
+                        ) : (
+                          <span className="small">{provider === "claude" ? "aparece na primeira resposta de uma sessão da MÊTIS" : ""}</span>
+                        )}
+                        <button
+                          type="button"
+                          className="pill ghost"
+                          title="Abre um terminal desta conta (faz o login se for a primeira vez)"
+                          onClick={() => onOpenSession(provider, account.id, `${info.title} · ${account.name}`)}
+                        >
+                          Abrir sessão
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {adding === provider && (
+                <form
+                  className="aj-add-account"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (name.trim()) void create(provider);
+                  }}
+                >
+                  <input
+                    autoFocus
+                    value={name}
+                    maxLength={60}
+                    placeholder="Nome da conta, ex.: Trabalho"
+                    aria-label={`Nome da conta nova do ${info.title}`}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                  <button type="submit" className="btn primary" disabled={!name.trim()}>
+                    Criar e entrar
+                  </button>
+                  <button type="button" className="btn" onClick={() => setAdding(null)}>
+                    Cancelar
+                  </button>
+                  <span className="small">Abre um terminal com o login oficial do {info.title} para essa conta.</span>
+                </form>
+              )}
+              <div className="aj-acc-actions">
                 <button
                   type="button"
                   className="pill"
-                  disabled={refreshing}
-                  onClick={async () => {
-                    setRefreshing(true);
-                    await run((core) => core.refreshUsage());
-                    setRefreshing(false);
+                  onClick={() => {
+                    setAdding(adding === provider ? null : provider);
+                    setName("");
                   }}
                 >
-                  <Icon d={ICON.refresh} size={13} strokeWidth={1.9} />
-                  {refreshing ? "Lendo…" : "Atualizar uso"}
+                  <Icon d={ICON.plus} size={13} />
+                  Adicionar conta
                 </button>
-              )}
-              <button
-                type="button"
-                className="pill"
-                onClick={() => {
-                  setAdding(adding === provider ? null : provider);
-                  setName("");
-                }}
-              >
-                <Icon d={ICON.plus} size={13} strokeWidth={2} />
-                Adicionar conta
-              </button>
-            </header>
-            {adding === provider && (
-              <form
-                className="add-account"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (name.trim()) void create(provider);
-                }}
-              >
-                <input
-                  autoFocus
-                  value={name}
-                  maxLength={60}
-                  placeholder="Nome da conta, ex.: Trabalho"
-                  onChange={(event) => setName(event.target.value)}
-                />
-                <button type="submit" className="btn primary" disabled={!name.trim()}>
-                  Criar e entrar
-                </button>
-                <button type="button" className="btn" onClick={() => setAdding(null)}>
-                  Cancelar
-                </button>
-                <span className="small">Abre um terminal com o login oficial do {info.title} para essa conta.</span>
-              </form>
-            )}
-            <ul className="accounts">
-              {entry.accounts.map((account) => {
-                const limits = usage[provider][account.id];
-                return (
-                  <li key={account.id} className="account" data-active={account.active ? "true" : undefined}>
-                    <span className="radio" aria-hidden="true" />
-                    <span className="account-main">
-                      <span className="account-name">
-                        {account.name}
-                        {limits?.plan && <span className="chip plan-chip">{limits.plan}</span>}
-                      </span>
-                      <span className="small mono">{account.dir ? shortPath(account.dir) : `${info.home} (pasta de sempre)`}</span>
-                    </span>
-                    <span className="account-usage">
-                      <Limits limits={limits} />
-                      {limits?.updated_at ? (
-                        <span className="small account-usage-age" title="O limite do Claude chega pela statusline das sessões abertas pela MÊTIS">
-                          visto {ago(limits.updated_at * 1000)}
-                        </span>
-                      ) : (
-                        provider === "claude" && <span className="small account-usage-age">aparece na primeira resposta de uma sessão da MÊTIS</span>
-                      )}
-                    </span>
-                    {account.active ? (
-                      <span className="chip on">em uso</span>
-                    ) : (
-                      <button type="button" className="pill" onClick={() => run((core) => core.activateAccount(provider, account.id))}>
-                        Usar esta
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="pill ghost"
-                      title="Abre um terminal desta conta (faz o login se for a primeira vez)"
-                      onClick={() => onOpenSession(provider, account.id, `${info.title} · ${account.name}`)}
-                    >
-                      Abrir sessão
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="small card-foot">
-              {info.usageHint} No terminal: <span className="mono">metis switch {provider} &lt;conta&gt;</span>. A troca
-              vale para as sessões novas.
-            </p>
-          </div>
-        );
-      })}
+                {provider === "codex" && (
+                  <button
+                    type="button"
+                    className="pill ghost"
+                    disabled={refreshing}
+                    onClick={async () => {
+                      setRefreshing(true);
+                      await run((core) => core.refreshUsage());
+                      setRefreshing(false);
+                    }}
+                  >
+                    <Icon d={ICON.refresh} size={13} />
+                    {refreshing ? "Lendo…" : "Atualizar uso"}
+                  </button>
+                )}
+              </div>
+              <p className="small aj-acc-hint">
+                {info.usageHint} No terminal: <span className="mono">metis switch {provider} &lt;conta&gt;</span>. A troca vale para as sessões novas.
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      <p className="small aj-accounts-note">
+        Cada conta é uma pasta de configuração com o próprio login, e o Claude Code e o Codex rodam aqui como no seu terminal. A MÊTIS não lê nem guarda
+        token: o login acontece na própria CLI, na primeira vez que você abre uma sessão da conta.
+      </p>
+    </>
+  );
+
+  return (
+    <section className="settings-page aj-contas">
+      <ModelUsagePanel client={client} accounts={cards} />
     </section>
   );
 }
