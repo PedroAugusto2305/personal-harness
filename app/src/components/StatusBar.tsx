@@ -278,11 +278,24 @@ export function StatusBar({ client, usage, accounts, active, connection, onOpenA
       )}
       {context && (
         <button type="button" className="mono statusbar-context" title="Janela de contexto do terminal em foco: clique para ver o que ocupa" onClick={onOpenContext}>
-          contexto {tokens(context.used_tokens)} / {tokens(context.size)}
-          {context.used_pct != null && ` · ${pct(context.used_pct)}`}
+          contexto
+          {/* v1.9.0: a régua do contexto usado, como no protótipo. */}
+          {context.used_pct != null && (
+            <span className="statusbar-meter" aria-hidden="true">
+              <span style={{ width: `${Math.max(0, Math.min(100, context.used_pct))}%`, background: context.used_pct >= ALERT_AT ? "var(--warn)" : undefined }} />
+            </span>
+          )}
+          <span className="statusbar-value">
+            {tokens(context.used_tokens)} / {tokens(context.size)}
+            {context.used_pct != null && ` · ${pct(context.used_pct)}`}
+          </span>
         </button>
       )}
-      {line?.cost_usd != null && line.cost_usd > 0 && <span className="mono">{money(line.cost_usd)}</span>}
+      {line?.cost_usd != null && line.cost_usd > 0 && (
+        <span className="mono" title="Custo desta sessão no equivalente da API">
+          sessão <span className="statusbar-cost">{money(line.cost_usd)}</span>
+        </span>
+      )}
       <span className="right">
         <button type="button" className="statusbar-core" onClick={onOpenResources} title="Memória e CPU do núcleo e das sessões: abrir Recursos">
           <span

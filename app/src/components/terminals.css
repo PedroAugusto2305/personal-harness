@@ -116,137 +116,6 @@
   cursor: default;
 }
 
-/* Barra lateral */
-
-.side-top {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 2px 0 6px;
-}
-
-.side-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--tx);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.side-link:hover {
-  background: color-mix(in srgb, var(--sel) 60%, transparent);
-}
-
-.side-link svg {
-  color: var(--mut);
-}
-
-.side-link .side-label {
-  flex: 1 1 auto;
-}
-
-.side-count {
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  color: var(--fnt);
-}
-
-.side-new {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 4px 2px 10px;
-  color: var(--fnt);
-  font-size: var(--fs-sm);
-}
-
-.side-new .side-new-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* v0.9.9: sem caixinha, ícones do tamanho dos do cabeçalho de Projetos. */
-.side-new button {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--mut);
-  font: inherit;
-  font-size: var(--fs-lg);
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.side-new button .mono {
-  font-size: var(--fs-base);
-  letter-spacing: -0.04em;
-}
-
-.side-new button:hover:not(:disabled) {
-  background: var(--elev);
-  color: var(--tx);
-}
-
-.side-new button.side-clear {
-  width: 18px;
-  height: 18px;
-  flex-basis: 18px;
-  font-size: var(--fs-base);
-  color: var(--fnt);
-}
-
-.side-new button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-/* Sessão numa linha só, como no mockup: título à esquerda, modelo e tempo à direita. */
-.session-row.one-line .meta {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-
-.session-row.one-line .session-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.session-row.one-line .session-meta {
-  flex: 0 0 auto;
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  color: var(--fnt);
-  white-space: nowrap;
-}
-
-.session-row.one-line .session-dot {
-  flex: 0 0 7px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
 /* Painel da direita com abas de ícone */
 
 .inspector-tabs.icons {
@@ -826,5 +695,1632 @@
   .att-busy::after,
   .dock-send[data-waiting="true"] {
     animation: none;
+  }
+}
+
+/* =============================================================================================
+   v1.9.0: a tela de terminais no padrão novo (o protótipo aprovado, pranchas Projeto, Conversa,
+   Terminal, Mudanças e Navegador). A divisão de painéis e as abas continuam as de sempre: muda
+   só o visual e o lugar de alguns controles.
+   ============================================================================================= */
+
+/* --- barra de projetos (segunda coluna, ao lado da barra lateral global) --------------------- */
+
+.sidebar {
+  width: 280px;
+  flex: 0 0 280px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 10px 10px;
+  background: var(--side);
+  border-right: 1px solid var(--hair);
+}
+
+.sidebar .section-title {
+  padding: 0 6px;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fnt);
+}
+
+/* Tarefas e Rotinas: dois atalhos lado a lado. */
+.side-top {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.side-link {
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--mut);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) ease,
+    color var(--dur-1) ease;
+}
+
+.side-link:hover {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+.side-link .side-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-count {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  color: var(--fnt);
+}
+
+/* Cabeçalho, busca e pílulas de estado. */
+.side-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tree-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 0 2px;
+}
+
+.tree-head .tree-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.tree-head .tree-actions .icon-btn {
+  width: 28px;
+  height: 28px;
+  color: var(--fnt);
+}
+
+.tree-head .tree-actions .icon-btn:hover {
+  color: var(--tx);
+}
+
+.tree-head .tree-actions .icon-btn[data-on="true"] {
+  background: var(--soft);
+  color: var(--acct);
+}
+
+.side-primary {
+  height: 28px;
+  margin-left: 4px;
+  padding: 0 10px 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--acc);
+  color: var(--onacc);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter var(--dur-1) ease;
+}
+
+.side-primary:hover {
+  filter: brightness(1.1);
+}
+
+.tree-filter {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-md);
+  background: var(--bar);
+  color: var(--fnt);
+  transition: border-color var(--dur-1) ease;
+}
+
+.tree-filter:focus-within {
+  border-color: var(--acc);
+}
+
+.sidebar .tree-filter input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--tx);
+  font: inherit;
+  font-size: var(--fs-sm);
+  user-select: text;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip-toggle {
+  height: 26px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  color: var(--mut);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) ease,
+    color var(--dur-1) ease;
+}
+
+.chip-toggle:hover {
+  color: var(--tx);
+}
+
+.chip-toggle[aria-pressed="true"] {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+.chip-toggle .chip-count {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  color: var(--fnt);
+}
+
+/* Onde nasce o terminal novo: no topo (pasta ou worktree recolhida) ou no pé do cartão. */
+.context {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-new {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding: 3px 4px 3px 10px;
+  border-radius: var(--r-md);
+  background: var(--bar);
+  color: var(--fnt);
+  font-size: var(--fs-sm);
+}
+
+.side-new[data-where="card"] {
+  padding: 4px 6px 4px 12px;
+  border-top: 1px solid var(--hair);
+  border-radius: 0;
+  background: transparent;
+}
+
+.side-new .side-new-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+
+.side-new > button {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--mut);
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) ease,
+    color var(--dur-1) ease;
+}
+
+.side-new > button .mono {
+  font-size: var(--fs-sm);
+  letter-spacing: -0.04em;
+}
+
+.side-new > button:hover:not(:disabled) {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+.side-new > button.side-clear {
+  width: 22px;
+  height: 22px;
+  flex-basis: 22px;
+  color: var(--fnt);
+}
+
+.side-new > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.side-new .agent-menu {
+  left: 0;
+  right: 0;
+}
+
+.folder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebar .folder input {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-md);
+  background: var(--bar);
+  color: var(--tx);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  outline: none;
+  user-select: text;
+}
+
+.sidebar .folder input:focus {
+  border-color: var(--acc);
+}
+
+/* A árvore: projetos com as worktrees em cartões e as sessões dentro. */
+.tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -10px;
+  padding: 0 10px 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scrollbar-width: thin;
+}
+
+.tree > .tree-head {
+  padding-top: 8px;
+}
+
+.tree-hint {
+  margin: 4px 6px 8px;
+  line-height: 1.5;
+}
+
+.tree-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 6px;
+}
+
+.tree-empty .btn {
+  justify-content: center;
+}
+
+.project {
+  display: flex;
+  flex-direction: column;
+}
+
+.project-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 0 0 0 6px;
+  border-radius: var(--r-sm);
+}
+
+.project-color {
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+  margin: 0 4px 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--fnt);
+  cursor: pointer;
+}
+
+.project-color[data-empty="true"] {
+  border: 1px dashed var(--fnt);
+  background: transparent;
+}
+
+.project-color[aria-expanded="true"] {
+  box-shadow:
+    0 0 0 2px var(--side),
+    0 0 0 3px var(--acc);
+}
+
+.project-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--tx);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar .project-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+
+.project-toggle .count {
+  margin-left: 0;
+  font-family: var(--mono);
+  background: transparent;
+  color: var(--fnt);
+}
+
+.project-toggle .chev {
+  margin-left: 2px;
+}
+
+.project-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0 8px;
+}
+
+.project-body.pinned {
+  margin-bottom: 4px;
+}
+
+.color-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px 8px;
+}
+
+.color-pick button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.color-pick button[aria-checked="true"] {
+  border-color: var(--tx);
+}
+
+.color-pick .color-none {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--fnt);
+  background: transparent;
+  color: var(--fnt);
+}
+
+/* Ações que aparecem no hover (fixar, apelido, apagar; novo workspace, scripts, tirar): por cima
+   da ponta direita da linha, sem empurrar o nome. */
+.row-actions {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding-left: 14px;
+  background: linear-gradient(90deg, transparent, var(--rowbg, var(--side)) 14px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-1) ease;
+}
+
+.project-row:hover .row-actions,
+.worktree-row:hover .row-actions,
+.row-actions:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.row-action {
+  width: 24px;
+  height: 24px;
+}
+
+.row-action:focus-visible,
+.row-actions .row-action {
+  opacity: 1;
+}
+
+.row-action[data-on="true"] {
+  color: var(--acct);
+}
+
+/* O cartão da worktree. */
+.worktree {
+  --rowbg: var(--bg);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  transition: border-color var(--dur-1) ease;
+}
+
+/* Sem overflow: hidden no cartão (o menu de agentes do pé precisa sair dele): os cantos vão nas linhas. */
+.worktree > :first-child,
+.worktree > :first-child .worktree-main {
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+
+.worktree > :last-child,
+.worktree > :last-child .session-row {
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+
+.worktree > :only-child,
+.worktree > :only-child .worktree-main {
+  border-radius: var(--r-lg);
+}
+
+.worktree[data-colored="true"] {
+  box-shadow: inset 3px 0 0 var(--proj);
+}
+
+.worktree[data-current="true"] {
+  border-color: color-mix(in srgb, var(--acc) 55%, var(--hair));
+}
+
+.worktree[data-busy="true"]:not([data-current="true"]) {
+  border-color: color-mix(in srgb, var(--run) 30%, var(--hair));
+}
+
+.worktree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.worktree-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  background: none;
+  color: var(--tx);
+  text-align: left;
+  cursor: pointer;
+}
+
+.worktree-icon {
+  display: inline-flex;
+  color: var(--mut);
+}
+
+.worktree[data-current="true"] .worktree-icon {
+  color: var(--acct);
+}
+
+.worktree-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+
+.worktree-project,
+.worktree-branch {
+  font-weight: 400;
+  color: var(--fnt);
+}
+
+.worktree-branch {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+
+.worktree-stats {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wt-stat {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  color: var(--fnt);
+}
+
+.wt-stat[data-kind="changes"] {
+  color: var(--wait);
+}
+
+.wt-stat[data-kind="ahead"] {
+  color: var(--ok);
+}
+
+.wt-stat[data-kind="behind"] {
+  color: var(--warn);
+}
+
+.sidebar .rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--acc);
+  border-radius: var(--r-sm);
+  background: var(--bar);
+  color: var(--tx);
+  font: inherit;
+  font-size: var(--fs-base);
+  outline: none;
+  user-select: text;
+}
+
+/* A sessão: busto do agente (ou ícone da ferramenta), título e o estado em cor. */
+.session-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.session-item[data-nested="true"] {
+  border-top: 1px solid var(--hair);
+}
+
+.session-row {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 30px 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-1) ease;
+}
+
+.session-row:hover {
+  background: color-mix(in srgb, var(--elev) 55%, transparent);
+}
+
+.session-row[aria-current="true"] {
+  background: var(--soft);
+}
+
+.loose-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.loose-sessions .session-row {
+  border-radius: var(--r-md);
+}
+
+.session-av {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.session-glyph {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--elev);
+}
+
+.session-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.loose-sessions .session-dot {
+  box-shadow: 0 0 0 2px var(--side);
+}
+
+.session-dot[data-live="true"] {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.session-row .meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.session-title,
+.session-meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.session-title {
+  font-size: var(--fs-base);
+  line-height: 1.35;
+}
+
+.session-meta {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  color: var(--fnt);
+}
+
+.session-close {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--fnt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--dur-1) ease;
+}
+
+.session-item:hover .session-close,
+.session-close:focus-visible {
+  opacity: 1;
+}
+
+.session-close:hover {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+/* Conta em uso, no pé da barra. */
+.account-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-top: 1px solid var(--hair);
+  border-radius: 0;
+  background: transparent;
+  color: var(--fnt);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-line > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-line:hover {
+  color: var(--tx);
+}
+
+.account-switch {
+  margin-left: auto;
+  color: var(--acct);
+}
+
+.sidebar .error-box {
+  margin: 0;
+}
+
+/* Densidade (Ajustes → Aparência) na linha da sessão: o lugar do × continua livre. */
+html[data-density="compacta"] .sidebar .session-row {
+  min-height: 38px;
+  padding: 4px 30px 4px 12px;
+}
+
+html[data-density="confortavel"] .sidebar .session-row {
+  min-height: 52px;
+  padding: 8px 30px 8px 12px;
+}
+
+/* --- palco: abas, painéis e o cabeçalho de cada painel --------------------------------------- */
+
+.main {
+  background: var(--side);
+}
+
+.tabs {
+  height: 42px;
+  padding: 0 6px 0 10px;
+  background: transparent;
+  border-bottom: 1px solid var(--hair);
+}
+
+.tab-strip {
+  gap: 2px;
+}
+
+.tab {
+  flex: 0 1 210px;
+  min-width: 112px;
+  gap: 8px;
+  padding: 0 6px 0 10px;
+  border-right: 0;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  color: var(--mut);
+  transition:
+    background-color var(--dur-1) ease,
+    color var(--dur-1) ease;
+}
+
+.tab:hover {
+  color: var(--tx);
+  background: color-mix(in srgb, var(--elev) 45%, transparent);
+}
+
+.tab[data-visible="true"] {
+  color: var(--tx);
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--line2);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--tx);
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--acc);
+}
+
+.tab:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--acc);
+}
+
+.tab .dot {
+  width: 7px;
+  height: 7px;
+}
+
+.tab-actions {
+  gap: 2px;
+  padding: 0 2px 0 8px;
+  border-left: 0;
+}
+
+.tab-actions .icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-md);
+}
+
+/* Os painéis: na divisão, cartões com um respiro do palco entre eles (a conta da divisão não muda). */
+.panes[data-split="true"] {
+  background: var(--side);
+}
+
+.pane {
+  background: var(--side);
+}
+
+.panes[data-split="true"] > .pane[data-slot="tile"] {
+  border: 3px solid var(--side);
+  border-radius: 16px;
+  overflow: hidden;
+  outline: 1px solid var(--hair);
+  outline-offset: -4px;
+}
+
+.panes[data-split="true"] > .pane[data-focused="true"] {
+  outline: 1.5px solid var(--acc);
+  outline-offset: -4.5px;
+}
+
+.pane[data-slot="float"] {
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--side);
+  box-shadow: var(--shadow-modal);
+}
+
+.pane[data-slot="float"][data-focused="true"] {
+  border-color: var(--acc);
+  box-shadow: var(--shadow-modal);
+}
+
+/* O terminal de verdade: uma folha escura de cantos redondos dentro do painel. */
+.pane .term-host {
+  margin: 0 8px 8px;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+
+.pane-empty {
+  background: var(--side);
+}
+
+.empty {
+  background: var(--side);
+}
+
+.empty h1 {
+  font-family: var(--disp);
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pane-head {
+  height: 44px;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  border-bottom: 0;
+}
+
+.pane-badge {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  background: var(--elev);
+  overflow: hidden;
+}
+
+.pane-head .pane-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pane-head .path-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--mut);
+  line-height: 24px;
+}
+
+.pane-head .pane-status {
+  height: 24px;
+  padding: 0 10px 0 9px;
+  gap: 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  font-family: var(--ui-font);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.pane-head .pane-status .dot {
+  width: 7px;
+  height: 7px;
+}
+
+.pane-head .icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-md);
+}
+
+/* Conversa ou terminal: um seletor de dois lados, como as abas do protótipo. */
+.view-toggle {
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bar);
+}
+
+.view-toggle button {
+  width: 30px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.view-toggle button[aria-checked="true"] {
+  background: var(--elev);
+  color: var(--tx);
+  box-shadow: none;
+}
+
+/* --- a barra de entrada de cada painel (o "cmp" do protótipo) -------------------------------- */
+
+.pane-dock {
+  background: transparent;
+}
+
+.dock[data-compact="true"] {
+  container-type: inline-size;
+  padding: 4px 16px 14px;
+  border-top: 0;
+  background: transparent;
+}
+
+.dock[data-compact="true"] .composer {
+  gap: 8px;
+  padding: 12px 10px 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--bg);
+  transition: border-color var(--dur-1) ease;
+}
+
+.dock[data-compact="true"] .composer:focus-within,
+.dock[data-compact="true"] .composer[data-voice="recording"] {
+  border-color: var(--acc);
+}
+
+.dock[data-compact="true"] textarea {
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
+.dock-row.compact {
+  gap: 6px;
+  min-width: 0;
+}
+
+.dock-pill {
+  height: 28px;
+  flex: 0 0 auto;
+  padding: 0 10px 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--mut);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) ease,
+    color var(--dur-1) ease,
+    border-color var(--dur-1) ease;
+}
+
+.dock-pill:hover:not(:disabled) {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+.dock-pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dock-pill[data-busy="true"] {
+  border-color: color-mix(in srgb, var(--wait) 50%, transparent);
+  color: var(--wait);
+}
+
+.dock-pill.stop {
+  border-color: color-mix(in srgb, var(--warn) 50%, transparent);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.dock-picks {
+  height: 28px;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--fnt);
+}
+
+.dock-picks[data-locked="true"] {
+  opacity: 0.6;
+}
+
+.dock-picks .dock-pick {
+  height: 22px;
+  max-width: 150px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+}
+
+.dock-picks .dock-pick:disabled {
+  opacity: 1;
+}
+
+.dock-picks-sep {
+  flex: 0 0 auto;
+}
+
+.dock-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: var(--r-md);
+}
+
+.dock-send {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  transition:
+    filter var(--dur-1) ease,
+    transform var(--dur-1) ease;
+}
+
+.dock-send:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.dock-send:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Painel estreito (divisão): as pílulas ficam só com o ícone. */
+@container (max-width: 560px) {
+  .dock-pill .dock-pill-label {
+    display: none;
+  }
+
+  .dock-pill {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* --- painel da worktree (à direita): o lado das pranchas Mudanças e Conversa ------------------ */
+
+.inspector {
+  width: 332px;
+  flex: 0 0 332px;
+  background: var(--side);
+  border-left: 1px solid var(--hair);
+}
+
+.inspector-tabs.icons {
+  height: 44px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.inspector-tabs.icons button[role="tab"] {
+  width: 34px;
+  min-width: 34px;
+  height: 30px;
+  border-radius: var(--r-md);
+}
+
+.inspector-tabs.icons .inspector-tab-name {
+  margin-left: 8px;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fnt);
+}
+
+.inspector-tabs .icon-btn {
+  background: var(--side);
+  box-shadow: -8px 0 8px var(--side);
+}
+
+.inspector-body {
+  padding: 16px 18px 18px;
+  gap: 16px;
+}
+
+.inspector .group-head {
+  padding: 0 0 6px;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--fnt);
+}
+
+.inspector .group-head .link-btn {
+  font-family: var(--ui-font);
+  font-size: var(--fs-sm);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.inspector .filter {
+  border-color: var(--hair);
+  border-radius: var(--r-md);
+  background: var(--bar);
+}
+
+.inspector-empty {
+  padding: 18px;
+}
+
+/* O branch e o botão que muda com o estado (publicar, subir, puxar, sincronizar). */
+.branch-bar {
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 4px 0 12px;
+  border-radius: var(--r-md);
+  background: var(--bar);
+}
+
+.branch-bar .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.branch-bar .sync-btn {
+  height: 26px;
+  border-color: var(--line);
+  font-size: var(--fs-sm);
+}
+
+/* O commit: a mensagem num cartão e o botão principal largo. */
+.commit-box {
+  gap: 10px;
+}
+
+.commit-box .group-head {
+  padding-bottom: 0;
+}
+
+.commit-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.commit-ask:disabled {
+  color: var(--fnt);
+  opacity: 0.6;
+}
+
+.inspector .commit-box textarea {
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+.inspector .commit-box textarea:focus {
+  border-color: var(--acc);
+}
+
+.commit-box .btn.commit-go {
+  height: 38px;
+  border-radius: 10px;
+  font-size: var(--fs-base);
+  gap: 8px;
+}
+
+.amend-check {
+  line-height: 1.4;
+}
+
+/* As listas de arquivos: a caixa de marcar, o nome e a pasta embaixo, a letra do estado. */
+.change-group {
+  gap: 2px;
+}
+
+.change-row {
+  gap: 2px;
+  min-height: 40px;
+  padding: 0 6px 0 4px;
+  border-radius: 9px;
+  transition: background-color var(--dur-1) ease;
+}
+
+.change-row:hover {
+  background: var(--bg);
+}
+
+.change-check {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--fnt);
+  cursor: pointer;
+}
+
+.change-check[aria-checked="true"] {
+  color: var(--acc);
+}
+
+.change-check:hover {
+  color: var(--tx);
+}
+
+.change-check[aria-checked="true"]:hover {
+  color: var(--acct);
+}
+
+.change-main {
+  height: auto;
+  min-height: 38px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding: 3px 4px;
+  color: var(--tx);
+  cursor: pointer;
+}
+
+.change-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-base);
+}
+
+.change-dir {
+  max-width: 100%;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  color: var(--fnt);
+}
+
+.change-mark {
+  width: 18px;
+}
+
+.compare-toggle {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+/* Operação em andamento, PR e notas: cartões do palco. */
+.inspector .operation-box,
+.inspector .pr-box {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+}
+
+.inspector .operation-box {
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--hair));
+}
+
+.notes-box {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  color: var(--tx);
+  font-size: var(--fs-base);
+}
+
+.notes-box-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--acct);
+}
+
+.notes-box-head b {
+  color: var(--tx);
+  font-weight: 600;
+}
+
+.notes-box-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes-box-actions .btn.primary {
+  height: 30px;
+  border-radius: var(--r-md);
+}
+
+.notes-box .icon-btn {
+  width: 28px;
+  height: 28px;
+  color: var(--fnt);
+}
+
+/* Portas e Brain no mesmo jeito. */
+.port-row {
+  min-height: 38px;
+  padding: 0 6px 0 12px;
+  border-radius: 10px;
+  background: var(--bar);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+
+.port-row:hover {
+  background: var(--elev);
+}
+
+.brain-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brain-panel-title svg {
+  color: var(--acct);
+}
+
+.ins-prec {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 3px;
+  padding: 10px;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.ins-prec:hover {
+  background: var(--bg);
+}
+
+.ins-prec-icon {
+  grid-row: span 3;
+  display: inline-flex;
+  padding-top: 1px;
+  color: var(--acct);
+}
+
+.ins-prec-title {
+  color: var(--tx);
+  font-size: var(--fs-base);
+  line-height: 1.35;
+}
+
+.ins-prec-path,
+.ins-prec-snippet {
+  grid-column: 2;
+}
+
+/* --- navegador embutido (prancha Navegador) -------------------------------------------------- */
+
+.web-pane {
+  container-type: inline-size;
+  background: var(--side);
+}
+
+.web-bar {
+  height: 50px;
+  gap: 4px;
+  padding: 0 12px;
+  border-bottom: 0;
+}
+
+.web-bar .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--mut);
+}
+
+.web-address {
+  height: 34px;
+  margin: 0 6px;
+  gap: 8px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-pill);
+  background: var(--bar);
+  color: var(--fnt);
+}
+
+.web-address input {
+  font-size: var(--fs-sm);
+}
+
+.web-select {
+  height: 32px;
+  border-color: var(--hair);
+  border-radius: 9px;
+  background: var(--bar);
+}
+
+.web-bar .design-toggle {
+  height: 34px;
+  padding: 0 12px 0 10px;
+  gap: 7px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--mut);
+  font-weight: 500;
+}
+
+.web-bar .design-toggle:hover:not(:disabled) {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+.web-bar .design-toggle[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--acct);
+}
+
+.design-banner {
+  margin: 0 12px 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+}
+
+.web-area {
+  margin: 0 12px 12px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.web-blank {
+  color: var(--fnt);
+  line-height: 1.6;
+}
+
+@container (max-width: 620px) {
+  .design-toggle .design-label {
+    display: none;
+  }
+}
+
+/* --- barra de status, mais leve: sobre o palco, em mono pequeno ------------------------------ */
+
+.statusbar {
+  height: 32px;
+  gap: 18px;
+  padding: 0 16px;
+  background: var(--side);
+  border-top: 1px solid var(--hair);
+  color: var(--fnt);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+
+.statusbar .usage.plan {
+  font-family: var(--mono);
+}
+
+.statusbar-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusbar-meter {
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--elev);
+  overflow: hidden;
+}
+
+.statusbar-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--acc);
+}
+
+.statusbar-context .statusbar-value,
+.statusbar .statusbar-cost {
+  color: var(--mut);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-dot[data-live="true"] {
+    animation: none;
+  }
+
+  .side-link,
+  .chip-toggle,
+  .side-new > button,
+  .row-actions,
+  .session-row,
+  .session-close,
+  .tab,
+  .dock-pill,
+  .dock-send,
+  .change-row {
+    transition: none;
   }
 }

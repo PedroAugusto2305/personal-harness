@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ICON, Icon } from "../icons";
+import { ICON, Icon, ph } from "../icons";
 import { CoreError, type CoreClient } from "../lib/core";
 import type { ChangedFile, DiffMode, GitFile, GitStatus, GithubState, Prefs, PullRequest, ReviewNote, Session } from "../types";
 import { worktreeLabel, type Place } from "../useWorktrees";
 import { Select } from "../ui/Select";
+
+/** Ícones Phosphor só deste painel (v1.9.0): a caixa de marcar do arquivo e a varinha do pedido ao agente. */
+const GIT_ICON = {
+  checked: ph(
+    "M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm-34.34,77.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z",
+  ),
+  unchecked: ph("M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,176H48V48H208V208Z"),
+  wand: ph(
+    "M48,64a8,8,0,0,1,8-8H72V40a8,8,0,0,1,16,0V56h16a8,8,0,0,1,0,16H88V88a8,8,0,0,1-16,0V72H56A8,8,0,0,1,48,64ZM184,192h-8v-8a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0v-8h8a8,8,0,0,0,0-16Zm56-48H224V128a8,8,0,0,0-16,0v16H192a8,8,0,0,0,0,16h16v16a8,8,0,0,0,16,0V160h16a8,8,0,0,0,0-16ZM219.31,80,80,219.31a16,16,0,0,1-22.62,0L36.68,198.63a16,16,0,0,1,0-22.63L176,36.69a16,16,0,0,1,22.63,0l20.68,20.68A16,16,0,0,1,219.31,80Zm-54.63,32L144,91.31l-96,96L68.68,208ZM208,68.69,187.31,48l-32,32L176,100.69Z",
+  ),
+};
 
 /** Letra e cor do estado de um arquivo no git, no estilo do VS Code. */
 export function fileMark(file: GitFile, side: "staged" | "unstaged"): { letter: string; color: string } {
@@ -204,7 +215,19 @@ export function GitPanel(props: GitPanelProps) {
     const name = parts.pop();
     const discardKey = `discard-${file.path}`;
     return (
-      <div key={`${side}-${file.path}`} className="change-row">
+      <div key={`${side}-${file.path}`} className="change-row" data-side={side}>
+        {/* v1.9.0: a caixa de marcar na frente, como no protótipo (antes, o + e o − no fim da linha). */}
+        <button
+          type="button"
+          className="change-check"
+          role="checkbox"
+          aria-checked={side === "staged"}
+          title={side === "staged" ? "Desmarcar" : "Marcar para o commit"}
+          aria-label={side === "staged" ? `Desmarcar ${file.path}` : `Marcar ${file.path}`}
+          onClick={() => act(side, () => (side === "staged" ? client!.unstage(path, [file.path]) : client!.stage(path, [file.path])))}
+        >
+          <Icon d={side === "staged" ? GIT_ICON.checked : GIT_ICON.unchecked} size={17} />
+        </button>
         <button
           type="button"
           className="change-main"
@@ -237,18 +260,9 @@ export function GitPanel(props: GitPanelProps) {
                 : arm(discardKey)
             }
           >
-            <Icon d={ICON.trash} size={12} />
+            <Icon d={ICON.trash} size={13} />
           </button>
         )}
-        <button
-          type="button"
-          className="icon-btn row-action"
-          title={side === "staged" ? "Desmarcar" : "Marcar para o commit"}
-          aria-label={side === "staged" ? `Desmarcar ${file.path}` : `Marcar ${file.path}`}
-          onClick={() => act(side, () => (side === "staged" ? client!.unstage(path, [file.path]) : client!.stage(path, [file.path])))}
-        >
-          <Icon d={side === "staged" ? ICON.minus : ICON.plus} size={13} strokeWidth={2} />
-        </button>
         <span className="change-mark mono" style={{ color: mark.color }}>
           {mark.letter}
         </span>
@@ -351,7 +365,7 @@ export function GitPanel(props: GitPanelProps) {
             </button>
             {conflicts.length > 0 && (
               <button type="button" className="btn" onClick={() => props.onAgent(conflictPrompt())}>
-                ✻ Resolver com o agente
+                <Icon d={ICON.spark} size={13} /> Resolver com o agente
               </button>
             )}
             <button
@@ -370,21 +384,37 @@ export function GitPanel(props: GitPanelProps) {
 
       {notes.length > 0 && (
         <div className="notes-box">
-          <Icon d={ICON.note} size={13} />
-          <span>
-            {notes.length} nota{notes.length > 1 ? "s" : ""} na revisão
-          </span>
-          <span className="grow" />
-          <button type="button" className="pill" onClick={props.onSendNotes} title="Vai para a barra de entrada do agente desta worktree">
-            Mandar ao agente
-          </button>
-          <button type="button" className="icon-btn" title="Limpar notas" onClick={props.onClearNotes}>
-            <Icon d={ICON.trash} size={12} />
-          </button>
+          <div className="notes-box-head">
+            <Icon d={ICON.note} size={15} />
+            <b>
+              {notes.length} nota{notes.length > 1 ? "s" : ""} sua{notes.length > 1 ? "s" : ""} na revisão
+            </b>
+          </div>
+          <div className="notes-box-actions">
+            <button type="button" className="btn primary" onClick={props.onSendNotes} title="Vai para a barra de entrada do agente desta worktree">
+              Mandar ao agente
+            </button>
+            <button type="button" className="icon-btn" title="Limpar notas" aria-label="Limpar notas" onClick={props.onClearNotes}>
+              <Icon d={ICON.trash} size={13} />
+            </button>
+          </div>
         </div>
       )}
 
       <div className="commit-box">
+        <div className="group-head">
+          <span>Commit</span>
+          <button
+            type="button"
+            className="link-btn commit-ask"
+            disabled={!files.length}
+            onClick={() => props.onAskCommit(staged.length)}
+            title="O agente desta worktree escreve a mensagem e faz o commit, no terminal dele (receita em Ajustes → Git)"
+          >
+            <Icon d={GIT_ICON.wand} size={14} />
+            Pedir ao agente
+          </button>
+        </div>
         <textarea
           value={message}
           rows={2}
@@ -410,27 +440,16 @@ export function GitPanel(props: GitPanelProps) {
             {amend && last.subiu && <span className="amend-warn"> · já subiu: depois vai precisar forçar a subida</span>}
           </label>
         )}
-        <div className="form-buttons">
-          <button
-            type="button"
-            className="btn primary"
-            disabled={(!message.trim() && !amend) || (!staged.length && !amend) || !!busy}
-            title={amend ? "Refaz o último commit com o que está marcado (⌘⏎)" : "Commit dos arquivos marcados (⌘⏎)"}
-            onClick={() => void doCommit()}
-          >
-            <Icon d={ICON.check} size={13} strokeWidth={2.2} />
-            {amend ? "Corrigir commit" : "Commit"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={!files.length}
-            onClick={() => props.onAskCommit(staged.length)}
-            title="O agente desta worktree escreve a mensagem e faz o commit, no terminal dele (receita em Ajustes → Git)"
-          >
-            ✻ Pedir ao agente
-          </button>
-        </div>
+        <button
+          type="button"
+          className="btn primary commit-go"
+          disabled={(!message.trim() && !amend) || (!staged.length && !amend) || !!busy}
+          title={amend ? "Refaz o último commit com o que está marcado (⌘⏎)" : "Commit dos arquivos marcados (⌘⏎)"}
+          onClick={() => void doCommit()}
+        >
+          <Icon d={ICON.check} size={15} />
+          {amend ? "Corrigir commit" : staged.length ? `Fazer commit de ${staged.length} arquivo${staged.length > 1 ? "s" : ""}` : "Commit"}
+        </button>
         {commitError && (
           <div className="error-box git-output">
             <b>O commit não passou.</b>
@@ -452,7 +471,7 @@ export function GitPanel(props: GitPanelProps) {
                   setCommitError(null);
                 }}
               >
-                ✻ Consertar com o agente
+                <Icon d={ICON.spark} size={13} /> Consertar com o agente
               </button>
               <button type="button" className="link-btn" onClick={() => setCommitError(null)}>
                 fechar
@@ -672,7 +691,7 @@ function PrBox({
                 }, "Os logs dos checks foram para o agente.")
               }
             >
-              ✻ Checks falhos ao agente
+              <Icon d={ICON.spark} size={13} /> Checks falhos ao agente
             </button>
           )}
           <button
@@ -771,7 +790,7 @@ function PrBox({
               )
             }
           >
-            ✻ Pedir ao agente
+            <Icon d={ICON.spark} size={13} /> Pedir ao agente
           </button>
           </div>
         </>
@@ -870,7 +889,10 @@ function Compare({
   return (
     <div className="change-group compare-group">
       <button type="button" className="group-head link-btn compare-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span>{open ? "▾" : "▸"} Comparar com outro branch</span>
+        <span className="chev" data-open={open ? "true" : undefined}>
+          <Icon d={ICON.chevron} size={11} strokeWidth={2.2} />
+        </span>
+        <span>Comparar com outro branch</span>
       </button>
       {open && (
         <form

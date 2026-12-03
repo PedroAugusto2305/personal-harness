@@ -674,7 +674,8 @@ export function TerminalView({
       onMouseDown={onFocus}
     >
       <div className="pane-head" onContextMenu={(event) => openContextMenu(event, paneMenu)}>
-        {badge ?? <KindIcon kind={session.kind} />}
+        {/* v1.9.0: a sprite do agente (ou o ícone da ferramenta) num quadrado, como no protótipo. */}
+        <span className="pane-badge">{badge ?? <KindIcon kind={session.kind} />}</span>
         <span className="pane-title">{session.title}</span>
         {accountName && (
           <span className="path-chip" title="Conta usada nesta sessão">
@@ -787,6 +788,7 @@ export function TerminalView({
             onShowTerminal={() => setView("terminal")}
             onSearch={() => setSearchOpen(true)}
             menuTail={paneMenu}
+            avatar={badge}
           />
         )}
         {menuForced && (

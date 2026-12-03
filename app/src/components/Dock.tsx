@@ -4,7 +4,7 @@ import { Recording, micError } from "../lib/audio";
 import type { CoreClient } from "../lib/core";
 import { pastedFiles, submit, terminals } from "../lib/terminals";
 import { EFFORT_HINT, MAX_UPLOAD_BYTES, browserImage, composeMessage, effortLabel, effortsFor, formatSize, kindOf, modelName, shownChoice } from "../lib/composer";
-import { ICON, Icon } from "../icons";
+import { ICON, Icon, ph } from "../icons";
 import type { BarCommand, Session, SessionModels } from "../types";
 import { AttachmentCard, AttachmentViewer, type PreviewItem } from "./AttachmentPreview";
 import { Waveform } from "./Waveform";
@@ -19,6 +19,13 @@ interface Suggest {
 }
 
 const MAX_SECONDS = 300;
+
+/** Ícones Phosphor só da barra (v1.9.0). */
+const DOCK_ICON = {
+  at: ph(
+    "M128,24a104,104,0,0,0,0,208c21.51,0,44.1-6.48,60.43-17.33a8,8,0,0,0-8.86-13.33C166,210.38,146.21,216,128,216a88,88,0,1,1,88-88c0,26.45-10.88,32-20,32s-20-5.55-20-32V88a8,8,0,0,0-16,0v4.26a48,48,0,1,0,5.93,65.1c6,12,16.35,18.64,30.07,18.64,22.54,0,36-17.94,36-48A104.11,104.11,0,0,0,128,24Zm0,136a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z",
+  ),
+};
 
 type VoiceState = "idle" | "starting" | "recording" | "transcribing";
 
@@ -260,6 +267,21 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
       field.current?.focus();
       field.current?.setSelectionRange(pos, pos);
     });
+  };
+  /** v1.9.0: o botão Nota da barra põe o @ no cursor e abre a lista de notas do Brain (o mesmo de digitar @). */
+  const mention = () => {
+    const el = field.current;
+    const caret = el?.selectionStart ?? text.length;
+    const before = text.slice(0, caret);
+    const add = before && !/\s$/.test(before) ? " @" : "@";
+    const next = before + add + text.slice(caret);
+    const pos = caret + add.length;
+    setText(next);
+    requestAnimationFrame(() => {
+      field.current?.focus();
+      field.current?.setSelectionRange(pos, pos);
+    });
+    void lookForSuggest(next, pos);
   };
   const recRef = useRef(recording);
   recRef.current = recording;
@@ -575,7 +597,7 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
       : compact
         ? attachments.length
           ? "Diga o que fazer com os anexos…"
-          : "Pergunte, use @ para notas, / para comandos"
+          : "Responda ou peça algo…  @ cita uma nota · / roda um comando"
         : `Escreva ou dite para ${target.title}…`;
   const sendBlocked = !hasContent || !target || voice !== "idle" || broken;
   const sendTitle = broken
@@ -713,19 +735,57 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
         {applying && <div className="shimmer" aria-hidden="true" />}
         {compact ? (
           <div className="dock-row compact">
+            {/* v1.9.0: Ditar, Anexar, Nota e o modelo · força em pílulas; o enviar redondo no acento. */}
+            {recordingNow ? (
+              <>
+                <button type="button" className="dock-pill stop" onClick={() => void stop()} title="Parar e transcrever (⌘⇧M)" aria-label="Parar e transcrever">
+                  <span className="stop-square" aria-hidden="true" />
+                  <span className="dock-pill-label">Parar</span>
+                </button>
+                <button type="button" className="dock-icon" onClick={() => void cancel()} title="Descartar (Esc)" aria-label="Descartar">
+                  <Icon d={ICON.close} size={13} strokeWidth={2} />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="dock-pill"
+                disabled={!client || voice !== "idle"}
+                onClick={toggleVoice}
+                title="Ditar (⌘⇧M): o áudio é transcrito no seu Mac"
+                aria-label="Ditar"
+                data-busy={voice !== "idle" ? "true" : undefined}
+              >
+                <Icon d={ICON.mic} size={14} />
+                <span className="dock-pill-label">{voice === "starting" ? "Abrindo…" : voice === "transcribing" ? "Transcrevendo…" : "Ditar"}</span>
+              </button>
+            )}
             <button
               type="button"
-              className="dock-icon"
+              className="dock-pill"
               disabled={!client || voice === "recording"}
               onClick={() => files.current?.click()}
               title="Anexar arquivos (ou colar um print com ⌘V, ou arrastar do Finder)"
               aria-label="Anexar"
             >
-              <Icon d={ICON.plus} size={15} strokeWidth={2} />
+              <Icon d={ICON.clip} size={14} />
+              <span className="dock-pill-label">{uploading ? "anexando…" : "Anexar"}</span>
             </button>
             <input ref={files} type="file" multiple hidden onChange={(event) => attach(event.target.files)} />
+            <button
+              type="button"
+              className="dock-pill"
+              disabled={!client || voice !== "idle"}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={mention}
+              title="Citar uma nota do Brain (o mesmo que digitar @)"
+              aria-label="Citar uma nota do Brain"
+            >
+              <Icon d={DOCK_ICON.at} size={14} />
+              <span className="dock-pill-label">Nota</span>
+            </button>
             {agentTarget && (
-              <>
+              <span className="dock-picks" data-locked={lockReason ? "true" : undefined}>
                 <button
                   type="button"
                   className="dock-pick"
@@ -735,10 +795,12 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
                   title={lockReason ?? "Modelo desta conversa (vale a partir da próxima resposta)"}
                   onClick={(event) => openMenu("modelo", event.currentTarget)}
                 >
-                  <Icon d={ICON.cpu} size={13} strokeWidth={1.8} />
+                  <Icon d={ICON.cpu} size={14} />
                   <span className="dock-pick-label">{shown.model || "Modelo"}</span>
-                  <Icon d={ICON.down} size={10} strokeWidth={2.2} />
                 </button>
+                <span className="dock-picks-sep" aria-hidden="true">
+                  ·
+                </span>
                 <button
                   type="button"
                   className="dock-pick"
@@ -748,11 +810,9 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
                   title={lockReason ?? "Força do raciocínio nesta conversa (vale a partir da próxima resposta)"}
                   onClick={(event) => openMenu("esforco", event.currentTarget)}
                 >
-                  <Icon d={ICON.brain} size={13} strokeWidth={1.7} />
                   <span className="dock-pick-label">{shown.effort || "Força"}</span>
-                  <Icon d={ICON.down} size={10} strokeWidth={2.2} />
                 </button>
-              </>
+              </span>
             )}
             {targetAccount && (
               <span className="dock-chip" title="Conta desta sessão">
@@ -775,30 +835,8 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
               aria-label="Atalhos da barra"
               onClick={(event) => openMenu("atalhos", event.currentTarget)}
             >
-              <Icon d={ICON.help} size={14} strokeWidth={1.8} />
+              <Icon d={ICON.help} size={15} />
             </button>
-            {recordingNow ? (
-              <>
-                <button type="button" className="dock-icon stop" onClick={() => void stop()} title="Parar e transcrever (⌘⇧M)" aria-label="Parar e transcrever">
-                  <span className="stop-square" aria-hidden="true" />
-                </button>
-                <button type="button" className="dock-icon" onClick={() => void cancel()} title="Descartar (Esc)" aria-label="Descartar">
-                  <Icon d={ICON.close} size={13} strokeWidth={2} />
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="dock-icon"
-                disabled={!client || voice !== "idle"}
-                onClick={toggleVoice}
-                title="Ditar (⌘⇧M): o áudio é transcrito no seu Mac"
-                aria-label="Ditar"
-                data-busy={voice !== "idle" ? "true" : undefined}
-              >
-                <Icon d={ICON.mic} size={14} strokeWidth={1.9} />
-              </button>
-            )}
             <button
               type="button"
               className="dock-send"
@@ -808,7 +846,7 @@ export function Dock({ client, target, targetAccount, language, dropping, ref, c
               title={sendTitle}
               aria-label="Enviar para o terminal"
             >
-              <Icon d={ICON.up} size={13} strokeWidth={2.4} />
+              <Icon d={ICON.up} size={16} />
             </button>
           </div>
         ) : (

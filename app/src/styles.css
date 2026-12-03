@@ -173,19 +173,6 @@ button:disabled {
   display: flex;
 }
 
-/* Barra lateral de sessões. */
-.sidebar {
-  width: 270px;
-  flex: 0 0 270px;
-  padding: 12px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background: var(--side);
-  border-right: 1px solid var(--line);
-  min-height: 0;
-}
-
 .section-title {
   padding: 0 8px;
   color: var(--fnt);
@@ -266,101 +253,6 @@ select:focus {
 
 .btn:disabled {
   opacity: 0.5;
-}
-
-.account-line {
-  margin: 0 4px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 9px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--mut);
-  font-size: var(--fs-sm);
-  text-align: left;
-}
-
-.account-line:hover {
-  border-color: var(--line2);
-  color: var(--tx);
-}
-
-.account-switch {
-  margin-left: auto;
-  color: var(--acct);
-}
-
-.session-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow-y: auto;
-  min-height: 0;
-}
-
-.session-item {
-  display: flex;
-  align-items: center;
-  border-radius: var(--r-sm);
-}
-
-.session-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  min-width: 0;
-  padding: 6px 8px;
-  border-radius: var(--r-sm);
-  border: 0;
-  background: transparent;
-  text-align: left;
-  width: 100%;
-}
-
-.session-row[aria-current="true"] {
-  background: var(--sel);
-}
-
-.session-row .meta {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.session-row .meta > span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.session-close {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
-  margin-left: -28px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--fnt);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-}
-
-.session-item:hover .session-close,
-.session-close:focus-visible {
-  opacity: 1;
-}
-
-.session-close:hover {
-  background: var(--line2);
-  color: var(--tx);
 }
 
 .dot {
@@ -1492,99 +1384,10 @@ kbd {
   font-size: var(--fs-sm);
 }
 
-/* Barra lateral por projeto. */
-.context {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.context-chip {
-  margin: 0 4px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  border-radius: var(--r-sm);
-  border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--line2));
-  background: var(--soft);
-  color: var(--acct);
-  text-align: left;
-}
-
-.context-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--tx);
-  font-weight: 500;
-}
-
-.tree {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.tree-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 0 2px;
-}
-
-.tree-head .icon-btn {
-  width: 24px;
-  height: 24px;
-}
-
-.tree-hint {
-  margin: 4px 8px 8px;
-  line-height: 1.5;
-}
-
-.project-row,
-.worktree-row {
-  display: flex;
-  align-items: center;
-  border-radius: var(--r-sm);
-}
-
-.project-row:hover,
-.worktree-row:hover {
-  background: color-mix(in srgb, var(--sel) 55%, transparent);
-}
-
 .row-action {
   width: 24px;
   height: 24px;
   opacity: 0;
-}
-
-.project-row:hover .row-action,
-.worktree-row:hover .row-action,
-.row-action:focus-visible {
-  opacity: 1;
-}
-
-.project-toggle {
-  flex: 1;
-  min-width: 0;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 6px;
-  border: 0;
-  background: none;
-  text-align: left;
 }
 
 .project-name {
@@ -1592,70 +1395,6 @@ kbd {
   white-space: nowrap;
   text-overflow: ellipsis;
   font-weight: 600;
-}
-
-.project-body {
-  padding-left: 10px;
-}
-
-.worktree-row[aria-current="true"] {
-  background: var(--soft);
-}
-
-.worktree-row[aria-current="true"] .worktree-main {
-  color: var(--acct);
-}
-
-.worktree-main {
-  flex: 1;
-  min-width: 0;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 8px;
-  border: 0;
-  background: none;
-  color: var(--mut);
-  text-align: left;
-}
-
-.worktree-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
-}
-
-.worktree-form .small {
-  line-height: 1.4;
-}
-
-.session-item[data-nested="true"] {
-  padding-left: 14px;
-}
-
-.session-item[data-nested="true"] .session-row {
-  min-height: 38px;
-}
-
-.session-glyph {
-  width: 18px;
-  text-align: center;
-  flex: 0 0 auto;
-}
-
-.session-title {
-  font-weight: 500;
-}
-
-.session-row .small .dot {
-  width: 6px;
-  height: 6px;
-  vertical-align: 1px;
 }
 
 .agent-menu {
@@ -6703,96 +6442,6 @@ html[data-density="confortavel"] body {
   flex: 1;
 }
 
-/* Barra lateral: filtro, fixados, apelido, cor do projeto. */
-.tree-head .icon-btn[data-on="true"],
-.row-action[data-on="true"] {
-  color: var(--acc);
-  opacity: 1;
-}
-.tree-filter {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0 8px 8px;
-}
-.tree-filter input {
-  height: 28px;
-}
-.filter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.chip-toggle {
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: transparent;
-  color: var(--fnt);
-  font-size: var(--fs-xs);
-}
-.chip-toggle[aria-pressed="true"] {
-  border-color: var(--acc);
-  background: var(--soft);
-  color: var(--acct);
-}
-.project-body.pinned {
-  margin-bottom: 6px;
-}
-.project-color {
-  flex: 0 0 auto;
-  width: 10px;
-  height: 10px;
-  margin: 0 4px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-}
-.project-color[data-empty="true"] {
-  border: 1px dashed var(--fnt);
-  background: transparent;
-  opacity: 0;
-}
-.project-row:hover .project-color[data-empty="true"],
-.project-color[aria-expanded="true"] {
-  opacity: 1;
-}
-.color-pick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px 12px 8px;
-}
-.color-pick button {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
-}
-.color-pick button[aria-checked="true"] {
-  border-color: var(--tx);
-}
-.color-pick .color-none {
-  display: grid;
-  place-items: center;
-  border: 1px dashed var(--fnt);
-  background: transparent;
-  color: var(--fnt);
-}
-.worktree[data-colored="true"] > .worktree-row {
-  box-shadow: inset 2px 0 0 var(--proj);
-}
-.rename-input {
-  flex: 1;
-  min-width: 0;
-  height: 22px;
-  padding: 0 6px;
-  font-size: var(--fs-base);
-}
-
 /* Worktree nova a partir de branch ou commit. */
 .small-seg button {
   padding: 0 8px;
@@ -6861,10 +6510,6 @@ html[data-density="confortavel"] body {
 .ref-pick input:focus,
 .rename-input:focus {
   border-color: var(--acc);
-}
-.rename-input {
-  min-height: 22px;
-  padding: 0 6px;
 }
 .setting-row.inline-form {
   flex-direction: row;

@@ -492,37 +492,3 @@
   background: var(--onacc);
 }
 
-/* Cabeçalho de Projetos na barra lateral: os dois botões e o + em cada projeto. */
-.tree-head .tree-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-}
-
-.tree-head .tree-actions .icon-btn {
-  width: 28px;
-  height: 28px;
-  color: var(--mut);
-}
-
-.tree-head .tree-actions .icon-btn:hover {
-  color: var(--tx);
-}
-
-.tree-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 10px;
-}
-
-.tree-empty .btn {
-  justify-content: center;
-}
-
-.tree-head > .section-title {
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--mut);
-}

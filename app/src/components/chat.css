@@ -1111,3 +1111,182 @@
 .msg-att {
   justify-content: flex-end;
 }
+
+/* =============================================================================================
+   v1.9.0: a conversa no visual da prancha Conversa do protótipo aprovado: sobre o palco, o seu
+   balão à direita, as ferramentas agrupadas num cartão de linhas, o plano em cartão e a linha do
+   que o agente está fazendo agora, com a sprite dele.
+   ============================================================================================= */
+
+.chat {
+  background: var(--side);
+}
+
+.chat-col {
+  max-width: 760px;
+  padding: 26px 28px 18px;
+  gap: 16px;
+}
+
+.msg-you {
+  max-width: min(78%, 560px);
+}
+
+.msg-you-bubble {
+  padding: 10px 14px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--elev);
+  line-height: 1.5;
+}
+
+.msg-agent {
+  max-width: 680px;
+}
+
+/* As ferramentas: um cartão com uma linha por ação, separadas por um fio. */
+.tool-group,
+.chat-col > .tool-row,
+.chat-col > .chat-think {
+  gap: 0;
+  padding: 3px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-lg);
+}
+
+.tool-group:not(.flat) {
+  padding: 3px 12px;
+}
+
+.tool-group > .tool-row + .tool-row,
+.tool-group > .tool-row + .chat-think,
+.tool-group > .chat-think + .tool-row,
+.tool-group > .chat-think + .chat-think,
+.tool-group > .chat-group-head + .tool-row,
+.tool-group > .chat-group-head + .chat-think,
+.tool-group > .tool-more + .tool-row {
+  border-top: 1px solid var(--hair);
+}
+
+.tool-head {
+  min-height: 34px;
+  gap: 10px;
+  padding: 2px 4px;
+  color: var(--mut);
+}
+
+.tool-head > svg {
+  width: 15px;
+  height: 15px;
+}
+
+.tool-head:hover:not([data-static="true"]) {
+  background: transparent;
+  color: var(--tx);
+}
+
+.tool-head .tool-diffcount .add {
+  color: var(--ok);
+}
+
+.tool-head .tool-diffcount .del {
+  color: var(--warn);
+}
+
+.tool-body {
+  margin: 0 0 10px 29px;
+}
+
+.tool-more {
+  margin: 2px 0 4px 29px;
+}
+
+.tool-row > .chat-images,
+.tool-images {
+  margin: 4px 0 8px 29px;
+}
+
+/* Plano e código: cartões do palco. */
+.chat-plan {
+  padding: 14px 16px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.chat-plan-head b {
+  font-weight: 600;
+}
+
+.chat-plan-head .small {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+
+.chat-code,
+.chat-diagram {
+  border-color: var(--hair);
+  border-radius: var(--r-lg);
+}
+
+.chat-code-head {
+  border-bottom-color: var(--hair);
+}
+
+.chat-md code {
+  background: var(--bg);
+}
+
+/* O que o agente está fazendo agora: a sprite, o ponto que pulsa e o rótulo em mono. */
+.chat-status.working {
+  gap: 10px;
+  min-height: 32px;
+  color: var(--run);
+}
+
+.chat-status-av {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  background: var(--elev);
+  overflow: hidden;
+}
+
+.chat-status-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--run);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.chat-status-doing {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+
+.chat-status.working .small {
+  color: var(--fnt);
+  white-space: nowrap;
+}
+
+.chat-ask {
+  border-radius: var(--r-lg);
+}
+
+.chat-bottom {
+  background: var(--bg);
+  border-color: var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-status-dot {
+    animation: none;
+  }
+}

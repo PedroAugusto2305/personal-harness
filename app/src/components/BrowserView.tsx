@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ICON, Icon } from "../icons";
+import { ICON, Icon, ph } from "../icons";
+
+/** Ícones Phosphor só do navegador (v1.9.0): voltar, avançar e o globo do endereço. */
+const WEB_ICON = {
+  back: ph("M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"),
+  forward: ph("M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"),
+  globe: ph(
+    "M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm87.62,96H175.79C174,83.49,159.94,57.67,148.41,42.4A88.19,88.19,0,0,1,215.63,120ZM96.23,136h63.54c-2.31,41.61-22.23,67.11-31.77,77C118.45,203.1,98.54,177.6,96.23,136Zm0-16C98.54,78.39,118.46,52.89,128,43c9.55,9.93,29.46,35.43,31.77,77Zm11.36-77.6C96.06,57.67,82,83.49,80.21,120H40.37A88.19,88.19,0,0,1,107.59,42.4ZM40.37,136H80.21c1.82,36.51,15.85,62.33,27.38,77.6A88.19,88.19,0,0,1,40.37,136Zm108,77.6c11.53-15.27,25.56-41.09,27.38-77.6h39.84A88.19,88.19,0,0,1,148.41,213.6Z",
+  ),
+};
 import { appZoom, browser, DEVICES, normalizeUrl, openExternal, type Rect } from "../lib/browser";
 import type { BrowserProfile } from "../types";
 
@@ -284,10 +293,10 @@ export function BrowserView(props: Props) {
     >
       <div className="web-bar">
         <button type="button" className="icon-btn" title="Voltar (⌘[)" aria-label="Voltar" onClick={() => action("back")} disabled={!native}>
-          <Icon d={ICON.collapse} size={15} strokeWidth={2} />
+          <Icon d={WEB_ICON.back} size={16} />
         </button>
         <button type="button" className="icon-btn" title="Avançar (⌘])" aria-label="Avançar" onClick={() => action("forward")} disabled={!native}>
-          <Icon d={ICON.chevron} size={15} strokeWidth={2} />
+          <Icon d={WEB_ICON.forward} size={16} />
         </button>
         <button type="button" className="icon-btn" title="Recarregar (⌘R)" aria-label="Recarregar" onClick={() => action("reload")}>
           <Icon d={ICON.refresh} size={14} />
@@ -299,6 +308,7 @@ export function BrowserView(props: Props) {
             go(typed ?? url);
           }}
         >
+          <Icon d={WEB_ICON.globe} size={14} />
           {props.incognito && <span className="chip">anônima</span>}
           {agentNow && (
             <span className="chip web-agent" title="O agente está usando esta aba pelo MCP">
@@ -356,8 +366,8 @@ export function BrowserView(props: Props) {
           disabled={!native}
           onClick={() => props.onDesign(!info?.design)}
         >
-          <Icon d={ICON.cursor} size={14} strokeWidth={1.9} />
-          <span>Design</span>
+          <Icon d={ICON.cursor} size={15} />
+          <span className="design-label">Modo de design</span>
         </button>
         <button type="button" className="icon-btn" title="Inspetor (devtools)" aria-label="Abrir o inspetor" onClick={() => action("devtools")} disabled={!native}>
           <Icon d={ICON.code} size={15} strokeWidth={1.9} />

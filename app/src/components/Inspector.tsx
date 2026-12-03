@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KindIcon } from "./KindIcon";
 import { CodeGraphLine, type CodeGraphEvent } from "./CodeGraph";
-import { ICON, Icon } from "../icons";
+import { ICON, Icon, ph } from "../icons";
 import type { CoreClient } from "../lib/core";
 import { fold } from "../lib/format";
 import { openExternal } from "../lib/browser";
 import { buildTree, type TreeNode } from "../lib/tree";
-import { TYPE_ICON, renderInline } from "../lib/obsidian";
+import { renderInline } from "../lib/obsidian";
 import type { Approval, BrainPlace, ContextWindow, GitStatus, Prefs, ReviewNote, Session, Suggestion } from "../types";
 import type { Place } from "../useWorktrees";
 import { SuggestionCard } from "./SuggestionCard";
@@ -60,6 +60,25 @@ const TAB_ICON: Record<InspectorTab, [string, string]> = {
   ports: [ICON.port, "Portas"],
   context: [ICON.cpu, "Contexto da sessão"],
 };
+/** v1.9.0: ícone Phosphor por tipo de nota do Brain (no lugar dos emojis), como no protótipo. */
+const NOTE_ICON: Record<string, string> = {
+  decisao: ph(
+    "M239.43,133l-32-80h0a8,8,0,0,0-9.16-4.84L136,62V40a8,8,0,0,0-16,0V65.58L54.26,80.19A8,8,0,0,0,48.57,85h0v.06L16.57,165a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32a7.92,7.92,0,0,0-.57-3L66.92,93.77,120,82V208H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16H136V78.42L187,67.1,160.57,133a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32A7.92,7.92,0,0,0,239.43,133ZM56,184c-7.53,0-22.76-3.61-23.93-14.64L56,109.54l23.93,59.82C78.76,180.39,63.53,184,56,184Zm144-32c-7.53,0-22.76-3.61-23.93-14.64L200,77.54l23.93,59.82C222.76,148.39,207.53,152,200,152Z",
+  ),
+  incidente: ph(
+    "M183.89,153.34a57.6,57.6,0,0,1-46.56,46.55A8.75,8.75,0,0,1,136,200a8,8,0,0,1-1.32-15.89c16.57-2.79,30.63-16.85,33.44-33.45a8,8,0,0,1,15.78,2.68ZM216,144a88,88,0,0,1-176,0c0-27.92,11-56.47,32.66-84.85a8,8,0,0,1,11.93-.89l24.12,23.41,22-60.41a8,8,0,0,1,12.63-3.41C165.21,36,216,84.55,216,144Zm-16,0c0-46.09-35.79-85.92-58.21-106.33L119.52,98.74a8,8,0,0,1-13.09,3L80.06,76.16C64.09,99.21,56,122,56,144a72,72,0,0,0,144,0Z",
+  ),
+  aprendizado: ph(
+    "M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.49C39.74,56.83,78.26,17.14,125.88,16A88,88,0,0,1,216,104Zm-16,0a72,72,0,0,0-73.74-72c-39,.92-70.47,33.39-70.26,72.39a71.65,71.65,0,0,0,27.64,56.3A32,32,0,0,1,96,186v6h64v-6a32.15,32.15,0,0,1,12.47-25.35A71.65,71.65,0,0,0,200,104Zm-16.11-9.34a57.6,57.6,0,0,0-46.56-46.55,8,8,0,0,0-2.66,15.78c16.57,2.79,30.63,16.85,33.44,33.45A8,8,0,0,0,176,104a9,9,0,0,0,1.35-.11A8,8,0,0,0,183.89,94.66Z",
+  ),
+  entrega: ph(
+    "M226.76,69a8,8,0,0,0-12.84-2.88l-40.3,37.19-17.23-3.7-3.7-17.23,37.19-40.3A8,8,0,0,0,187,29.24,72,72,0,0,0,88,96,72.34,72.34,0,0,0,94,124.94L33.79,177c-.15.12-.29.26-.43.39a32,32,0,0,0,45.26,45.26c.13-.13.27-.28.39-.42L131.06,162A72,72,0,0,0,232,96,71.56,71.56,0,0,0,226.76,69ZM160,152a56.14,56.14,0,0,1-27.07-7,8,8,0,0,0-9.92,1.77L67.11,211.51a16,16,0,0,1-22.62-22.62L109.18,133a8,8,0,0,0,1.77-9.93,56,56,0,0,1,58.36-82.31l-31.2,33.81a8,8,0,0,0-1.94,7.1L141.83,108a8,8,0,0,0,6.14,6.14l26.35,5.66a8,8,0,0,0,7.1-1.94l33.81-31.2A56.06,56.06,0,0,1,160,152Z",
+  ),
+  projeto: ph(
+    "M221.87,83.16A104.1,104.1,0,1,1,195.67,49l22.67-22.68a8,8,0,0,1,11.32,11.32l-96,96a8,8,0,0,1-11.32-11.32l27.72-27.72a40,40,0,1,0,17.87,31.09,8,8,0,1,1,16-.9,56,56,0,1,1-22.38-41.65L184.3,60.39a87.88,87.88,0,1,0,23.13,29.67,8,8,0,0,1,14.44-6.9Z",
+  ),
+};
+
 const TAB_NAME: Record<InspectorTab, string> = { brain: "Brain", changes: "Mudanças", files: "Arquivos", ports: "Portas", context: "Contexto" };
 
 export function Inspector(props: Props) {
@@ -356,7 +375,7 @@ function BrainPanel(props: {
     <div className="inspector-body brain-panel" onClick={onLink}>
       <div className="brain-panel-head">
         <button type="button" className="link-btn brain-panel-title" onClick={() => props.onOpenNote(project.name)}>
-          🎯 {project.name}
+          <Icon d={NOTE_ICON.projeto} size={15} /> {project.name}
         </button>
         {project.stage && <span className="chip">{project.stage}</span>}
       </div>
@@ -366,9 +385,10 @@ function BrainPanel(props: {
       </div>
       {(place.precedents ?? []).slice(0, 6).map((hit) => (
         <button key={hit.path} type="button" className="ins-prec" onClick={() => props.onOpenNote(hit.title)} title={hit.via?.length ? `achado por ${hit.via.join(" e ")}` : undefined}>
-          <span className="ins-prec-title">
-            {TYPE_ICON[hit.tipo] ?? "·"} {hit.title}
+          <span className="ins-prec-icon" aria-hidden="true">
+            <Icon d={NOTE_ICON[hit.tipo] ?? ICON.note} size={16} />
           </span>
+          <span className="ins-prec-title">{hit.title}</span>
           <span className="ins-prec-path">
             {hit.projeto} / {hit.tipo === "decisao" ? "decisões" : hit.tipo === "aprendizado" ? "aprendizados" : hit.tipo === "incidente" ? "incidentes" : hit.tipo}
             {hit.status ? ` · ${hit.status}` : ""}

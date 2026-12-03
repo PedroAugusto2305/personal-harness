@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { KindIcon } from "./KindIcon";
-import { ICON, Icon } from "../icons";
+import { ICON, Icon, ph } from "../icons";
 import type { CoreClient } from "../lib/core";
 import { KIND_COLOR, PROVIDERS, STATUS_COLOR, STATUS_LABEL, fold, shortPath } from "../lib/format";
 import type { Accounts, Agent, Project, Session, SessionKind, SidebarState, Worktree } from "../types";
 import { placeOf, worktreeLabel } from "../useWorktrees";
-import { AgentSprite, spriteState } from "./AgentSprite";
+import { AgentAvatar, AgentSprite } from "./AgentSprite";
 import { modelLabel } from "./Dock";
 import { copyText, openContextMenu } from "../lib/contextMenu";
 
@@ -87,6 +87,13 @@ function ageOf(epoch: number | null | undefined): string {
   return `${Math.round(seconds / 86400)}d`;
 }
 
+/** Ícones Phosphor só desta barra (v1.9.0). */
+const SB_ICON = {
+  pinFill: ph(
+    "M235.33,104l-53.47,53.65c4.56,12.67,6.45,33.89-13.19,60A15.93,15.93,0,0,1,157,224c-.38,0-.75,0-1.13,0a16,16,0,0,1-11.32-4.69L96.29,171,53.66,213.66a8,8,0,0,1-11.32-11.32L85,159.71l-48.3-48.3A16,16,0,0,1,38,87.63c25.42-20.51,49.75-16.48,60.4-13.14L152,20.7a16,16,0,0,1,22.63,0l60.69,60.68A16,16,0,0,1,235.33,104Z",
+  ),
+};
+
 /** Cores para o projeto (v0.9.8): um ponto na barra e uma faixa nas worktrees dele. */
 const PROJECT_COLORS = ["#82a0ff", "#8be9fd", "#50fa7b", "#f1fa8c", "#ffb86c", "#ff79c6", "#bd93f9", "#ff5555", "#a9aec9"];
 
@@ -102,7 +109,7 @@ export function Sidebar(props: Props) {
   const [collapsed, toggleCollapsed] = useStoredSet("harness.projects.collapsed");
   const [statusFilter, toggleStatus] = useStoredSet("harness.sidebar.filtros");
   const [filter, setFilter] = useState("");
-  const [filterOpen, setFilterOpen] = useState(() => statusFilter.size > 0);
+  const [filterOpen, setFilterOpen] = useState(false);
   /** Projeto com o editor de scripts da worktree aberto (v0.9.2). */
   const [scriptsFor, setScriptsFor] = useState<string | null>(null);
   const [agentMenu, setAgentMenu] = useState(false);
@@ -184,6 +191,9 @@ export function Sidebar(props: Props) {
     const account = props.accountName(session);
     const agent = session.agent ? props.agents.find((a) => a.id === session.agent) : null;
     const editing = renaming?.kind === "session" && renaming.key === session.id;
+    const stateColor = session.hibernando ? "var(--fnt)" : STATUS_COLOR[session.status];
+    const stateLabel = session.hibernando ? "hibernando" : STATUS_LABEL[session.status];
+    const live = !session.hibernando && (session.status === "working" || session.status === "waiting");
     return (
       <div
         key={session.id}
@@ -201,20 +211,23 @@ export function Sidebar(props: Props) {
       >
         <button
           type="button"
-          className="session-row one-line"
+          className="session-row"
           aria-current={session.id === props.focusedId ? "true" : undefined}
           onClick={() => props.onSelect(session.id)}
           onDoubleClick={() => setRenaming({ kind: "session", key: session.id, value: session.title })}
-          title={`${session.title}${account ? ` · ${account}` : ""} · ${session.hibernando ? "hibernando" : STATUS_LABEL[session.status]}${session.ports.length ? ` · :${session.ports.join(" :")}` : ""} · duplo clique renomeia`}
+          title={`${session.title}${account ? ` · ${account}` : ""} · ${stateLabel}${session.ports.length ? ` · :${session.ports.join(" :")}` : ""} · duplo clique renomeia`}
         >
-          <span className="session-dot" style={{ background: session.hibernando ? "var(--fnt)" : STATUS_COLOR[session.status] }} />
-          {agent ? (
-            <AgentSprite agent={agent} client={props.client} size={16} state={spriteState(session)} />
-          ) : (
-            <span className="session-glyph" style={{ color: KIND_COLOR[session.kind] }}>
-              <KindIcon kind={session.kind} size={14} />
-            </span>
-          )}
+          {/* v1.9.0: o busto do agente (ou o ícone da ferramenta) com o estado num ponto no canto. */}
+          <span className="session-av">
+            {agent ? (
+              <AgentAvatar agent={agent} client={props.client} size={28} radius={8} dim={!!session.hibernando || session.status === "exited"} />
+            ) : (
+              <span className="session-glyph" style={{ color: KIND_COLOR[session.kind] }}>
+                <KindIcon kind={session.kind} size={14} />
+              </span>
+            )}
+            <span className="session-dot" data-live={live ? "true" : undefined} style={{ background: stateColor }} />
+          </span>
           <span className="meta">
             {editing ? (
               renameInput("Novo nome do terminal")
@@ -225,9 +238,13 @@ export function Sidebar(props: Props) {
               </span>
             )}
             <span className="session-meta">
+              <span className="session-state" style={{ color: live ? stateColor : undefined }}>
+                {stateLabel}
+              </span>
               {[modelLabel(session.statusline?.model).toLowerCase(), ageOf(session.status_desde ?? session.created_at), session.ports.length ? `:${session.ports[0]}` : ""]
                 .filter(Boolean)
-                .join(" ")}
+                .map((part) => ` · ${part}`)
+                .join("")}
             </span>
           </span>
         </button>
@@ -244,6 +261,62 @@ export function Sidebar(props: Props) {
     );
   };
 
+  /** Onde nasce o terminal novo: a worktree escolhida ou a pasta solta. */
+  const placeLabel =
+    selectedProject && selectedWorktree ? `${selectedProject.name} · ${nameOf(selectedWorktree)}` : shortPath(props.folder || "~");
+
+  /** Os botões de abrir terminal (Claude Code, Codex, shell, navegador e agente) e o menu dos agentes. */
+  const newButtons = (where: "top" | "card") => (
+    <div className="side-new" data-where={where}>
+      <span className="side-new-label" title={selectedProject && selectedWorktree ? selectedWorktree.path : props.folder || "~"}>
+        {where === "card" ? "novo aqui" : <>novo em {placeLabel}</>}
+      </span>
+      <button type="button" disabled={!props.ready} onClick={() => props.onCreate("claude")} title="Claude Code" aria-label="Novo Claude Code">
+        <KindIcon kind="claude" size={15} />
+      </button>
+      <button type="button" disabled={!props.ready} onClick={() => props.onCreate("codex")} title="Codex" aria-label="Novo Codex">
+        <KindIcon kind="codex" size={15} />
+      </button>
+      <button type="button" disabled={!props.ready} onClick={() => props.onCreate("shell")} title="Shell" aria-label="Novo shell">
+        <span className="mono">{">_"}</span>
+      </button>
+      <button type="button" onClick={props.onWeb} title="Navegador da MÊTIS (com modo de design)" aria-label="Abrir navegador">
+        <Icon d={ICON.globe} size={15} />
+      </button>
+      <button type="button" disabled={!props.ready} aria-expanded={agentMenu} onClick={() => setAgentMenu((open) => !open)} title="Abrir um agente" aria-label="Abrir um agente">
+        <Icon d={ICON.agents} size={15} />
+      </button>
+      {selectedProject && selectedWorktree && (
+        <button type="button" className="side-clear" onClick={() => props.onSelectPlace(null)} title="Abrir terminais fora dos projetos" aria-label="Tirar a worktree escolhida">
+          <Icon d={ICON.close} size={11} strokeWidth={2} />
+        </button>
+      )}
+      {agentMenu && (
+        <AgentMenu
+          agents={props.agents}
+          client={props.client}
+          onPick={(agent) => {
+            setAgentMenu(false);
+            props.onLaunchAgent(agent);
+          }}
+          onManage={() => {
+            setAgentMenu(false);
+            props.onAgents();
+          }}
+          onClose={() => setAgentMenu(false)}
+        />
+      )}
+    </div>
+  );
+
+  // A worktree escolhida aparece como cartão (aberta e passando no filtro)? Então os botões de
+  // abrir terminal vão no pé dela, como no protótipo; senão ficam no topo, como antes.
+  const selectedInCard =
+    !!selectedProject &&
+    !!selectedWorktree &&
+    matches(selectedProject, selectedWorktree) &&
+    (pinned.has(selectedWorktree.path) || filtering || !collapsed.has(selectedProject.id));
+
   const worktreeRow = (project: Project, worktree: Worktree, showProject: boolean) => {
     const here = selected?.project === project.id && selected.path === worktree.path;
     const inside = insideOf(worktree);
@@ -251,8 +324,16 @@ export function Sidebar(props: Props) {
     const alias = sidebar.nomes[worktree.path];
     const editing = renaming?.kind === "worktree" && renaming.key === worktree.path;
     const color = sidebar.cores[project.id];
+    const busy = inside.some((s) => s.status === "working" && !s.hibernando);
     return (
-      <div key={worktree.path} className="worktree" style={color ? ({ "--proj": color } as CSSProperties) : undefined} data-colored={color ? "true" : undefined}>
+      <div
+        key={worktree.path}
+        className="worktree"
+        style={color ? ({ "--proj": color } as CSSProperties) : undefined}
+        data-colored={color ? "true" : undefined}
+        data-current={here ? "true" : undefined}
+        data-busy={busy ? "true" : undefined}
+      >
         <div
           className="worktree-row"
           aria-current={here ? "true" : undefined}
@@ -276,56 +357,72 @@ export function Sidebar(props: Props) {
             onClick={() => props.onSelectPlace({ project: project.id, path: worktree.path })}
             onDoubleClick={() => setRenaming({ kind: "worktree", key: worktree.path, value: alias ?? "" })}
           >
-            <Icon d={worktree.main ? ICON.folder : ICON.branch} size={15} />
+            <span className="worktree-icon">
+              <Icon d={isPinned ? SB_ICON.pinFill : worktree.main ? ICON.folder : ICON.branch} size={14} />
+            </span>
             {editing ? (
               renameInput("Apelido da worktree (vazio volta ao nome do branch)")
             ) : (
               <span className="worktree-name">
-                {showProject && <span className="small">{project.name} · </span>}
+                {showProject && <span className="worktree-project">{project.name} · </span>}
                 {nameOf(worktree)}
+                {alias && <span className="worktree-branch"> {worktreeLabel(worktree)}</span>}
               </span>
             )}
-            {worktree.missing && <span className="badge warn">sumiu</span>}
-            {worktree.changes > 0 && (
-              <span className="badge" title={`${worktree.changes} mudança(s) sem commit`}>
-                ●{worktree.changes}
-              </span>
-            )}
-            {worktree.ahead > 0 && <span className="badge" title="commits para subir">↑{worktree.ahead}</span>}
-            {worktree.behind > 0 && <span className="badge" title="commits para puxar">↓{worktree.behind}</span>}
+            <span className="worktree-stats">
+              {worktree.missing && <span className="badge warn">sumiu</span>}
+              {worktree.changes > 0 && (
+                <span className="wt-stat" data-kind="changes" title={`${worktree.changes} mudança(s) sem commit`}>
+                  ●{worktree.changes}
+                </span>
+              )}
+              {worktree.ahead > 0 && (
+                <span className="wt-stat" data-kind="ahead" title="commits para subir">
+                  ↑{worktree.ahead}
+                </span>
+              )}
+              {worktree.behind > 0 && (
+                <span className="wt-stat" data-kind="behind" title="commits para puxar">
+                  ↓{worktree.behind}
+                </span>
+              )}
+            </span>
           </button>
-          <button
-            type="button"
-            className="icon-btn row-action"
-            data-on={isPinned ? "true" : undefined}
-            title={isPinned ? "Desafixar" : "Fixar no topo"}
-            aria-label={`${isPinned ? "Desafixar" : "Fixar"} ${nameOf(worktree)}`}
-            onClick={() => props.onPin(worktree.path, !isPinned)}
-          >
-            <Icon d={ICON.pin} size={13} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn row-action"
-            title="Apelido (o branch continua o mesmo)"
-            aria-label={`Dar um apelido a ${nameOf(worktree)}`}
-            onClick={() => setRenaming({ kind: "worktree", key: worktree.path, value: alias ?? "" })}
-          >
-            <Icon d={ICON.edit} size={13} />
-          </button>
-          {!worktree.main && (
+          <span className="row-actions">
             <button
               type="button"
               className="icon-btn row-action"
-              title="Apagar worktree"
-              aria-label={`Apagar a worktree ${nameOf(worktree)}`}
-              onClick={() => props.onDeleteWorktree(project, worktree)}
+              data-on={isPinned ? "true" : undefined}
+              title={isPinned ? "Desafixar" : "Fixar no topo"}
+              aria-label={`${isPinned ? "Desafixar" : "Fixar"} ${nameOf(worktree)}`}
+              onClick={() => props.onPin(worktree.path, !isPinned)}
             >
-              <Icon d={ICON.trash} size={13} />
+              <Icon d={ICON.pin} size={13} />
             </button>
-          )}
+            <button
+              type="button"
+              className="icon-btn row-action"
+              title="Apelido (o branch continua o mesmo)"
+              aria-label={`Dar um apelido a ${nameOf(worktree)}`}
+              onClick={() => setRenaming({ kind: "worktree", key: worktree.path, value: alias ?? "" })}
+            >
+              <Icon d={ICON.edit} size={13} />
+            </button>
+            {!worktree.main && (
+              <button
+                type="button"
+                className="icon-btn row-action"
+                title="Apagar worktree"
+                aria-label={`Apagar a worktree ${nameOf(worktree)}`}
+                onClick={() => props.onDeleteWorktree(project, worktree)}
+              >
+                <Icon d={ICON.trash} size={13} />
+              </button>
+            )}
+          </span>
         </div>
         {inside.map((s) => sessionRow(s, true))}
+        {here && selectedInCard && newButtons("card")}
       </div>
     );
   };
@@ -333,6 +430,14 @@ export function Sidebar(props: Props) {
   const pinnedRows = projects.flatMap((project) =>
     (worktrees[project.id] ?? []).filter((w) => pinned.has(w.path) && matches(project, w)).map((w) => worktreeRow(project, w, true)),
   );
+
+  // Contagens das pílulas de filtro (worktrees de todos os projetos).
+  const allWorktrees = projects.flatMap((project) => worktrees[project.id] ?? []);
+  const statusCount: Record<StatusFilter, number> = {
+    esperando: allWorktrees.filter((w) => insideOf(w).some((s) => s.status === "waiting")).length,
+    trabalhando: allWorktrees.filter((w) => insideOf(w).some((s) => s.status === "working")).length,
+    mudancas: allWorktrees.filter((w) => w.changes > 0).length,
+  };
 
   return (
     <nav className="sidebar" aria-label="Projetos e terminais">
@@ -348,59 +453,71 @@ export function Sidebar(props: Props) {
           {counts && <span className="side-count">{counts.routines}</span>}
         </button>
       </div>
-      <div className="context">
-        <div className="side-new">
-          <span className="side-new-label" title={selectedProject && selectedWorktree ? selectedWorktree.path : props.folder || "~"}>
-            novo em{" "}
-            {selectedProject && selectedWorktree ? (
-              <>
-                {selectedProject.name} · {nameOf(selectedWorktree)}{" "}
-                <button type="button" className="side-clear" onClick={() => props.onSelectPlace(null)} title="Abrir terminais fora dos projetos" aria-label="Tirar a worktree escolhida">
-                  ×
-                </button>
-              </>
-            ) : (
-              shortPath(props.folder || "~")
-            )}
+
+      <div className="side-filters">
+        <div className="tree-head">
+          <span className="section-title">Projetos</span>
+          {/* v0.9.9: os três juntos à direita. */}
+          <span className="tree-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              title="Filtrar worktrees e terminais pelo nome"
+              aria-label="Filtrar"
+              aria-expanded={filterOpen}
+              data-on={words.length > 0 ? "true" : undefined}
+              onClick={() => setFilterOpen((v) => !v)}
+            >
+              <Icon d={ICON.search} size={15} />
+            </button>
+            <button type="button" className="icon-btn" title="Adicionar projeto" aria-label="Adicionar projeto" onClick={props.onOpenAddProject}>
+              <Icon d={ICON.folderPlus} size={15} />
+            </button>
+            <button type="button" className="side-primary" title="Novo workspace (⌘N)" aria-label="Novo workspace" onClick={() => props.onNewWorkspace()}>
+              <Icon d={ICON.plus} size={13} />
+              <span>Novo</span>
+            </button>
           </span>
-          <button type="button" disabled={!props.ready} onClick={() => props.onCreate("claude")} title="Claude Code" aria-label="Novo Claude Code">
-            <KindIcon kind="claude" size={16} />
-          </button>
-          <button type="button" disabled={!props.ready} onClick={() => props.onCreate("codex")} title="Codex" aria-label="Novo Codex">
-            <KindIcon kind="codex" size={16} />
-          </button>
-          <button type="button" disabled={!props.ready} onClick={() => props.onCreate("shell")} title="Shell" aria-label="Novo shell">
-            <span className="mono">{">_"}</span>
-          </button>
-          <button type="button" onClick={props.onWeb} title="Navegador da MÊTIS (com modo de design)" aria-label="Abrir navegador">
-            <Icon d={ICON.globe} size={16} strokeWidth={1.7} />
-          </button>
-          <button type="button" disabled={!props.ready} aria-expanded={agentMenu} onClick={() => setAgentMenu((open) => !open)} title="Abrir um agente" aria-label="Abrir um agente">
-            <Icon d={ICON.agents} size={16} strokeWidth={1.7} />
-          </button>
         </div>
+        {filterOpen && (
+          <div className="tree-filter">
+            <Icon d={ICON.search} size={14} />
+            <input
+              autoFocus
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              placeholder="Filtrar por nome, branch ou terminal"
+              spellCheck={false}
+              onKeyDown={(event) => event.key === "Escape" && (setFilter(""), setFilterOpen(false))}
+            />
+          </div>
+        )}
+        {/* v1.9.0: os filtros de estado ficam sempre à vista, em pílulas com a contagem (o protótipo). */}
+        <div className="filter-chips" role="group" aria-label="Filtrar pelo estado">
+          <button
+            type="button"
+            className="chip-toggle"
+            aria-pressed={statusFilter.size === 0}
+            onClick={() => statusFilter.forEach((key) => toggleStatus(key))}
+          >
+            Todos <span className="chip-count">{allWorktrees.length}</span>
+          </button>
+          {STATUS_FILTERS.map((item) => (
+            <button key={item.key} type="button" className="chip-toggle" aria-pressed={statusFilter.has(item.key)} onClick={() => toggleStatus(item.key)}>
+              {item.label} <span className="chip-count">{statusCount[item.key]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {!selectedInCard && <div className="context">{newButtons("top")}
         {!(selectedProject && selectedWorktree) && (
           <label className="folder">
             <span className="section-title">Pasta</span>
             <input value={props.folder} onChange={(event) => props.onFolder(event.target.value)} spellCheck={false} placeholder="~/pasta" />
           </label>
         )}
-        {agentMenu && (
-          <AgentMenu
-            agents={props.agents}
-            client={props.client}
-            onPick={(agent) => {
-              setAgentMenu(false);
-              props.onLaunchAgent(agent);
-            }}
-            onManage={() => {
-              setAgentMenu(false);
-              props.onAgents();
-            }}
-            onClose={() => setAgentMenu(false)}
-          />
-        )}
-      </div>
+      </div>}
 
       {props.error && (
         <div className="error-box" role="alert">
@@ -419,48 +536,6 @@ export function Sidebar(props: Props) {
             </div>
             <div className="project-body pinned">{pinnedRows}</div>
           </>
-        )}
-        <div className="tree-head">
-          <span className="section-title">Projetos</span>
-          {/* v0.9.9: os três juntos à direita. */}
-          <span className="tree-actions">
-            <button
-              type="button"
-              className="icon-btn"
-              title="Filtrar worktrees e terminais"
-              aria-label="Filtrar"
-              aria-expanded={filterOpen}
-              data-on={filtering ? "true" : undefined}
-              onClick={() => setFilterOpen((v) => !v)}
-            >
-              <Icon d={ICON.sliders} size={17} strokeWidth={1.7} />
-            </button>
-            <button type="button" className="icon-btn" title="Adicionar projeto" aria-label="Adicionar projeto" onClick={props.onOpenAddProject}>
-              <Icon d={ICON.folderPlus} size={17} strokeWidth={1.7} />
-            </button>
-            <button type="button" className="icon-btn" title="Novo workspace (⌘N)" aria-label="Novo workspace" onClick={() => props.onNewWorkspace()}>
-              <Icon d={ICON.plus} size={17} strokeWidth={1.8} />
-            </button>
-          </span>
-        </div>
-        {filterOpen && (
-          <div className="tree-filter">
-            <input
-              autoFocus
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder="Filtrar por nome, branch ou terminal"
-              spellCheck={false}
-              onKeyDown={(event) => event.key === "Escape" && (setFilter(""), setFilterOpen(statusFilter.size > 0))}
-            />
-            <div className="filter-chips">
-              {STATUS_FILTERS.map((item) => (
-                <button key={item.key} type="button" className="chip-toggle" aria-pressed={statusFilter.has(item.key)} onClick={() => toggleStatus(item.key)}>
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
         )}
         {projects.length === 0 && (
           <div className="tree-empty">
@@ -493,13 +568,6 @@ export function Sidebar(props: Props) {
                   ])
                 }
               >
-                <button type="button" className="project-toggle" aria-expanded={open} onClick={() => toggleCollapsed(project.id)}>
-                  <span className="chev" data-open={open ? "true" : undefined}>
-                    <Icon d={ICON.chevron} size={12} strokeWidth={2.2} />
-                  </span>
-                  <span className="project-name">{project.name}</span>
-                  {all.length > 1 && <span className="count">{all.length}</span>}
-                </button>
                 <button
                   type="button"
                   className="project-color"
@@ -510,34 +578,43 @@ export function Sidebar(props: Props) {
                   aria-expanded={colorFor === project.id}
                   onClick={() => setColorFor(colorFor === project.id ? null : project.id)}
                 />
-                <button
-                  type="button"
-                  className="icon-btn row-action"
-                  title="Novo workspace neste projeto"
-                  aria-label={`Novo workspace em ${project.name}`}
-                  onClick={() => props.onNewWorkspace(project.id)}
-                >
-                  <Icon d={ICON.plus} size={13} strokeWidth={2} />
+                <button type="button" className="project-toggle" aria-expanded={open} onClick={() => toggleCollapsed(project.id)}>
+                  <span className="project-name">{project.name}</span>
+                  {all.length > 1 && <span className="count">{all.length}</span>}
+                  <span className="chev" data-open={open ? "true" : undefined}>
+                    <Icon d={ICON.chevron} size={11} strokeWidth={2.2} />
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  className="icon-btn row-action"
-                  title="Scripts da worktree…"
-                  aria-label={`Scripts da worktree em ${project.name}`}
-                  aria-expanded={scriptsFor === project.id}
-                  onClick={() => setScriptsFor(scriptsFor === project.id ? null : project.id)}
-                >
-                  <Icon d={ICON.code} size={13} strokeWidth={1.9} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn row-action"
-                  title="Tirar da lista (o repositório fica no disco)"
-                  aria-label={`Tirar ${project.name} da lista`}
-                  onClick={() => props.onRemoveProject(project)}
-                >
-                  <Icon d={ICON.close} size={12} strokeWidth={2} />
-                </button>
+                <span className="row-actions">
+                  <button
+                    type="button"
+                    className="icon-btn row-action"
+                    title="Novo workspace neste projeto"
+                    aria-label={`Novo workspace em ${project.name}`}
+                    onClick={() => props.onNewWorkspace(project.id)}
+                  >
+                    <Icon d={ICON.plus} size={13} strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn row-action"
+                    title="Scripts da worktree…"
+                    aria-label={`Scripts da worktree em ${project.name}`}
+                    aria-expanded={scriptsFor === project.id}
+                    onClick={() => setScriptsFor(scriptsFor === project.id ? null : project.id)}
+                  >
+                    <Icon d={ICON.code} size={13} strokeWidth={1.9} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn row-action"
+                    title="Tirar da lista (o repositório fica no disco)"
+                    aria-label={`Tirar ${project.name} da lista`}
+                    onClick={() => props.onRemoveProject(project)}
+                  >
+                    <Icon d={ICON.close} size={12} strokeWidth={2} />
+                  </button>
+                </span>
               </div>
               {colorFor === project.id && (
                 <div className="color-pick" role="radiogroup" aria-label={`Cor de ${project.name}`}>
@@ -576,13 +653,13 @@ export function Sidebar(props: Props) {
             <div className="tree-head">
               <span className="section-title">Fora dos projetos</span>
             </div>
-            {loose.map((s) => sessionRow(s, false))}
+            <div className="loose-sessions">{loose.map((s) => sessionRow(s, false))}</div>
           </>
         )}
       </div>
 
       <button type="button" className="account-line" onClick={props.onAccounts} title="Trocar de conta">
-        <Icon d={ICON.user} size={13} strokeWidth={1.9} />
+        <Icon d={ICON.user} size={13} />
         {PROVIDERS.map((provider) => {
           const entry = accounts[provider];
           const name = entry.accounts.find((a) => a.id === entry.active)?.name ?? "padrão";

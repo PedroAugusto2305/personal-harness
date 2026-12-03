@@ -1,4 +1,4 @@
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CoreClient } from "../lib/core";
 import { applyMonacoTheme, loadMonaco } from "../lib/monaco";
 import { themeIsLight } from "../lib/appearance";
@@ -79,6 +79,8 @@ interface Props {
   onSearch?: () => void;
   /** O fim do menu de contexto, que é do painel (dividir, fechar). */
   menuTail?: () => MenuEntry[];
+  /** v1.9.0: a sprite do agente, na linha do que ele está fazendo agora. */
+  avatar?: ReactNode;
 }
 
 interface PageState {
@@ -96,7 +98,7 @@ const EMPTY: PageState = { fonte: "", seq: 0, inicio: 0, items: [], cwd: "", dis
 /** Grupos de ferramentas abertos ou fechados à mão, pelo id do primeiro item (sobrevive a remontar). */
 const groupOpen = new Map<string, boolean>();
 
-export function ChatView({ session, client, theme, visible, searchOpen, searchSignal, onCloseSearch, onLink, onOpenFile, onFocusInput, onShowTerminal, onPasteFiles, onSearch, menuTail }: Props) {
+export function ChatView({ session, client, theme, visible, searchOpen, searchSignal, onCloseSearch, onLink, onOpenFile, onFocusInput, onShowTerminal, onPasteFiles, onSearch, menuTail, avatar }: Props) {
   const [page, setPage] = useState<PageState>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [older, setOlder] = useState(false);
@@ -254,6 +256,15 @@ export function ChatView({ session, client, theme, visible, searchOpen, searchSi
   const blocks = useMemo(() => groupItems(page.items), [page.items]);
   const lastPlan = useMemo(() => [...page.items].reverse().find((i) => i.tipo === "plano")?.id, [page.items]);
   const lastBlock = blocks.length ? blocks[blocks.length - 1] : null;
+  /** A ferramenta rodando agora (a mais recente), para a linha "editando…" do pé da conversa. */
+  const doing = useMemo(() => {
+    if (!working) return null;
+    for (let i = page.items.length - 1; i >= 0; i -= 1) {
+      const item = page.items[i];
+      if (item.tipo === "ferramenta" && item.estado === "rodando") return item.rotulo || item.nome || null;
+    }
+    return null;
+  }, [page.items, working]);
 
   const agent = KIND_LABEL[session.kind] ?? session.kind;
 
@@ -352,7 +363,7 @@ export function ChatView({ session, client, theme, visible, searchOpen, searchSi
                 <ToolGroup key={block.key} groupKey={block.key} items={block.items} live={working && block === lastBlock} />
               ),
             )}
-            <StatusLine session={session} onShowTerminal={onShowTerminal} />
+            <StatusLine session={session} onShowTerminal={onShowTerminal} avatar={avatar} doing={doing} />
             {error && <div className="chat-error">Não deu para ler a conversa: {error}</div>}
           </div>
         </div>
@@ -653,7 +664,7 @@ function EventLine({ item }: { item: ChatItem }) {
   );
 }
 
-function StatusLine({ session, onShowTerminal }: { session: Session; onShowTerminal: () => void }) {
+function StatusLine({ session, onShowTerminal, avatar, doing }: { session: Session; onShowTerminal: () => void; avatar?: ReactNode; doing?: string | null }) {
   const [, tick] = useState(0);
   const working = session.status === "working";
   useEffect(() => {
@@ -667,10 +678,17 @@ function StatusLine({ session, onShowTerminal }: { session: Session; onShowTermi
     const since = session.status_desde ? Math.max(0, Math.round(Date.now() / 1000 - session.status_desde)) : null;
     return (
       <div className="chat-status working">
-        <span className="tool-spin" aria-hidden="true" />
-        <span className="shine">Trabalhando</span>
+        {avatar ? <span className="chat-status-av">{avatar}</span> : <span className="tool-spin" aria-hidden="true" />}
+        <span className="chat-status-dot" aria-hidden="true" />
+        {doing ? (
+          <span className="chat-status-doing mono" title={doing}>
+            {doing}
+          </span>
+        ) : (
+          <span className="shine">Trabalhando</span>
+        )}
         {since != null && <span className="small mono">{since < 60 ? `${since}s` : `${Math.floor(since / 60)}m ${String(since % 60).padStart(2, "0")}s`}</span>}
-        <span className="small">· Esc na barra vazia interrompe</span>
+        <span className="small chat-status-hint">· Esc na barra vazia interrompe</span>
       </div>
     );
   }
