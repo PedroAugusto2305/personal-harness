@@ -2,7 +2,7 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## Próxima versão (ainda sem número) · sprites dos agentes em arte pintada no estilo de League of Legends e o Templo de Métis
+## v1.11.0 · sprites dos agentes em arte pintada no estilo de League of Legends e o Templo de Métis
 
 A tarefa do kanban (id 92d52ce6) trocou o estilo das sprites dos agentes de pixel art para arte pintada no estilo de League of Legends, pela imagem de referência que o Pedro mandou, mantendo a composição: corpo inteiro, em pé, parado, greco-romano e com o objeto do papel.
 

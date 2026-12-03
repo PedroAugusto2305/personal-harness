@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.10.0)
+## O que já faz (v1.11.0)
+
+**Na 1.11.0:** os agentes em arte pintada no estilo de League of Legends, no lugar da pixel art: o GPT pinta pelo Codex a partir do modelo do Pedro, a MÊTIS só recorta (sem pixelizar), cada agente respira no seu tempo e os estados se mexem suave. A Casa dos agentes virou o **Templo de Métis**, pintado no mesmo estilo de dia e de noite, com cada agente de pé no posto do papel dele. `metis sprites repintar` levou os agentes de antes ao estilo novo.
 
 **Na 1.10.0:** a aba **Projetos**, a porta de entrada dos projetos. Cada projeto tem o seu roadmap (anotações, documentação, próximos passos e ideias, editáveis ali mesmo e guardados numa nota `Roadmap de <Projeto>` na pasta do projeto no Brain), o caminho para o kanban, a nota e os terminais dele, e os agentes de apoio: o gerente de projetos (transforma próximos passos em tarefas, só com o seu OK) e o arquiteto de sistemas (escreve a documentação do sistema). Um projeto novo nasce por ali, já com nota, roadmap e kanban, e com o repositório se você quiser.
 
