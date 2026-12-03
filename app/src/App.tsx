@@ -42,6 +42,7 @@ import type { Notice } from "./lib/inbox";
 import { quotePaths, submit, terminals } from "./lib/terminals";
 import { bindings, comboOf, hintFor, recorder } from "./lib/keymap";
 import { dirtyDocs } from "./lib/editors";
+import { markFirstScreen, markViewReady, markViewStart } from "./lib/perf";
 
 /** Ações da janela que cedem a vez ao editor em foco (os atalhos de edição são dele). */
 // v1.0.0: ⌘⇧K (comandos salvos) também: no Monaco e no CodeMirror ela apaga a linha. O ⌘K da
@@ -166,6 +167,14 @@ export default function App() {
   const pomodoro = usePomodoro(harness.client, setPomodoroToast);
   const wt = useWorktrees(harness.client, harness.projects, harness.worktreesTick);
   const [view, setView] = useState<View>("term");
+  // Régua de desempenho (lib/perf.ts): a troca de tela começa a contar no render que a vê.
+  const measuredView = useRef<View>(view);
+  if (measuredView.current !== view) {
+    measuredView.current = view;
+    markViewStart(view);
+  }
+  useEffect(() => markFirstScreen(), []);
+  useEffect(() => markViewReady(view), [view]);
   const [section, setSection] = useState<SettingsSection>("contas");
   const [folder, setFolder] = useState<string>(() => stored("harness.folder", "~"));
   const [selected, setSelected] = useState<Selected | null>(() => stored<Selected | null>("harness.selected", null));

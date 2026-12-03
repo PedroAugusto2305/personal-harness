@@ -1,4 +1,5 @@
 import React from "react";
+import { markScriptReady } from "./lib/perf";
 import ReactDOM from "react-dom/client";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
@@ -11,6 +12,8 @@ import "@xterm/xterm/css/xterm.css";
 import "./styles.css";
 import App from "./App";
 import { CaptureApp } from "./components/CaptureApp";
+
+markScriptReady();
 
 // A mesma tela serve à janela principal e à caixinha da captura rápida (⌥Espaço, ?captura=1).
 const capture = new URLSearchParams(window.location.search).has("captura");
