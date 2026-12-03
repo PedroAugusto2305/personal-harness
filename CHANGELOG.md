@@ -2,9 +2,9 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## Próxima versão (ainda sem número) · a aba Projetos, com roadmap e projeto novo, e a sprite inteira na criação de agentes
+## v1.10.0 · a aba Projetos, com roadmap e projeto novo, e a sprite inteira na criação de agentes
 
-A próxima versão junta duas tarefas do kanban feitas em paralelo pelo lote 17f40f84, cada uma na sua worktree a partir da 1.9.0.
+A 1.10.0 junta duas tarefas do kanban feitas em paralelo pelo lote 17f40f84, cada uma na sua worktree a partir da 1.9.0.
 
 ### A aba Projetos
 

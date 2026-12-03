@@ -4,11 +4,11 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.9.0)
+## O que já faz (v1.10.0)
 
-**Na próxima versão:** a aba **Projetos**, a porta de entrada dos projetos. Cada projeto tem o seu roadmap (anotações, documentação, próximos passos e ideias, editáveis ali mesmo e guardados numa nota `Roadmap de <Projeto>` na pasta do projeto no Brain), o caminho para o kanban, a nota e os terminais dele, e os agentes de apoio: o gerente de projetos (transforma próximos passos em tarefas, só com o seu OK) e o arquiteto de sistemas (escreve a documentação do sistema). Um projeto novo nasce por ali, já com nota, roadmap e kanban, e com o repositório se você quiser.
+**Na 1.10.0:** a aba **Projetos**, a porta de entrada dos projetos. Cada projeto tem o seu roadmap (anotações, documentação, próximos passos e ideias, editáveis ali mesmo e guardados numa nota `Roadmap de <Projeto>` na pasta do projeto no Brain), o caminho para o kanban, a nota e os terminais dele, e os agentes de apoio: o gerente de projetos (transforma próximos passos em tarefas, só com o seu OK) e o arquiteto de sistemas (escreve a documentação do sistema). Um projeto novo nasce por ali, já com nota, roadmap e kanban, e com o repositório se você quiser.
 
-**Na próxima versão:** a sprite aparece inteira e nítida em Novo agente e Editar, no maior tamanho em que cada pixel vira um número inteiro de pixels da tela, num palco que acompanha a altura da janela. A sprite escolhida no chat já aparece com o movimento parado.
+**Na 1.10.0:** a sprite aparece inteira e nítida em Novo agente e Editar, no maior tamanho em que cada pixel vira um número inteiro de pixels da tela, num palco que acompanha a altura da janela. A sprite escolhida no chat já aparece com o movimento parado.
 
 **Na 1.9.0:** a interface nova, do protótipo aprovado pelo Pedro, em todas as telas e sem tirar função. Barra lateral com as telas, a Equipe e os Projetos no lugar da barra de título e da faixa de ícones; o Início com os agentes em cena e a Entrada com tudo o que pede você; a Casa dos agentes com a câmera e a ficha; Kanban, Brain, Quadros, Estudo, Automações, Conectores, Ajustes e Terminais no mesmo padrão (Geist, ícones Phosphor, componentes sobre React Aria). Abre mais rápido: metade do JS no pacote inicial. Detalhe em [`docs/INTERFACE.md`](docs/INTERFACE.md).
 
