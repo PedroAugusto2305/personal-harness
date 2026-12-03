@@ -78,7 +78,7 @@ export function TitleBar({
   );
 }
 
-interface BellProps {
+export interface BellProps {
   items: Notice[];
   unread: number;
   open: boolean;
@@ -98,7 +98,7 @@ const NOTICE_GLYPH: Record<NoticeKind, { glyph: string; color: string }> = {
 };
 
 /** Sino dos avisos: o número é o que falta ler; o menu lista os últimos 50. */
-function Bell({ items, unread, open, onToggle, onClose, onPick, onMarkAllRead, onClear }: BellProps) {
+export function Bell({ items, unread, open, onToggle, onClose, onPick, onMarkAllRead, onClear }: BellProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;

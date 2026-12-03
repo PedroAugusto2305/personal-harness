@@ -2,8 +2,12 @@
    então trocar o tema troca o app inteiro. */
 /* Fontes (v0.9.8): Ajustes → Aparência troca as duas. */
 :root {
-  --ui-font: Inter, system-ui, sans-serif;
-  --mono: "Fira Code", ui-monospace, monospace;
+  --ui-font: Geist, system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, monospace;
+  /* v1.9.0: títulos de tela, números grandes e nomes de agente (o protótipo aprovado). */
+  --disp: "Bricolage Grotesque", Geist, system-ui, sans-serif;
+  /* Balões de fala das sprites. */
+  --pixel: "Pixelify Sans", "Geist Mono", monospace;
 }
 
 :root,
@@ -839,7 +843,7 @@ select:focus {
   padding: 0;
   background: transparent;
   color: var(--tx);
-  font: 13.5px/1.5 Inter, system-ui, sans-serif;
+  font: 13.5px/1.5 var(--ui-font);
   user-select: text;
 }
 

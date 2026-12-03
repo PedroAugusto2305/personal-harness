@@ -33,6 +33,8 @@ interface Props {
   events: AgentEvent[];
   tick: number;
   onOpenSession: (id: string) => void;
+  /** v1.9.0: o + da Equipe na barra lateral abre direto o formulário de agente novo. */
+  request?: { id: number; novo?: boolean } | null;
 }
 
 const SELECTED_KEY = "harness.agents.selected";
@@ -68,6 +70,15 @@ export function Agents(props: Props) {
       // sem armazenamento: só não lembra
     }
   };
+
+  const requestId = props.request?.id;
+  useEffect(() => {
+    if (requestId && props.request?.novo) {
+      setEditing("novo");
+      setMode("editar");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestId]);
 
   useEffect(() => {
     if (selected && props.agents.length && !props.agents.some((a) => a.id === selected)) select(null);

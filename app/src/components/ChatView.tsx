@@ -803,7 +803,7 @@ function renderMermaid(text: string, theme: ThemeName): Promise<string> {
       startOnLoad: false,
       securityLevel: "strict",
       theme: "base",
-      fontFamily: token("--ui-font", "Inter, system-ui, sans-serif"),
+      fontFamily: token("--ui-font", "Geist, system-ui, sans-serif"),
       themeVariables: {
         darkMode: !light,
         background: token("--bg", light ? "#ffffff" : "#282a36"),
@@ -1027,10 +1027,10 @@ function ChatSearch({ root, signal, onClose, items }: { root: React.RefObject<HT
         Aa
       </button>
       <button type="button" className="icon-btn" title="Anterior (↵)" aria-label="Achado anterior" onClick={() => step(-1)}>
-        <Icon d="M6 15l6-6 6 6" size={13} strokeWidth={2} />
+        <Icon d={ICON.caretUp} size={13} strokeWidth={2} />
       </button>
       <button type="button" className="icon-btn" title="Próximo (⇧↵)" aria-label="Próximo achado" onClick={() => step(1)}>
-        <Icon d="M6 9l6 6 6-6" size={13} strokeWidth={2} />
+        <Icon d={ICON.caretDown} size={13} strokeWidth={2} />
       </button>
       <button type="button" className="icon-btn" title="Fechar (Esc)" aria-label="Fechar a busca" onClick={onClose}>
         <Icon d={ICON.close} size={12} strokeWidth={2} />

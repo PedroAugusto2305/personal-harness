@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import type { CoreClient } from "../lib/core";
 import type { Agent } from "../types";
 
@@ -205,4 +205,57 @@ function AgentFigure({ agent, client, size }: { agent: Agent; client: CoreClient
     );
   }
   return <GreekBust seed={agent.id + agent.name} color={agent.color} size={size} />;
+}
+
+/**
+ * Busto do agente recortado da própria sprite (v1.9.0, o protótipo aprovado): a cabeça e os ombros
+ * do primeiro quadro, num quadrado com o fundo na cor do agente. Quem não tem sprite mostra o busto
+ * greco-romano desenhado. `still` congela no primeiro quadro (listas longas).
+ */
+export function AgentAvatar({
+  agent,
+  client,
+  size = 36,
+  radius,
+  dim,
+}: {
+  agent: Agent;
+  client: CoreClient | null;
+  size?: number;
+  radius?: number;
+  /** Descansando: sem cor e mais escuro. */
+  dim?: boolean;
+}) {
+  const style: CSSProperties = {
+    width: size,
+    height: size,
+    borderRadius: radius ?? Math.round(size * 0.28),
+    backgroundColor: tintOf(agent.color, 0.18),
+    filter: dim ? "saturate(0.35) brightness(0.8)" : undefined,
+  };
+  if (agent.sprite && client) {
+    const frames = Math.max(1, agent.sprite_frames ?? 1);
+    const url = client.spriteUrl(agent.id, agent.updated_at, frames > 1);
+    // A sprite aumentada 1,8× e o primeiro quadro centrado na horizontal: sobra a cabeça e o peito.
+    const x = frames > 1 ? (0.4 / (1.8 * frames - 1)) * 100 : 50;
+    return (
+      <span
+        className="agent-avatar pixel"
+        aria-hidden="true"
+        style={{ ...style, backgroundImage: `url("${url}"), none`, backgroundSize: `${frames * 180}% 180%`, backgroundPosition: `${x}% 12%` }}
+      />
+    );
+  }
+  return (
+    <span className="agent-avatar" aria-hidden="true" style={{ ...style, display: "grid", placeItems: "center" }}>
+      <GreekBust seed={agent.id + agent.name} color={agent.color} size={Math.round(size * 0.86)} />
+    </span>
+  );
+}
+
+function tintOf(hex: string, alpha: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return `rgba(130, 160, 255, ${alpha})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }

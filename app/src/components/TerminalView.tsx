@@ -1082,10 +1082,10 @@ function TerminalSearch({ addon, onClose, signal }: { addon: SearchAddon | null;
         .*
       </button>
       <button type="button" className="icon-btn" title="Anterior (⇧↵)" aria-label="Achado anterior" onClick={() => find("previous")}>
-        <Icon d="M6 15l6-6 6 6" size={13} strokeWidth={2} />
+        <Icon d={ICON.caretUp} size={13} strokeWidth={2} />
       </button>
       <button type="button" className="icon-btn" title="Próximo (↵)" aria-label="Próximo achado" onClick={() => find("next")}>
-        <Icon d="M6 9l6 6 6-6" size={13} strokeWidth={2} />
+        <Icon d={ICON.caretDown} size={13} strokeWidth={2} />
       </button>
       <button type="button" className="icon-btn" title="Fechar (Esc)" aria-label="Fechar a busca" onClick={onClose}>
         <Icon d={ICON.close} size={12} strokeWidth={2} />

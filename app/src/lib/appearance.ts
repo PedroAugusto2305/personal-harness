@@ -78,8 +78,8 @@ export interface Appearance {
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
-  ui: "Inter",
-  mono: "Fira Code",
+  ui: "Geist",
+  mono: "Geist Mono",
   termSize: 13,
   density: "normal",
   zoom: 1,
@@ -87,7 +87,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
 
 /** Fontes oferecidas. As que vêm com a MÊTIS sempre existem; as outras só se o Mac tiver. */
 export const UI_FONTS: { nome: string; valor: string; embutida?: boolean }[] = [
-  { nome: "Inter (padrão)", valor: "Inter", embutida: true },
+  { nome: "Geist (padrão)", valor: "Geist", embutida: true },
+  { nome: "Inter", valor: "Inter", embutida: true },
   { nome: "SF Pro (a do macOS)", valor: "-apple-system", embutida: true },
   { nome: "Helvetica Neue", valor: "Helvetica Neue" },
   { nome: "Avenir Next", valor: "Avenir Next" },
@@ -95,7 +96,8 @@ export const UI_FONTS: { nome: string; valor: string; embutida?: boolean }[] = [
 ];
 
 export const MONO_FONTS: { nome: string; valor: string; embutida?: boolean }[] = [
-  { nome: "Fira Code (padrão)", valor: "Fira Code", embutida: true },
+  { nome: "Geist Mono (padrão)", valor: "Geist Mono", embutida: true },
+  { nome: "Fira Code", valor: "Fira Code", embutida: true },
   { nome: "SF Mono", valor: "SF Mono" },
   { nome: "Menlo", valor: "Menlo", embutida: true },
   { nome: "Monaco", valor: "Monaco" },
@@ -122,13 +124,21 @@ export function fontInstalled(name: string): boolean {
 }
 
 const quoted = (name: string) => (name.startsWith("-") ? name : `"${name}"`);
-export const uiFamily = (a: Appearance) => `${quoted(a.ui)}, Inter, system-ui, sans-serif`;
-export const monoFamily = (a: Appearance) => `${quoted(a.mono)}, "Fira Code", ui-monospace, monospace`;
+export const uiFamily = (a: Appearance) => `${quoted(a.ui)}, Geist, system-ui, sans-serif`;
+export const monoFamily = (a: Appearance) => `${quoted(a.mono)}, "Geist Mono", ui-monospace, monospace`;
+
+/** v1.9.0: quem nunca escolheu fonte estava no padrão antigo (Inter e Fira Code) só por ser o padrão;
+ *  passa para o novo uma vez. Quem escolheu outra fica com a dela. */
+const FONTS_VERSION = 2;
 
 export function loadAppearance(): Appearance {
   try {
     const raw = localStorage.getItem("harness.aparencia");
-    const value = raw ? (JSON.parse(raw) as Partial<Appearance>) : {};
+    const value = raw ? (JSON.parse(raw) as Partial<Appearance> & { fontes?: number }) : {};
+    if ((value.fontes ?? 1) < FONTS_VERSION) {
+      if (value.ui === "Inter") value.ui = DEFAULT_APPEARANCE.ui;
+      if (value.mono === "Fira Code") value.mono = DEFAULT_APPEARANCE.mono;
+    }
     return { ...DEFAULT_APPEARANCE, ...value };
   } catch {
     return DEFAULT_APPEARANCE;
@@ -137,7 +147,7 @@ export function loadAppearance(): Appearance {
 
 export function saveAppearance(value: Appearance): void {
   try {
-    localStorage.setItem("harness.aparencia", JSON.stringify(value));
+    localStorage.setItem("harness.aparencia", JSON.stringify({ ...value, fontes: FONTS_VERSION }));
   } catch {
     // sem armazenamento: vale até fechar
   }

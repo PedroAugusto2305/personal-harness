@@ -1,0 +1,669 @@
+/* A casca da MÊTIS (v1.9.0, o protótipo aprovado): barra lateral à esquerda e o palco das telas.
+   Cores dos temas (styles.css); escalas de ui/tokens.css. */
+
+.app {
+  flex-direction: row;
+}
+
+.app-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--side);
+}
+
+/* Sem barra de título: a faixa de cima arrasta a janela (e dois cliques maximizam). */
+.drag-strip {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 10px;
+  z-index: var(--z-sticky);
+}
+
+/* ------------------------------------------------------------------ barra lateral */
+
+.app-sidebar {
+  width: 256px;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--bar);
+  border-right: 1px solid color-mix(in srgb, var(--line) 60%, var(--bar));
+  transition: width var(--dur-2) var(--ease);
+}
+
+.app-sidebar[data-collapsed] {
+  width: 68px;
+}
+
+.app-sidebar .grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.as-top {
+  height: 52px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 0 14px;
+}
+
+/* Os três botões do macOS (trafficLightPosition x 14, y 20): 58 px de largura. */
+.as-traffic {
+  width: 62px;
+  flex: 0 0 auto;
+  align-self: stretch;
+}
+
+.app-sidebar[data-collapsed] .as-top {
+  flex-direction: column;
+  height: auto;
+  padding: 0 0 4px;
+  gap: 2px;
+}
+
+.app-sidebar[data-collapsed] .as-traffic {
+  height: 44px;
+  width: 100%;
+}
+
+.as-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 4px;
+  font-weight: 600;
+  font-size: 13.5px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.as-brand svg {
+  pointer-events: none;
+}
+
+.as-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--fnt);
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease;
+}
+
+.as-icon.small {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-sm);
+}
+
+.as-icon:hover,
+.as-icon[aria-current="page"] {
+  background: color-mix(in srgb, var(--elev) 70%, transparent);
+  color: var(--tx);
+}
+
+.as-icon[aria-current="page"] {
+  color: var(--acct);
+}
+
+/* O sino (Chrome.tsx) dentro da barra: o menu abre para a direita, por cima do palco. */
+.app-sidebar .bell-wrap {
+  position: relative;
+}
+
+.app-sidebar .icon-btn.bell {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-md);
+}
+
+.app-sidebar .inbox-menu {
+  left: 0;
+  right: auto;
+  top: calc(100% + 6px);
+}
+
+.as-pad {
+  padding: 4px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.as-search {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, var(--bar));
+  border-radius: 10px;
+  background: var(--side);
+  color: var(--fnt);
+  text-align: left;
+  font-size: 13.5px;
+  transition: border-color var(--dur-1) ease, color var(--dur-1) ease;
+}
+
+.as-search:hover {
+  border-color: var(--line2);
+  color: var(--mut);
+}
+
+.as-search kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--mut);
+}
+
+.app-sidebar[data-collapsed] .as-search {
+  justify-content: center;
+  padding: 0;
+}
+
+.as-pomodoro {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  font-size: 12.5px;
+}
+
+.as-pomodoro[data-phase="pausa"] {
+  background: color-mix(in srgb, var(--run) 14%, transparent);
+  color: var(--run);
+}
+
+.as-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 12px 0;
+}
+
+.as-item {
+  position: relative;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mut);
+  text-align: left;
+  font-weight: 500;
+  font-size: 13.5px;
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease;
+}
+
+.as-item:hover {
+  background: color-mix(in srgb, var(--elev) 55%, transparent);
+  color: var(--tx);
+}
+
+.as-item[aria-current="page"] {
+  background: var(--bg);
+  color: var(--tx);
+}
+
+.app-sidebar[data-collapsed] .as-item {
+  justify-content: center;
+  padding: 0;
+}
+
+.as-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--wait);
+  color: var(--onacc);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+
+.app-sidebar[data-collapsed] .as-badge {
+  position: absolute;
+  top: 1px;
+  right: 6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.as-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 12px;
+  scrollbar-width: none;
+}
+
+.as-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.as-section {
+  display: flex;
+  align-items: center;
+  padding: 20px 4px 8px;
+}
+
+.as-section-title {
+  flex: 1 1 auto;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fnt);
+  text-align: left;
+}
+
+.as-section-title:hover {
+  color: var(--mut);
+  background: color-mix(in srgb, var(--elev) 50%, transparent);
+}
+
+.app-sidebar[data-collapsed] .as-section-title {
+  text-align: center;
+}
+
+.as-team,
+.as-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.as-agent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  transition: background-color var(--dur-1) ease;
+}
+
+.as-agent:hover {
+  background: color-mix(in srgb, var(--elev) 55%, transparent);
+}
+
+.as-agent[aria-current="true"] {
+  background: var(--bg);
+}
+
+.app-sidebar[data-collapsed] .as-agent {
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.as-av {
+  position: relative;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.agent-avatar {
+  display: block;
+  flex: 0 0 auto;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.as-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--fnt);
+  box-shadow: 0 0 0 2.5px var(--bar);
+}
+
+.as-dot[data-status="working"] {
+  background: var(--run);
+}
+
+.as-dot[data-status="waiting"] {
+  background: var(--wait);
+}
+
+.as-dot[data-status="running"],
+.as-dot[data-status="starting"] {
+  background: var(--acc);
+}
+
+.pulse {
+  animation: metis-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes metis-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.as-agent-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.as-agent-name {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.as-agent-sub {
+  font-size: 11.5px;
+  color: var(--fnt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-agent-sub[data-status="waiting"] {
+  color: var(--wait);
+}
+
+.as-resting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fnt);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.as-resting:hover {
+  background: color-mix(in srgb, var(--elev) 50%, transparent);
+  color: var(--mut);
+}
+
+.app-sidebar[data-collapsed] .as-resting {
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.as-resting-faces {
+  display: flex;
+  padding-left: 2px;
+}
+
+.as-resting-faces .agent-avatar {
+  box-shadow: 0 0 0 2px var(--bar);
+  opacity: 0.8;
+}
+
+.as-resting-faces .agent-avatar + .agent-avatar {
+  margin-left: -7px;
+}
+
+.as-project {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--mut);
+  text-align: left;
+  font-size: 13.5px;
+}
+
+.as-project:hover {
+  background: color-mix(in srgb, var(--elev) 55%, transparent);
+  color: var(--tx);
+}
+
+.as-project[aria-current="true"] {
+  background: var(--bg);
+  color: var(--tx);
+}
+
+.app-sidebar[data-collapsed] .as-project {
+  justify-content: center;
+  padding: 0;
+}
+
+.as-swatch {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 3px;
+  margin-left: 4px;
+}
+
+.app-sidebar[data-collapsed] .as-swatch {
+  margin: 0;
+  width: 11px;
+  height: 11px;
+}
+
+.as-ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-count {
+  font-size: 11.5px;
+  color: var(--fnt);
+}
+
+.as-foot {
+  flex: 0 0 auto;
+  padding: 12px;
+}
+
+.as-usage {
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--side);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.as-usage:hover {
+  background: color-mix(in srgb, var(--side) 70%, var(--elev));
+}
+
+.as-usage-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.as-usage-label {
+  width: 44px;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.as-usage-track {
+  flex: 1 1 auto;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--elev);
+  overflow: hidden;
+}
+
+.as-usage-track span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.as-usage-pct {
+  width: 32px;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--mut);
+}
+
+.as-usage-foot {
+  font-size: 11px;
+  color: var(--fnt);
+}
+
+.as-me {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0 0;
+}
+
+.app-sidebar[data-collapsed] .as-me {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.as-profile {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  text-align: left;
+}
+
+.as-profile:hover {
+  background: color-mix(in srgb, var(--elev) 50%, transparent);
+}
+
+.as-initials {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--elev);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mut);
+}
+
+/* A conexão com o núcleo, num ponto no canto das iniciais. */
+.as-initials::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--run);
+  box-shadow: 0 0 0 2px var(--bar);
+}
+
+.as-initials[data-connection="connecting"]::after {
+  background: var(--fnt);
+}
+
+.as-initials[data-connection="offline"]::after {
+  background: var(--err);
+}
+
+.as-me-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+}
+
+.as-version {
+  font-size: 10.5px;
+  color: var(--fnt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------------ cabeçalho de tela */
+
+/* O título de tela do protótipo: Bricolage Grotesque, 30 px. */
+.screen-title {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.screen-head {
+  flex: 0 0 auto;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px 6px 28px;
+}
+
+/* Fala da sprite em pixel (Pixelify Sans), com o rabinho em degraus. */
+.pixel-bubble {
+  font-family: var(--pixel);
+  font-size: 13px;
+  line-height: 1.25;
+  padding: 6px 9px 7px;
+  text-align: center;
+  background: var(--elev);
+  color: var(--tx);
+  clip-path: polygon(3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px), 0 3px, 3px 3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}

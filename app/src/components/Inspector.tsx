@@ -54,7 +54,7 @@ interface Props {
 }
 
 const TAB_ICON: Record<InspectorTab, [string, string]> = {
-  brain: ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", "Brain: precedentes, aprovações e tarefas"],
+  brain: [ICON.link, "Brain: precedentes, aprovações e tarefas"],
   changes: [ICON.branch, "Mudanças (git)"],
   files: [ICON.file, "Arquivos"],
   ports: [ICON.port, "Portas"],
@@ -285,7 +285,7 @@ function Ports({ sessions, onOpenUrl }: { sessions: Session[]; onOpenUrl: (url: 
                 aria-label={`Abrir localhost:${port} no navegador do Mac`}
                 onClick={() => void openExternal(`http://localhost:${port}`)}
               >
-                <Icon d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" size={13} strokeWidth={1.9} />
+                <Icon d={ICON.external} size={13} strokeWidth={1.9} />
               </button>
             </div>
           ))}
@@ -380,7 +380,7 @@ function BrainPanel(props: {
       {props.approvals.map((approval) => (
         <div key={approval.id} className="ins-approval" role="alertdialog" aria-label="Aprovação pendente">
           <span className="ins-approval-title">
-            <Icon d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" size={14} strokeWidth={2} /> Aprovação
+            <Icon d={ICON.shield} size={14} strokeWidth={2} /> Aprovação
           </span>
           <span className="small">
             <b>{approval.who}</b> quer usar <span className="mono">{approval.tool}</span> em {approval.account}: {approval.summary}

@@ -5,7 +5,8 @@ import { ICON, Icon } from "./icons";
 import { AgentSprite, spriteState } from "./components/AgentSprite";
 import type { BrainRequest } from "./components/BrainView";
 import { BrowserView, type WebInfo } from "./components/BrowserView";
-import { CoreVersionBanner, Ribbon, TitleBar } from "./components/Chrome";
+import { CoreVersionBanner } from "./components/Chrome";
+import { AppSidebar } from "./components/AppSidebar";
 import { Confirm } from "./components/Confirm";
 import { ApprovalCard } from "./components/ApprovalCard";
 import { usePomodoro } from "./lib/pomodoro";
@@ -184,7 +185,10 @@ export default function App() {
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const pomodoro = usePomodoro(harness.client, setPomodoroToast);
   const wt = useWorktrees(harness.client, harness.projects, harness.worktreesTick);
-  const [view, setView] = useState<View>("term");
+  // v1.9.0: a MÊTIS abre no Início (o protótipo aprovado); os terminais seguem montados por baixo.
+  const [view, setView] = useState<View>("today");
+  /** v1.9.0: pedido de abrir o formulário de agente novo (o + da Equipe na barra lateral). */
+  const [agentsRequest, setAgentsRequest] = useState<{ id: number; novo?: boolean } | null>(null);
   // Régua de desempenho (lib/perf.ts): a troca de tela começa a contar no render que a vê.
   const measuredView = useRef<View>(view);
   if (measuredView.current !== view) {
@@ -2141,14 +2145,23 @@ export default function App() {
 
   return (
     <div className="app" {...browserDrag}>
-      <TitleBar
-        theme={theme}
-        onCycleTheme={() => setTheme(allThemes[(allThemes.indexOf(theme) + 1) % allThemes.length])}
-        onPalette={() => setPalette("all")}
-        pomodoro={pomodoro.state.phase !== "idle" ? { label: pomodoro.label, phase: pomodoro.state.phase } : null}
-        onPomodoro={() => setView("study")}
+      <AppSidebar
+        view={view}
+        onView={setView}
+        client={harness.client}
+        agents={harness.agents}
+        sessions={tabs}
+        focusedId={focusedSession?.id ?? null}
+        projects={harness.projects}
+        sidebar={harness.sidebar}
+        currentProject={selected?.project ?? null}
+        usage={harness.usage}
+        accounts={harness.accounts}
+        connection={harness.connection}
+        badges={{ inicio: harness.inbox.unread, conectores: harness.approvals.length }}
         profile={profileName}
-        onProfile={() => (setSection("perfis"), setView("settings"))}
+        theme={theme}
+        pomodoro={pomodoro.state.phase !== "idle" ? { label: pomodoro.label, phase: pomodoro.state.phase } : null}
         bell={{
           items: harness.inbox.items,
           unread: harness.inbox.unread,
@@ -2159,10 +2172,34 @@ export default function App() {
           onMarkAllRead: harness.inbox.markAllRead,
           onClear: harness.inbox.clear,
         }}
+        onPalette={() => setPalette("all")}
+        onOpenSession={(id) => {
+          setView("term");
+          select(id);
+        }}
+        onNewAgent={() => {
+          setView("agents");
+          setAgentsRequest((last) => ({ id: (last?.id ?? 0) + 1, novo: true }));
+        }}
+        onProject={(project) => {
+          setView("term");
+          if (!project) return;
+          const main = wt.byProject[project.id]?.find((w) => w.main) ?? wt.byProject[project.id]?.[0];
+          setSelected({ project: project.id, path: main?.path ?? project.path });
+        }}
+        onOpenAccounts={() => {
+          setSection("contas");
+          setView("settings");
+        }}
+        onProfile={() => (setSection("perfis"), setView("settings"))}
+        onCycleTheme={() => setTheme(allThemes[(allThemes.indexOf(theme) + 1) % allThemes.length])}
+        onPomodoro={() => setView("study")}
       />
+      <div className="app-stage">
+      {/* Sem barra de título (v1.9.0): esta faixa fina no topo arrasta a janela. */}
+      <div className="drag-strip" data-tauri-drag-region aria-hidden="true" />
       {harness.coreVersion && harness.coreVersion !== __APP_VERSION__ && <CoreVersionBanner core={harness.coreVersion} open={openSessions} />}
       <div className="body">
-        <Ribbon view={view} onView={setView} />
         {view === "settings" && (
           <Settings
             section={section}
@@ -2237,6 +2274,7 @@ export default function App() {
             events={harness.agentEvents}
             tick={harness.routinesTick}
             onOpenSession={openFromAgents}
+            request={agentsRequest}
           />
         )}
         {view === "study" && (
@@ -2742,26 +2780,29 @@ export default function App() {
           </div>
         </main>
       </div>
-      <StatusBar
-        client={harness.client}
-        usage={harness.usage}
-        accounts={harness.accounts}
-        active={dockTarget}
-        connection={harness.connection}
-        onOpenAccounts={() => {
-          setSection("contas");
-          setView("settings");
-        }}
-        onOpenContext={() => {
-          setView("term");
-          setInspectorOpen(true);
-          setInspectorTab("context");
-        }}
-        onOpenResources={() => {
-          setSection("recursos");
-          setView("settings");
-        }}
-      />
+      {view === "term" && (
+        <StatusBar
+          client={harness.client}
+          usage={harness.usage}
+          accounts={harness.accounts}
+          active={dockTarget}
+          connection={harness.connection}
+          onOpenAccounts={() => {
+            setSection("contas");
+            setView("settings");
+          }}
+          onOpenContext={() => {
+            setView("term");
+            setInspectorOpen(true);
+            setInspectorTab("context");
+          }}
+          onOpenResources={() => {
+            setSection("recursos");
+            setView("settings");
+          }}
+        />
+      )}
+      </div>
       {projectDialog?.kind === "add" && (
         <AddProjectDialog client={harness.client} onClose={() => setProjectDialog(null)} onAddPath={addProjectPath} onAdded={projectAdded} onError={(message) => harness.setError(message)} />
       )}

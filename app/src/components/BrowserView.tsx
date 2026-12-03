@@ -284,7 +284,7 @@ export function BrowserView(props: Props) {
     >
       <div className="web-bar">
         <button type="button" className="icon-btn" title="Voltar (⌘[)" aria-label="Voltar" onClick={() => action("back")} disabled={!native}>
-          <Icon d="M15 6l-6 6 6 6" size={15} strokeWidth={2} />
+          <Icon d={ICON.collapse} size={15} strokeWidth={2} />
         </button>
         <button type="button" className="icon-btn" title="Avançar (⌘])" aria-label="Avançar" onClick={() => action("forward")} disabled={!native}>
           <Icon d={ICON.chevron} size={15} strokeWidth={2} />
@@ -356,14 +356,14 @@ export function BrowserView(props: Props) {
           disabled={!native}
           onClick={() => props.onDesign(!info?.design)}
         >
-          <Icon d="M4 4l7 16 2.5-6.5L20 11z" size={14} strokeWidth={1.9} />
+          <Icon d={ICON.cursor} size={14} strokeWidth={1.9} />
           <span>Design</span>
         </button>
         <button type="button" className="icon-btn" title="Inspetor (devtools)" aria-label="Abrir o inspetor" onClick={() => action("devtools")} disabled={!native}>
-          <Icon d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12" size={15} strokeWidth={1.9} />
+          <Icon d={ICON.code} size={15} strokeWidth={1.9} />
         </button>
         <button type="button" className="icon-btn" title="Abrir no navegador do Mac" aria-label="Abrir no navegador do Mac" onClick={() => void openExternal(normalizeUrl(url))}>
-          <Icon d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" size={14} strokeWidth={1.9} />
+          <Icon d={ICON.external} size={14} strokeWidth={1.9} />
         </button>
       </div>
       {info?.design && (
