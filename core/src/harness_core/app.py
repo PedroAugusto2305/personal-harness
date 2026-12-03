@@ -15,6 +15,7 @@ import time
 from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -55,6 +56,7 @@ from . import conversa
 from .kanban_auto import AutoError, AutoItem, AutoQueue, auto_prompt
 from .kanban_lote import LoteError, LoteManager
 from .kanban import Kanban, task_brief
+from .roadmap import ROLES, RoadmapError, Roadmaps, agent_prompt, objective_of
 from .task_log import TaskLog, TaskLogError
 from .clickup_rest import ClickupBoard, ClickupError
 from .vault import Vault, VaultError, link_target, split_frontmatter, write_atomic
@@ -145,6 +147,21 @@ class CloneProject(BaseModel):
 class CreateProject(BaseModel):
     nome: str = Field(min_length=1, max_length=80)
     pasta: str = Field(default="", max_length=1000)
+
+
+class NewBrainProject(BaseModel):
+    """v1.10.0: projeto novo pela aba Projetos: a nota no Brain com roadmap e kanban e, se pedir,
+    a pasta do código (um repositório novo na pasta de projetos da MÊTIS ou uma pasta que já existe)."""
+
+    nome: str = Field(min_length=1, max_length=80)
+    objetivo: str = Field(default="", max_length=600)
+    estagio: str = Field(default="ideia", max_length=20)
+    codigo: Literal["nenhum", "criar", "pasta"] = "nenhum"
+    pasta: str = Field(default="", max_length=1000)
+
+
+class RoadmapSection(BaseModel):
+    texto: str = Field(default="", max_length=40_000)
 
 
 class NewWorktree(BaseModel):
@@ -805,6 +822,7 @@ def create_app(
 
     suggestions = Suggestions(settings.home, brain, vault, judge=judge, publish=lambda event: manager.events.publish(event))
     kanban = Kanban(vault)
+    roadmaps = Roadmaps(vault)  # v1.10.0: o roadmap de cada projeto (aba Projetos)
     task_log = TaskLog(settings.home / "tarefas.db")  # v1.1: atividade, comentários e anexos das tarefas
     kanban.log = task_log
     connectors = ConnectorStore(settings.home, keychain or Keychain(keychain_service(settings.profile)), http)
@@ -2615,6 +2633,103 @@ def create_app(
             raise brain_fail(exc) from exc
         brain_changed(name)
         return project
+
+    # --- v1.10.0: aba Projetos (roadmap, projeto novo e agentes do projeto) -------------------
+
+    @app.get("/projetos", dependencies=[Depends(require_token)])
+    def projetos_list() -> list[dict]:
+        """Os projetos do Brain (os mesmos do kanban), com o objetivo e o estado do roadmap."""
+        out = []
+        for item in kanban.projects():
+            extra: dict = {"objetivo": "", "roadmap": {"existe": False, "preenchidas": 0}}
+            try:
+                note = vault.project(item["name"])
+                extra["objetivo"] = objective_of(note.body)
+                extra["roadmap"] = roadmaps.summary(item["name"])
+            except (VaultError, OSError):
+                pass
+            out.append({**item, **extra})
+        return out
+
+    @app.post("/projetos", dependencies=[Depends(require_token)], status_code=201)
+    async def projetos_create(body: NewBrainProject) -> dict:
+        try:
+            title = roadmaps.check_new(body.nome)
+            directory = ""
+            repo = None
+            if body.codigo == "criar":
+                path = await asyncio.to_thread(create_repo, title, settings.projects)
+                repo = projects.add(str(path), title)
+                directory = repo.path
+            elif body.codigo == "pasta":
+                folder = Path(body.pasta.strip()).expanduser()
+                if not body.pasta.strip() or not folder.is_dir():
+                    raise RoadmapError(f"pasta não encontrada: {body.pasta.strip() or '(vazia)'}")
+                directory = str(folder.resolve())
+                try:
+                    repo = projects.add(directory)
+                    directory = repo.path
+                except ProjectError:
+                    repo = None  # pasta sem git: vale só no diretorio: da nota
+            created = roadmaps.create_project(title, objetivo=body.objetivo, estagio=body.estagio, diretorio=directory)
+        except (RoadmapError, ProjectError, VaultError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if repo is not None:
+            projects_changed()
+        brain_changed(created["projeto"])
+        return {**created, "diretorio": directory, "repositorio": repo.__dict__ if repo else None}
+
+    @app.get("/projetos/agentes", dependencies=[Depends(require_token)])
+    def projetos_agents() -> list[dict]:
+        """Os papéis da aba e o agente da galeria escolhido para cada um (vazio ou sumido = nenhum)."""
+        chosen = manager.prefs.get().get("projetos_agentes") or {}
+        known = {a["id"] for a in agents.list()}
+        return [
+            {"papel": key, "nome": role["nome"], "faz": role["faz"], "agente": chosen.get(key, "") if chosen.get(key, "") in known else ""}
+            for key, role in ROLES.items()
+        ]
+
+    @app.get("/projetos/{name}/roadmap", dependencies=[Depends(require_token)])
+    def roadmap_get(name: str) -> dict:
+        try:
+            return roadmaps.get(name)
+        except VaultError as exc:
+            raise brain_fail(exc) from exc
+
+    @app.post("/projetos/{name}/roadmap", dependencies=[Depends(require_token)])
+    def roadmap_ensure(name: str) -> dict:
+        try:
+            data = roadmaps.ensure(name)
+        except (VaultError, OSError) as exc:
+            raise brain_fail(exc) from exc
+        brain_changed(name)
+        return data
+
+    @app.put("/projetos/{name}/roadmap/{secao}", dependencies=[Depends(require_token)])
+    def roadmap_section(name: str, secao: str, body: RoadmapSection) -> dict:
+        try:
+            data = roadmaps.save_section(name, secao, body.texto)
+        except (VaultError, OSError) as exc:
+            raise brain_fail(exc) from exc
+        brain_changed(name)
+        return data
+
+    @app.get("/projetos/{name}/pedido", dependencies=[Depends(require_token)])
+    def roadmap_request(name: str, papel: str) -> dict:
+        """O pedido de um agente da aba (gerente ou arquiteto) e a pasta onde ele abre. O roadmap
+        nasce aqui, se faltar: o agente precisa de uma nota para ler e escrever."""
+        try:
+            note = vault.project(name)
+            roadmaps.ensure(name)
+            path = roadmaps.path(name)
+            directory = note.meta.get("diretorio", "").strip()
+            folder = Path(directory).expanduser() if directory else None
+            cwd = str(folder) if folder and folder.is_dir() else str(vault.root)
+            text = agent_prompt(papel, note.name, path, note.path, str(folder) if folder and folder.is_dir() else "")
+        except (VaultError, OSError) as exc:
+            raise brain_fail(exc) from exc
+        brain_changed(name)
+        return {"texto": text, "pasta": cwd}
 
     @app.get("/kanban/tarefas", dependencies=[Depends(require_token)])
     def all_tasks() -> list[dict]:
