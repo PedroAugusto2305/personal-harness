@@ -36,7 +36,7 @@ import { setMenuActions, type MenuEntry } from "./lib/contextMenu";
 import { agentAction, agentJs, browser, describePick, normalizeUrl, onBrowserEvent, openExternal, type BrowserState, type DesignPick, type ForwardedKey } from "./lib/browser";
 import { applyAppearance, applyTheme, BUILTIN_THEMES, customOf, loadAppearance, nextZoom, saveAppearance, setCustomThemes, themeKey, themeLabel, type Appearance } from "./lib/appearance";
 import { appExecutable, CoreError, inTauri, onNativeNoticeClick, takePendingNotice, type NewSessionOptions } from "./lib/core";
-import { KIND_LABEL, STATUS_COLOR, fold, shortPath } from "./lib/format";
+import { KIND_LABEL, STATUS_COLOR, fold, movedKeys, movedPath, shortPath } from "./lib/format";
 import { tipoOf } from "./lib/agentType";
 import type { Notice } from "./lib/inbox";
 import { quotePaths, submit, terminals } from "./lib/terminals";
@@ -169,7 +169,7 @@ export default function App() {
   const [section, setSection] = useState<SettingsSection>("contas");
   const [folder, setFolder] = useState<string>(() => stored("harness.folder", "~"));
   const [selected, setSelected] = useState<Selected | null>(() => stored<Selected | null>("harness.selected", null));
-  /** v0.9.9: os diálogos de projeto no jeito do Orca. `back`: veio do Novo workspace e volta para ele. */
+  /** v0.9.9: os diálogos de projeto. `back`: veio do Novo workspace e volta para ele. */
   const [projectDialog, setProjectDialog] = useState<{ kind: "add"; back?: boolean } | { kind: "workspace"; project: string | null } | null>(null);
   const [theme, setTheme] = useState<ThemeName>(() => {
     // O tema do núcleo em uso fica guardado aqui também: a tela abre já com ele, antes da lista chegar.
@@ -297,6 +297,26 @@ export default function App() {
   useEffect(() => remember("harness.notes", notes), [notes]);
   useEffect(() => remember("harness.layouts", layouts), [layouts]);
   useEffect(() => remember("harness.recents", recents), [recents]);
+  // v1.9.0: depois de `metis projetos migrar`, o que a janela guardou pelo caminho antigo (notas de
+  // revisão, divisão da tela de cada worktree, pasta atual e recentes) passa para o caminho novo.
+  useEffect(() => {
+    const client = harness.client;
+    if (!client) return;
+    let alive = true;
+    client
+      .folders()
+      .then(({ migradas }) => {
+        if (!alive || !Object.keys(migradas).length) return;
+        setNotes((all) => movedKeys(all, migradas) ?? all);
+        setLayouts((all) => movedKeys(all, migradas) ?? all);
+        setFolder((current) => movedPath(current, migradas));
+        setRecents((list) => (list.some((p) => movedPath(p, migradas) !== p) ? [...new Set(list.map((p) => movedPath(p, migradas)))] : list));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [harness.client]);
   useEffect(() => {
     remember("harness.termTheme", termTheme);
     // O fundo em volta do terminal (a margem do term-host) acompanha o tema do terminal.

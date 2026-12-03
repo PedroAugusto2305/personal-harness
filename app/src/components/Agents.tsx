@@ -264,7 +264,6 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
               <div className="agent-hero-text">
                 <h1>{draft.name || "Novo agente"}</h1>
                 <p className="small">
-                  {current?.migrated?.startsWith("maestri:") && "Migrado do Maestri · "}
                   {current ? `~/.harness/agentes/${current.id}.md` : "vira um arquivo em ~/.harness/agentes/"}
                 </p>
                 {current && (

@@ -175,7 +175,7 @@
   white-space: nowrap;
 }
 
-/* v0.9.9: sem caixinha, ícones do tamanho dos do cabeçalho de Projetos (no jeito do Orca). */
+/* v0.9.9: sem caixinha, ícones do tamanho dos do cabeçalho de Projetos. */
 .side-new button {
   width: 28px;
   height: 28px;

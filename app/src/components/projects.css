@@ -1,4 +1,4 @@
-/* Adicionar projeto e Novo workspace (v0.9.9), no jeito dos diálogos do Orca. */
+/* Adicionar projeto e Novo workspace (v0.9.9). */
 
 .overlay.center {
   align-items: center;
@@ -492,7 +492,7 @@
   background: var(--onacc);
 }
 
-/* Cabeçalho de Projetos na barra lateral: os dois botões do Orca e o + em cada projeto. */
+/* Cabeçalho de Projetos na barra lateral: os dois botões e o + em cada projeto. */
 .tree-head .tree-actions {
   display: inline-flex;
   align-items: center;

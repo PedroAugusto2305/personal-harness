@@ -47,7 +47,7 @@ from .history import codex_rollout_for
 from .history import list_sessions as history_sessions
 from .system import Awake, list_skills, mac_notify, notifier, process_table, set_notifier, tree_usage, wants_awake
 from .prefs import PrefsError
-from . import barra, ghostty, github, system, themes, updates
+from . import barra, ghostty, github, pastas, system, themes, updates
 from . import app_themes, barra_lateral
 from .commands import CommandError, CommandStore, Keymap, UnknownCommand
 from .transcript import context_breakdown, last_messages
@@ -74,7 +74,7 @@ from .keychain import service_for as keychain_service
 from .browser_bridge import BrowserAnswer, BrowserBridge, BrowserHistory, BrowserProfiles, HistoryVisit, ImportBody, ProfileBody, ProfileError
 from .slack import MANIFEST, SlackError
 from .model_usage import ModelUsage
-from .projects import ProjectError, ProjectStore, clone_repo, create_repo, default_parent, find_repos
+from .projects import ProjectError, ProjectStore, clone_repo, create_repo, find_repos
 from .relay import install_cli_shim, install_relay
 from .routines import DAYS, Routine, RoutineError, RoutineStore, decide, next_slot, slot_on
 from .routines import PREFIX as ROUTINE_PREFIX, RoutineFlows
@@ -1057,7 +1057,9 @@ def create_app(
     app.state.engine = engine
     app.state.cli_homes = None  # None = ~/.claude e ~/.codex; os testes apontam para pastas temporárias
     conversa.set_attachments_root(settings.home / "anexos")  # v1.7.0: o que está lá é anexo da barra
-    app.state.model_usage = ModelUsage(manager.accounts.list, projects.list, settings.worktrees, lambda: app.state.cli_homes)
+    app.state.model_usage = ModelUsage(
+        manager.accounts.list, projects.list, settings.worktrees, lambda: app.state.cli_homes, lambda: pastas.load_record(settings.home)
+    )
     app.state.skills_downloads = None  # v0.9.8: None = ~/Downloads (exportar skill); os testes trocam
     app.state.skills_trash = None  # None = ~/.Trash (tirar skill)
     app.state.chrome_support = None  # None = ~/Library/Application Support (cookies do Chrome); os testes trocam
@@ -1753,16 +1755,22 @@ def create_app(
         projects_changed()
         return project.__dict__
 
-    # v0.9.9: o diálogo "Adicionar projeto" (repositórios do Mac, clonar, criar), no jeito do Orca.
+    # v0.9.9: o diálogo "Adicionar projeto" (repositórios do Mac, clonar, criar). v1.9.0: clonar e
+    # criar vão para a pasta de projetos da MÊTIS e as worktrees, para a pasta de worktrees dela.
     @app.get("/projects/sugestoes", dependencies=[Depends(require_token)])
     async def project_suggestions() -> dict:
         known = projects.list()
         found = await asyncio.to_thread(find_repos, known, settings.worktrees)
-        return {"repositorios": found, "pasta_padrao": str(default_parent(known))}
+        return {"repositorios": found, "pasta_padrao": str(settings.projects), "pasta_worktrees": str(settings.worktrees)}
+
+    @app.get("/pastas", dependencies=[Depends(require_token)])
+    def folders() -> dict:
+        """v1.9.0: as pastas da MÊTIS e o que mudou de lugar na migração (antigo → novo)."""
+        return {"projetos": str(settings.projects), "worktrees": str(settings.worktrees), "migradas": pastas.load_record(settings.home)}
 
     @app.post("/projects/clone", dependencies=[Depends(require_token)], status_code=201)
     async def clone_project(body: CloneProject) -> dict:
-        parent = Path(body.pasta).expanduser() if body.pasta.strip() else default_parent(projects.list())
+        parent = Path(body.pasta).expanduser() if body.pasta.strip() else settings.projects
         try:
             path = await asyncio.to_thread(clone_repo, body.url, parent)
             project = projects.add(str(path))
@@ -1773,7 +1781,7 @@ def create_app(
 
     @app.post("/projects/criar", dependencies=[Depends(require_token)], status_code=201)
     async def create_project(body: CreateProject) -> dict:
-        parent = Path(body.pasta).expanduser() if body.pasta.strip() else default_parent(projects.list())
+        parent = Path(body.pasta).expanduser() if body.pasta.strip() else settings.projects
         try:
             path = await asyncio.to_thread(create_repo, body.nome, parent)
             project = projects.add(str(path), body.nome.strip())

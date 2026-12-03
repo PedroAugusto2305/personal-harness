@@ -227,7 +227,7 @@ export function CreateDialog({ client, way, mcpAccounts, onWay, onClose, onPropo
                             className="af-input mono"
                             inputMode={p.tipo === "numero" ? "numeric" : undefined}
                             value={String(params[p.nome] ?? "")}
-                            placeholder={p.tipo === "pasta" ? "~/orca/workspaces/projeto/tarefa" : ""}
+                            placeholder={p.tipo === "pasta" ? "~/metis/worktrees/projeto/tarefa" : ""}
                             onChange={(event) => setParams({ ...params, [p.nome]: p.tipo === "numero" ? Number(event.target.value) || 0 : event.target.value })}
                           />
                         )}

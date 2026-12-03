@@ -3,7 +3,7 @@ import type { SessionKind } from "../types";
 
 /**
  * Ícone oficial de cada ferramenta (v0.9.9, pedido do Pedro): o do Claude (simple-icons, CC0) e
- * o da OpenAI para o Codex (o mesmo desenho que o Orca usa, MIT), no lugar dos símbolos ✻ e ◇.
+ * o da OpenAI para o Codex (o desenho oficial, MIT), no lugar dos símbolos ✻ e ◇.
  * O terminal comum segue como `>_`.
  */
 

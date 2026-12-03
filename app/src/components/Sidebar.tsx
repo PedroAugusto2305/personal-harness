@@ -35,7 +35,7 @@ interface Props {
   onLaunchAgent: (agent: Agent) => void;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
-  /** v0.9.9: os diálogos do Orca: adicionar projeto e novo workspace (⌘N). */
+  /** v0.9.9: os diálogos de projeto: adicionar projeto e novo workspace (⌘N). */
   onOpenAddProject: () => void;
   onNewWorkspace: (projectId?: string) => void;
   onRemoveProject: (project: Project) => void;
@@ -422,7 +422,7 @@ export function Sidebar(props: Props) {
         )}
         <div className="tree-head">
           <span className="section-title">Projetos</span>
-          {/* v0.9.9: os três juntos à direita, como no Orca. */}
+          {/* v0.9.9: os três juntos à direita. */}
           <span className="tree-actions">
             <button
               type="button"

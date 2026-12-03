@@ -1,6 +1,6 @@
 """Temas do Ghostty para o terminal da MÊTIS (v0.9.3).
 
-O Pedro usa no Orca o tema de terminal "Ghostty Default Style Dark", e este Mac nem tem o
+O Pedro usa o tema de terminal "Ghostty Default Style Dark", e este Mac nem tem o
 Ghostty: por isso o tema vem embutido aqui, escrito no próprio formato do Ghostty, e passa
 pelo mesmo leitor dos temas de fora. Com o Ghostty instalado, a MÊTIS também lista os temas
 dele (os do app e os do usuário) e o que o config dele usa; dá ainda para colar um tema.
@@ -21,7 +21,7 @@ MAX_BYTES = 200 * 1024
 
 BUILTIN: dict[str, str] = {
     BUILTIN_NAME: """\
-# O padrão escuro do Ghostty, como o Orca mostra.
+# O padrão escuro do Ghostty.
 background = #282c34
 foreground = #ffffff
 cursor-color = #ffffff

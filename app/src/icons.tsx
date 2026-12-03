@@ -33,7 +33,7 @@ export const ICON = {
   // v0.9.9: adicionar projeto (pasta com +) e clonar (seta para baixo numa bandeja).
   folderPlus: "M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM12 10v6M9 13h6",
   download: "M12 4v11M7 10l5 5 5-5M5 19h14",
-  // Controles deslizantes (filtro do cabeçalho de Projetos, como no Orca).
+  // Controles deslizantes (filtro do cabeçalho de Projetos).
   sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   file: "M6 3h8l5 5v13H6zM14 3v5h5",
   panel: "M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4v16",

@@ -27,6 +27,8 @@
                                        worktree nova (projeto por id ou nome); imprime pasta e branch
     metis worktree nova <projeto> [nome] --branch B
                                        abre um branch que já existe (local ou origin/…) numa worktree
+    metis projetos migrar [--aplicar]  traz para ~/metis os projetos e as worktrees da pasta antiga
+                                       (sem --aplicar, só mostra o plano; aplicar pede a MÊTIS desligada)
     metis agente <claude|codex|agente> [--pasta P] [--modelo M] [--esforco E] [--titulo T] [pedido ...]
                                        abre um agente num terminal da MÊTIS (pasta padrão: a atual)
     metis versao                       a versão em uso e se há uma nova (na MÊTIS instalada)
@@ -285,6 +287,77 @@ def _worktree_command(home, args) -> int:
     return 0
 
 
+def _core_running(home) -> bool:
+    """O núcleo deste perfil está de pé (o pid do runtime.json ainda existe)."""
+    try:
+        pid = int(json.loads((home / "runtime.json").read_text(encoding="utf-8"))["pid"])
+        os.kill(pid, 0)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return True
+
+
+def _projects_command(home, args) -> int:
+    """metis projetos migrar: sem --aplicar mostra o plano; com ele, move e troca os caminhos."""
+    from . import pastas
+    from .history import sources
+
+    settings = load_settings()
+    try:
+        items = json.loads((home / "projects.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        items = []
+    plan = pastas.build_plan(items if isinstance(items, list) else [], settings.projects, settings.worktrees)
+    report: dict = {"projetos": settings.projects.as_posix(), "worktrees": settings.worktrees.as_posix(), "plano": [], "problemas": plan.problems}
+    for project in plan.projects:
+        report["plano"].append({"projeto": project.name, "mover": [{"de": str(m.source), "para": str(m.target)} for m in project.moves]})
+    if not args.aplicar:
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False))
+            return 0
+        if plan.empty:
+            print("nada a migrar: nenhum projeto ou worktree da MÊTIS mora na pasta antiga.")
+        else:
+            print(f"projetos vão para {settings.projects} e worktrees para {settings.worktrees}:")
+            for item in report["plano"]:
+                print(f"\n{item['projeto']}")
+                for move in item["mover"]:
+                    print(f"  {move['de']}\n    → {move['para']}")
+            print("\npara aplicar: metis desligar e, num Terminal fora da MÊTIS, metis projetos migrar --aplicar")
+        for problem in plan.problems:
+            print(f"fica de fora: {problem}")
+        return 0
+    if _core_running(home):
+        print("a MÊTIS está ligada e os terminais dela têm as pastas abertas. Rode `metis desligar` e depois,", file=sys.stderr)
+        print("num Terminal fora da MÊTIS, `metis projetos migrar --aplicar`.", file=sys.stderr)
+        return 1
+    if plan.empty:
+        print("nada a migrar.")
+        return 0
+    claude_homes = [folder for cli, _account, folder in sources(AccountStore(home).list()) if cli == "claude"]
+    try:
+        done = pastas.apply(plan, home, settings.brain, claude_homes)
+    except pastas.MigrationError as exc:
+        print(f"nada foi movido: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps({**done, "problemas": plan.problems}, ensure_ascii=False))
+        return 1 if done["falhas"] else 0
+    for name in done["movidos"]:
+        print(f"movido: {name}")
+    for failure in done["falhas"]:
+        print(f"não movido: {failure}", file=sys.stderr)
+    for what, where in done["atualizados"].items():
+        print(f"caminhos trocados em {what}: {len(where)}")
+    for problem in plan.problems:
+        print(f"ficou de fora: {problem}")
+    for folder in done["recriar"]:
+        print(f"ambiente Python com o caminho antigo: rode `uv sync --reinstall` em {folder}")
+    if done["movidos"]:
+        print("pronto. Abra a MÊTIS: os projetos, as worktrees, as tarefas e o Brain já apontam para as pastas novas.")
+    return 1 if done["falhas"] else 0
+
+
 def _agent_command(home, args) -> int:
     """metis agente <claude|codex|nome-ou-id>: sessão nova na MÊTIS, com o pedido já entrando."""
     body: dict = {"cwd": os.path.abspath(os.path.expanduser(args.pasta or os.getcwd()))}
@@ -378,6 +451,9 @@ def main(argv: list[str] | None = None) -> int:
     start.add_argument("--branch", default="", help="abre um branch que já existe (local ou origin/…) em vez de criar um")
     start.add_argument("--commit", default="", help="branch novo com o nome, a partir deste commit")
     worktree.add_argument("--sem-env", action="store_true", help="não copia os .env do projeto")
+    folders = sub.add_parser("projetos", help="pastas dos projetos da MÊTIS")
+    folders.add_argument("acao", choices=("migrar",))
+    folders.add_argument("--aplicar", action="store_true", help="move de verdade (com a MÊTIS desligada)")
     agent = sub.add_parser("agente", help="abre o Claude, o Codex ou um agente da MÊTIS num terminal")
     agent.add_argument("alvo", help="claude, codex ou o nome (ou id) de um agente")
     agent.add_argument("pedido", nargs="*", help="o que pedir ao agente (opcional)")
@@ -448,6 +524,9 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError, KeyError) as exc:
             print(f"a MÊTIS não respondeu ({exc}). O app está aberto?", file=sys.stderr)
             return 1
+
+    if args.command == "projetos":
+        return _projects_command(home, args)
 
     if args.command == "desligar":
         try:

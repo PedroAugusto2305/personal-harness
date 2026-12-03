@@ -1,4 +1,4 @@
-"""v0.9.9: adicionar projeto no jeito do Orca: repositórios do Mac, clonar de uma URL, criar."""
+"""v0.9.9: adicionar projeto: repositórios do Mac, clonar de uma URL, criar."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from harness_core.app import create_app
-from harness_core.projects import ProjectError, clone_repo, create_repo, default_parent, find_repos, repo_name_from_url
+from harness_core.projects import ProjectError, clone_repo, create_repo, find_repos, repo_name_from_url
 
 from .conftest import TOKEN
 
@@ -34,9 +34,9 @@ def make_repo(path: Path) -> Path:
 def test_find_repos_skips_added_worktrees_and_deep_folders(tmp_path):
     home = tmp_path / "home"
     a = make_repo(home / "Documents" / "projetos" / "loja")
-    b = make_repo(home / "orca" / "projects" / "site")
+    b = make_repo(home / "metis" / "projetos" / "site")
     make_repo(home / "Documents" / "projetos" / "x" / "y" / "fundo")  # 3 níveis: fora
-    wt = home / "orca" / "workspaces"
+    wt = home / "metis" / "worktrees"
     worktree = wt / "site" / "tarefa"
     worktree.parent.mkdir(parents=True)
     subprocess.run(["git", "-C", str(b), "worktree", "add", "-q", "-b", "tarefa", str(worktree)], check=True)
@@ -45,13 +45,7 @@ def test_find_repos_skips_added_worktrees_and_deep_folders(tmp_path):
     paths = [f["path"] for f in found]
     assert str(a.resolve()) in paths
     assert str(b.resolve()) not in paths  # já é projeto
-    assert all("workspaces" not in p and "node_modules" not in p and "fundo" not in p for p in paths)
-
-
-def test_default_parent_follows_existing_projects(tmp_path):
-    assert default_parent([], home=tmp_path) == tmp_path / "Documents" / "projetos"
-    items = [{"path": "/x/projetos/a"}, {"path": "/x/projetos/b"}, {"path": "/y/c"}]
-    assert default_parent(items, home=tmp_path) == Path("/x/projetos")
+    assert all("worktrees" not in p and "node_modules" not in p and "fundo" not in p for p in paths)
 
 
 def test_repo_name_from_url():
@@ -107,11 +101,12 @@ def test_routes(settings, accounts, tmp_path, monkeypatch):
         assert cloned.status_code == 201 and cloned.json()["name"] == "blog"
         names = {p["name"] for p in client.get("/projects", headers=AUTH).json()}
         assert {"Caderno", "blog"} <= names
-        # Sem pasta: vai para onde os projetos já moram.
+        # v1.9.0: sem pasta, vai para a pasta de projetos da MÊTIS, não para onde os outros moram.
         again = client.post("/projects/criar", json={"nome": "Outro"}, headers=AUTH)
-        assert again.status_code == 201 and Path(again.json()["path"]).parent == (tmp_path / "p").resolve()
+        assert again.status_code == 201 and Path(again.json()["path"]).parent == settings.projects.resolve()
         bad = client.post("/projects/clone", json={"url": str(origin), "pasta": str(tmp_path / "p")}, headers=AUTH)
         assert bad.status_code == 400 and "já existe" in bad.json()["detail"]
         sug = client.get("/projects/sugestoes", headers=AUTH).json()
-        assert "pasta_padrao" in sug and isinstance(sug["repositorios"], list)
+        assert sug["pasta_padrao"] == str(settings.projects) and isinstance(sug["repositorios"], list)
+        assert sug["pasta_worktrees"] == str(settings.worktrees)
         assert client.get("/projects/sugestoes").status_code == 401

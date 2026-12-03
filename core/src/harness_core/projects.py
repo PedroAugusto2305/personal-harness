@@ -123,24 +123,13 @@ class ProjectStore:
         self._save(kept)
 
 
-# --- adicionar projeto, no jeito do Orca (v0.9.9) --------------------------------------------
+# --- adicionar projeto (v0.9.9) ---------------------------------------------------------------
 # O diálogo "Adicionar projeto" tem três caminhos: abrir uma pasta (com os repositórios que já
-# estão no Mac sugeridos), clonar de uma URL e criar um projeto novo.
+# estão no Mac sugeridos), clonar de uma URL e criar um projeto novo. Clonar e criar usam a pasta
+# de projetos da MÊTIS (`Settings.projects`, v1.9.0), a não ser que o diálogo diga outra.
 
 SKIP_SCAN = {"node_modules", "Library", "Applications", ".Trash", "Pictures", "Movies", "Music", "Downloads"}
-SCAN_ROOTS = ("orca/projects", "Documents/projetos", "Documents", "Developer", "Projects", "projects", "code", "src", "dev", "repos")
-
-
-def default_parent(projects: list[dict], home: Path | None = None) -> Path:
-    """Onde clonar ou criar: a pasta onde a maioria dos projetos já mora, senão ~/Documents/projetos."""
-    home = home or Path.home()
-    parents: dict[Path, int] = {}
-    for item in projects:
-        parent = Path(item["path"]).parent
-        parents[parent] = parents.get(parent, 0) + 1
-    if parents:
-        return max(parents, key=lambda p: (parents[p], len(str(p))))
-    return home / "Documents" / "projetos"
+SCAN_ROOTS = ("metis/projetos", "Documents/projetos", "Documents", "Developer", "Projects", "projects", "code", "src", "dev", "repos")
 
 
 def find_repos(known: list[dict], worktrees: Path, home: Path | None = None, depth: int = 2, limit: int = 40) -> list[dict]:

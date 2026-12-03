@@ -12,9 +12,11 @@ Núcleo da MÊTIS (antes Personal Harness). Roda em `127.0.0.1` e é dono dos te
 - `voice.py`: ditado com Whisper local (faster-whisper, modelo "small" em CPU).
 - `attachments.py`: anexos salvos em `~/.harness/anexos`.
 - `cli.py`: o comando `metis` (contas, switch, login, web, `brain` e `tarefa(s)`; `harness` segue como apelido).
-- `projects.py`: projetos (repositórios git) cadastrados; a lista começa vazia.
+- `projects.py`: projetos (repositórios git) cadastrados; a lista começa vazia. Clonar e criar usam `~/metis/projetos`.
+- `pastas.py`: as pastas da MÊTIS e `metis projetos migrar`, que traz da pasta antiga (`~/orca`) os repositórios e as worktrees, conserta o git (`git worktree repair`) e troca os caminhos guardados (lista de projetos, coluna Auto, `diretorio:` do Brain, agentes, automações, rotinas, histórico do Claude).
 - `gitops.py`: worktrees, status, diff, stage, commit, push e pull, sempre com o `git` da máquina e sem shell.
-- `agents.py`: agentes em arquivo (`~/.harness/agentes/*.md`), sprite e importação do Maestri.
+- `agents.py`: agentes em arquivo (`~/.harness/agentes/*.md`) e sprite.
+- `maestri.py`: isolamento do app antigo de agentes: as skills dele ficam desligadas nas sessões da MÊTIS e o agente importado e não migrado não aparece.
 - `ports.py`: portas em escuta dos processos de cada terminal (`ps` + `lsof`).
 - `files.py`: leitura de arquivos dentro da worktree, para o explorador e os visualizadores.
 - `sprites.py`: sprites dos agentes por prompt (`codex exec` com a ferramenta de imagem, estilo greco-romano obrigatório) e a pixelização em 48 × 48.
@@ -53,6 +55,6 @@ uv run pytest
 uv run harness contas        # contas e troca de conta pelo terminal
 ```
 
-Variáveis: `HARNESS_PORT`, `HARNESS_TOKEN` (gerado se faltar), `HARNESS_HOME` (padrão `~/.harness`), `HARNESS_VOICE_MODEL` (padrão `small`), `HARNESS_WORKTREES_DIR` (padrão `~/orca/workspaces`), `BRAIN_VAULT` (padrão `~/Documents/Brain`, a mesma do `brain.py`).
+Variáveis: `HARNESS_PORT`, `HARNESS_TOKEN` (gerado se faltar), `HARNESS_HOME` (padrão `~/.harness`), `HARNESS_VOICE_MODEL` (padrão `small`), `HARNESS_WORKTREES_DIR` (padrão `~/metis/worktrees`), `HARNESS_PROJECTS_DIR` (padrão `~/metis/projetos`), `BRAIN_VAULT` (padrão `~/Documents/Brain`, a mesma do `brain.py`).
 
 No Mac Intel o `onnxruntime` não tem mais wheel; o `pyproject.toml` o desliga, porque só serve ao filtro de silêncio do Whisper, que o Harness não usa.

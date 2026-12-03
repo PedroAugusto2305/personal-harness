@@ -6,6 +6,8 @@ OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de v
 
 ## O que já faz (v1.8.0)
 
+**Na 1.9.0:** a MÊTIS não depende mais do Orca nem do Maestri. Os projetos novos nascem em `~/metis/projetos` e as worktrees em `~/metis/worktrees`, e `metis projetos migrar` traz o que ainda mora em `~/orca` (primeiro mostra o plano; com `--aplicar`, e a MÊTIS desligada, move, conserta o git e troca os caminhos na lista de projetos, na coluna Auto, no `diretorio:` do Brain, nos agentes, nas automações e no histórico do Claude). Criar e abrir worktree é só pelo `git`, sem abrir o Orca.
+
 **Na 1.8.0:** o terminal não perde mais o texto enviado. A mensagem da barra é entregue pelo núcleo: espera o Claude ou o Codex terminar de abrir (antes, o texto mandado cedo era cortado ou ficava parado na caixa), espera o menu do agente fechar (antes, o Enter escolhia a opção marcada, como "No, exit" ou "Update now", e as letras viravam teclas do menu), vai uma por vez e só dá o Enter depois de a colagem inteira chegar. A ligação da janela com o terminal se refaz sozinha se cair, sem perder o que foi mandado, e a colagem continua certa em sessão longa.
 
 **Também na 1.8.0:** o clique com o botão direito abre o menu da MÊTIS, com as opções do que foi clicado e o atalho de cada uma: Recortar, Copiar, Colar e Selecionar tudo nos campos de texto; Copiar no texto selecionado; e menus próprios no terminal, na conversa, nas abas, nos cartões do kanban e na barra lateral (terminais, worktrees e projetos). Colar pelo menu é o mesmo que ⌘V (um print vira anexo). O menu do WebKit, com o "Recarregar" que recarregava a janela, só aparece com ⌥.

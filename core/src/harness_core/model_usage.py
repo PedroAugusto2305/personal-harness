@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from .history import sources
+from .pastas import translate
 
 # Prefixo do id → US$ por milhão de tokens: entrada, saída, leitura de cache.
 # Fonte: tabela de preços da API da Anthropic (2026-10). O prefixo mais longo vence.
@@ -255,11 +256,15 @@ class ModelUsage:
         projects: Callable[[], list[dict]],
         worktrees: Path,
         defaults: Callable[[], dict[str, Path] | None] = lambda: None,
+        moved: Callable[[], dict[str, str]] = lambda: {},
     ) -> None:
         self.accounts = accounts
         self.projects = projects
         self.worktrees = worktrees
         self.defaults = defaults
+        #: v1.9.0: pastas que mudaram de lugar (pastas.py), antigo → novo: o registro gravado
+        #: com o caminho antigo conta para o projeto que mora no novo.
+        self.moved = moved
         self._files: dict[str, tuple[float, int, list[Record]]] = {}
         self._lock = threading.Lock()
         self._report: dict[int, tuple[float, dict]] = {}
@@ -316,9 +321,10 @@ class ModelUsage:
 
     # --- relatório ---------------------------------------------------------------------------
 
-    def project_of(self, cwd: str, known: list[tuple[str, str]]) -> str:
+    def project_of(self, cwd: str, known: list[tuple[str, str]], moved: dict[str, str] | None = None) -> str:
         if not cwd:
             return "—"
+        cwd = translate(cwd, self.moved() if moved is None else moved)
         path = Path(cwd)
         try:
             rel = path.relative_to(self.worktrees)
@@ -333,9 +339,9 @@ class ModelUsage:
                 best, name = root, label
         if name:
             return name
-        # Pastas de agentes dentro do repositório (Maestri: `<repo>/.maestri/roles/<id>`; Claude:
-        # `<repo>/.claude/worktrees/<x>`) contam para o repositório; o andar do Maestri
-        # (`.maestri/floors/<repo>--<fase>`) conta para o repositório do andar.
+        # Pastas de agentes dentro do repositório (`<repo>/.claude/worktrees/<x>` e, nos registros
+        # antigos, `<repo>/.maestri/roles/<id>`) contam para o repositório; o andar dos registros
+        # antigos (`.maestri/floors/<repo>--<fase>`) conta para o repositório do andar.
         parts = path.parts
         for i, part in enumerate(parts):
             if part.startswith(".") and i > 1:
@@ -375,6 +381,7 @@ class ModelUsage:
         sessions: set[str] = set()
         no_price: set[str] = set()
         cwd_project: dict[str, str] = {}
+        moved = self.moved()
         for row in rows:
             if row.key:
                 if row.key in seen:
@@ -408,7 +415,7 @@ class ModelUsage:
                 totals[name] += value
             # Por projeto
             if row.cwd not in cwd_project:
-                cwd_project[row.cwd] = self.project_of(row.cwd, known)
+                cwd_project[row.cwd] = self.project_of(row.cwd, known, moved)
             project = by_project.setdefault(cwd_project[row.cwd], {"projeto": cwd_project[row.cwd], "custo": 0.0, "tokens": 0, "respostas": 0, "modelos": {}})
             project["custo"] += cost
             project["tokens"] += row.total

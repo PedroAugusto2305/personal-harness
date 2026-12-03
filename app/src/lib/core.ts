@@ -365,8 +365,13 @@ export class CoreClient {
   }
 
   /** v0.9.9: repositórios no Mac que ainda não são projetos, e onde clonar ou criar. */
-  projectSuggestions(): Promise<{ repositorios: { path: string; name: string; atualizado: number }[]; pasta_padrao: string }> {
+  projectSuggestions(): Promise<{ repositorios: { path: string; name: string; atualizado: number }[]; pasta_padrao: string; pasta_worktrees: string }> {
     return this.request("GET", "/projects/sugestoes");
+  }
+
+  /** v1.9.0: as pastas da MÊTIS (projetos e worktrees) e o que mudou de lugar na migração (antigo → novo). */
+  folders(): Promise<{ projetos: string; worktrees: string; migradas: Record<string, string> }> {
+    return this.request("GET", "/pastas");
   }
 
   cloneProject(url: string, pasta = ""): Promise<Project> {

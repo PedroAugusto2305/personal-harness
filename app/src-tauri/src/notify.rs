@@ -1,4 +1,4 @@
-//! Aviso nativo do macOS (v0.9.9, pedido do Pedro: "como o Orca"): a notificação sai pela
+//! Aviso nativo do macOS (v0.9.9, pedido do Pedro): a notificação sai pela
 //! Central de Notificações com o ícone e o nome da MÊTIS, em vez do `osascript` (que aparece
 //! como Editor de Scripts). Clicar no aviso traz a janela e abre o que ele avisou (a sessão, a
 //! aprovação ou a automação), pelo evento `metis-aviso`.

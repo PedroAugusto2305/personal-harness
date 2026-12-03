@@ -25,6 +25,8 @@ def settings(tmp_path: Path) -> Settings:
         port=free_port(),
         token=TOKEN,
         worktrees=tmp_path / "workspaces",
+        # v1.9.0: nem a pasta de projetos de verdade (clonar e criar sem pasta caem nela).
+        projects=tmp_path / "projetos",
         # Nunca o vault de verdade nos testes: um Brain vazio na pasta temporária.
         brain=tmp_path / "Brain",
         # Nem o .claude.json de verdade (pastas confiáveis do Claude).

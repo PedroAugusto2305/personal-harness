@@ -253,7 +253,7 @@ button:disabled {
   margin-top: auto;
 }
 
-/* Barra lateral de sessões (Orca). */
+/* Barra lateral de sessões. */
 .sidebar {
   width: 270px;
   flex: 0 0 270px;
@@ -1025,7 +1025,7 @@ select:focus {
   }
 }
 
-/* Barra de status (Orca + Obsidian). */
+/* Barra de status. */
 .statusbar {
   height: 28px;
   flex: 0 0 auto;

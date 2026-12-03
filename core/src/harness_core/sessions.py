@@ -27,8 +27,9 @@ from .prefs import Prefs, codex_trust_args, permission_args, trust_claude_folder
 from .model_usage import load_plan_usage, save_plan_usage
 from .statusline import parse_statusline
 
-# Variáveis que não podem vazar para os agentes. As do Orca fariam os hooks dele
-# reportarem as sessões do Harness. As do Claude Code são marcadores da sessão que
+# Variáveis que não podem vazar para os agentes. As ORCA_* (do app que a MÊTIS substituiu) ficam
+# de fora para os ganchos que ele deixou no ~/.claude/settings.json não acharem a quem avisar:
+# sem elas, cada gancho sai na hora, sem abrir nada nem esperar resposta. As do Claude Code são marcadores da sessão que
 # abriu o núcleo: marcam sessão aninhada (desliga o histórico) e uma delas é token.
 # Configuração do usuário (CLAUDE_CONFIG_DIR, ANTHROPIC_*, CLAUDE_CODE_USE_*) passa.
 BLOCKED_ENV_PREFIXES = ("ORCA_", "HARNESS_")

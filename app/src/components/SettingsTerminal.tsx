@@ -383,7 +383,7 @@ function ThemePreview({ colors }: { colors: TerminalColors }) {
 /**
  * Tema do terminal (v0.9.3): por padrão, as cores do tema da MÊTIS. Dá para usar um tema do
  * Ghostty (os do Ghostty.app e da sua pasta de temas, o do seu config, e o Ghostty Default
- * Style Dark, que é o do seu Orca e vem junto) ou colar um tema no formato do Ghostty.
+ * Style Dark, que vem junto) ou colar um tema no formato do Ghostty.
  */
 export function TerminalThemeCard({
   client,
@@ -466,7 +466,7 @@ export function TerminalThemeCard({
           <span className="small">
             {info?.config
               ? `Seu config: ${shortPath(info.config.arquivo)}${info.config.tema ? `, com o tema ${info.config.tema}` : ""}.`
-              : "O Ghostty não está neste Mac; a MÊTIS traz o Ghostty Default Style Dark, o tema do seu Orca."}
+              : "O Ghostty não está neste Mac; a MÊTIS traz o Ghostty Default Style Dark."}
           </span>
         </span>
         <select value={pick} disabled={!themes.length && !info?.temas.length} onChange={(event) => setPick(event.target.value)} aria-label="Tema importado">

@@ -1,6 +1,6 @@
 """Cota do plano do Codex, lida do `codex app-server` (JSON-RPC por stdin/stdout).
 
-É o mesmo caminho que o Orca usa: `initialize` e depois `account/rateLimits/read`.
+O caminho: `initialize` e depois `account/rateLimits/read`.
 Usa o login da própria CLI (não lê token) e não chama o modelo.
 """
 

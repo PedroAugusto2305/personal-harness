@@ -8,7 +8,7 @@ import { AgentSprite } from "./AgentSprite";
 import "./projects.css";
 
 /**
- * Projetos no jeito do Orca (v0.9.9, pedido do Pedro): o cabeçalho de Projetos tem "Adicionar
+ * Projetos (v0.9.9, pedido do Pedro): o cabeçalho de Projetos tem "Adicionar
  * projeto" e "Novo workspace" (⌘N), cada um num diálogo próprio, em vez do caminho digitado e
  * do formulário espremido na árvore.
  *
@@ -337,8 +337,22 @@ export function NewWorkspaceDialog({ client, projects, colors, agents, initialPr
   const [advanced, setAdvanced] = useState(false);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [worktreesRoot, setWorktreesRoot] = useState("~/metis/worktrees");
   const nameRef = useRef<HTMLInputElement>(null);
   useEscape(onClose);
+
+  // v1.9.0: a pasta das worktrees vem do núcleo (HARNESS_WORKTREES_DIR muda o padrão).
+  useEffect(() => {
+    if (!client) return;
+    let alive = true;
+    client
+      .folders()
+      .then((answer) => alive && setWorktreesRoot(shortPath(answer.worktrees)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [client]);
 
   const project = projects.find((p) => p.id === projectId) ?? null;
   const usable = agents.filter((a) => a.cli === "claude" || a.cli === "codex");
@@ -577,7 +591,7 @@ export function NewWorkspaceDialog({ client, projects, colors, agents, initialPr
               </label>
               <span className="small pd-muted">
                 {mode === "nova"
-                  ? `Branch novo com o nome do workspace, em ~/orca/workspaces/${folder}/.`
+                  ? `Branch novo com o nome do workspace, em ${worktreesRoot}/${folder}/.`
                   : mode === "branch"
                     ? "Abre o branch numa pasta própria (o do remoto vira um branch local que o acompanha)."
                     : "Branch novo com o nome do workspace, a partir do commit escolhido."}

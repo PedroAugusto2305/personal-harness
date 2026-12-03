@@ -8,8 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_PORT = 47830
-# Mesma pasta do Orca: durante a migração, os dois enxergam as mesmas worktrees.
-DEFAULT_WORKTREES = Path.home() / "orca" / "workspaces"
+# v1.9.0: as pastas da MÊTIS. Os projetos novos (clonar e criar) nascem em `projetos` e as
+# worktrees em `worktrees/<repo>/<nome>`; `metis projetos migrar` traz o que morava na pasta
+# antiga (pastas.py).
+DEFAULT_ROOT = Path.home() / "metis"
+DEFAULT_PROJECTS = DEFAULT_ROOT / "projetos"
+DEFAULT_WORKTREES = DEFAULT_ROOT / "worktrees"
 # O vault Obsidian do Pedro; BRAIN_VAULT é a mesma variável que o brain.py usa.
 DEFAULT_BRAIN = Path.home() / "Documents" / "Brain"
 # Onde o Claude Code guarda as pastas confiáveis da conta padrão (as outras contas usam
@@ -24,6 +28,7 @@ class Settings:
     port: int
     token: str
     worktrees: Path = DEFAULT_WORKTREES
+    projects: Path = DEFAULT_PROJECTS
     brain: Path = DEFAULT_BRAIN
     claude_json: Path = DEFAULT_CLAUDE_JSON
     #: v0.9.8: o perfil deste núcleo (HARNESS_PROFILE); "principal" é a ~/.harness de sempre.
@@ -59,6 +64,7 @@ def load_settings() -> Settings:
     port = int(os.environ.get("HARNESS_PORT") or (profile.porta if profile is not None and profile_id != profiles.MAIN_ID else DEFAULT_PORT))
     token = os.environ.get("HARNESS_TOKEN") or secrets.token_urlsafe(32)
     worktrees = Path(os.environ.get("HARNESS_WORKTREES_DIR") or DEFAULT_WORKTREES).expanduser()
+    projects = Path(os.environ.get("HARNESS_PROJECTS_DIR") or DEFAULT_PROJECTS).expanduser()
     # BRAIN_VAULT do ambiente vale por cima, como diz a docstring: o app já passa nele o Brain
     # do perfil, e o app de desenvolvimento e os testes passam um vault de mentira, que não
     # pode perder para o vault real gravado no registro. Sem ele, vale o do perfil ou o padrão.
@@ -74,6 +80,7 @@ def load_settings() -> Settings:
         port=port,
         token=token,
         worktrees=worktrees,
+        projects=projects,
         brain=brain,
         claude_json=claude_json,
         profile=profile_id,

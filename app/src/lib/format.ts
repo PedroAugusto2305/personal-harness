@@ -45,9 +45,30 @@ export function resetIn(epochSeconds: number | null | undefined, now = Date.now(
   return `${mins}m`;
 }
 
-/** /Users/pedro/orca/projects/x → ~/orca/projects/x */
+/** /Users/pedro/metis/projetos/x → ~/metis/projetos/x */
 export function shortPath(path: string): string {
   return path.replace(/^\/Users\/[^/]+/, "~");
+}
+
+/** v1.9.0: o caminho depois da migração das pastas (antigo → novo): troca o prefixo mais longo que servir. */
+export function movedPath(path: string, moved: Record<string, string>): string {
+  let best = "";
+  for (const old of Object.keys(moved)) {
+    if ((path === old || path.startsWith(`${old.replace(/\/$/, "")}/`)) && old.length > best.length) best = old;
+  }
+  return best ? moved[best] + path.slice(best.length) : path;
+}
+
+/** As chaves de um objeto guardado por caminho, levadas para o caminho novo; null se nada mudou. */
+export function movedKeys<T>(record: Record<string, T>, moved: Record<string, string>): Record<string, T> | null {
+  let changed = false;
+  const out: Record<string, T> = {};
+  for (const [key, value] of Object.entries(record)) {
+    const next = movedPath(key, moved);
+    if (next !== key) changed = true;
+    out[next] = next !== key && out[next] !== undefined ? out[next] : value;
+  }
+  return changed ? out : null;
 }
 
 export function money(value: number | null | undefined): string {

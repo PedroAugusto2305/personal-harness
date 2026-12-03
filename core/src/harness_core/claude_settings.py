@@ -2,7 +2,7 @@
 
 Passado na linha de comando, ele tem precedência sobre as configurações de usuário,
 então a statusline do Harness vale só nas sessões do Harness e o
-`~/.claude/settings.json` (usado também pelo Orca) fica intacto. As regras de permissão
+`~/.claude/settings.json` fica intacto. As regras de permissão
 dele somam às do usuário e do projeto (as negações da v1.6.0 não apagam o `allow` de ninguém).
 """
 
