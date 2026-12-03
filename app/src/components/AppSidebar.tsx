@@ -15,9 +15,10 @@ import "./shell.css";
  * os Projetos (que abrem os terminais naquele lugar), o uso dos planos, os avisos e os Ajustes.
  */
 
-type NavKey = "home" | "kanban" | "canvas" | "brain" | "bank" | "study" | "flow" | "plug";
+type NavKey = "home" | "map" | "kanban" | "canvas" | "brain" | "bank" | "study" | "flow" | "plug";
 const NAV: { key: NavKey; label: string; view: View }[] = [
   { key: "home", label: "Início", view: "today" },
+  { key: "map", label: "Projetos", view: "projects" },
   { key: "kanban", label: "Kanban", view: "kanban" },
   { key: "canvas", label: "Quadros", view: "boards" },
   { key: "brain", label: "Brain", view: "brain" },

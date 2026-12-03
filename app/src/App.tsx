@@ -18,6 +18,7 @@ import { warmMonaco } from "./lib/monaco";
 import type { NewWorkspaceRequest } from "./components/ProjectDialogs";
 import type { InspectorTab } from "./components/Inspector";
 import type { KanbanRequest } from "./components/KanbanView";
+import type { ProjetosRequest } from "./components/ProjetosView";
 import type { PaletteItem } from "./components/Palette";
 import type { SettingsSection } from "./components/Settings";
 import type { LinkTarget } from "./components/SettingsLook";
@@ -102,6 +103,7 @@ const StudyView = lazyView(() => import("./components/StudyView").then((m) => m.
 const ConnectorsView = lazyView(() => import("./components/ConnectorsView").then((m) => m.ConnectorsView), { tela: "connectors" });
 const AutomationsView = lazyView(() => import("./components/AutomationsView").then((m) => m.AutomationsView), { tela: "automations" });
 const BoardsView = lazyView(() => import("./components/BoardsView").then((m) => m.BoardsView), { tela: "boards" });
+const ProjetosView = lazyView(() => import("./components/ProjetosView").then((m) => m.ProjetosView), { tela: "projects" });
 // Partes da tela de terminais que só aparecem quando pedidas: carregam sem o "Abrindo…".
 const DocView = lazyView(() => import("./components/DocView").then((m) => m.DocView), { fallback: null });
 const Inspector = lazyView(() => import("./components/Inspector").then((m) => m.Inspector), { fallback: null });
@@ -111,7 +113,7 @@ const AddProjectDialog = lazyView(() => import("./components/ProjectDialogs").th
 const NewWorkspaceDialog = lazyView(() => import("./components/ProjectDialogs").then((m) => m.NewWorkspaceDialog), { fallback: null });
 
 /** Ordem do carregamento antecipado: o mais usado primeiro. */
-const PRELOAD = [Palette, DocView, Inspector, KanbanView, TodayView, BrainView, Settings, Agents, StudyView, ConnectorsView, AutomationsView, BoardsView, HistoryPanel, AddProjectDialog, NewWorkspaceDialog].map((view) => view.preload);
+const PRELOAD = [Palette, DocView, Inspector, KanbanView, TodayView, BrainView, Settings, Agents, StudyView, ConnectorsView, AutomationsView, BoardsView, ProjetosView, HistoryPanel, AddProjectDialog, NewWorkspaceDialog].map((view) => view.preload);
 
 function stored<T>(key: string, fallback: T): T {
   try {
@@ -270,6 +272,7 @@ export default function App() {
   /** Pedidos para as telas do Brain e do kanban (abrir nota, buscar, abrir tarefas de um projeto). */
   const [brainRequest, setBrainRequest] = useState<BrainRequest | null>(null);
   const [kanbanRequest, setKanbanRequest] = useState<KanbanRequest | null>(null);
+  const [projetosRequest, setProjetosRequest] = useState<ProjetosRequest | null>(null);
   const [boardNames, setBoardNames] = useState<string[]>([]);
   const [urlFocusTick, setUrlFocusTick] = useState(0);
   /** v0.9.2: o menu do sino e o painel "Retomar uma conversa". */
@@ -999,6 +1002,24 @@ export default function App() {
   const openTasks = (project?: string) => {
     setView("kanban");
     setKanbanRequest((last) => ({ id: (last?.id ?? 0) + 1, project }));
+  };
+
+  /** v1.10.0: a aba Projetos, num projeto ou no "Novo projeto". */
+  const openProjetos = (target: { project?: string; novo?: boolean } = {}) => {
+    setView("projects");
+    setProjetosRequest((last) => ({ id: (last?.id ?? 0) + 1, ...target }));
+  };
+
+  /** v1.10.0: um agente de apoio do projeto (gerente, arquiteto) aberto na pasta, com o pedido na
+   *  barra de entrada para o Pedro revisar e mandar (como o Executar agora do kanban). */
+  const runProjectAgent = async (agent: Agent, texto: string, pasta: string, project: string) => {
+    setView("term");
+    const session = await create(agent.cli === "outra" ? "shell" : agent.cli, { agent: agent.id, cwd: pasta });
+    if (!session) return;
+    await whenReady(session.id);
+    setDockOverride(session.id);
+    window.setTimeout(() => dock.current?.insert(texto), 50);
+    setToast(`${agent.name} aberto para o projeto ${project}. O pedido está na barra de entrada: revise e mande.`);
   };
 
   /** Cartão do kanban → o repositório do projeto na barra lateral (ou um terminal na pasta, se não for git). */
@@ -1779,6 +1800,7 @@ export default function App() {
     { id: "term", label: "Terminais" },
     { id: "today", label: "Hoje", hint: "rotinas, em andamento, aprovações" },
     { id: "brain", label: "Brain" },
+    { id: "projects", label: "Projetos", hint: "roadmap, kanban e agentes de cada projeto" },
     { id: "kanban", label: "Kanban de projetos" },
     { id: "boards", label: "Quadros" },
     { id: "automations", label: "Automações" },
@@ -2006,6 +2028,8 @@ export default function App() {
           { id: "automations", group: "Automações", label: "Automações", hint: "passos ligados: ferramentas, agentes, condições e aprovações", run: () => setView("automations") },
           { id: "brain-search", group: "Brain", label: "Buscar no Brain", hint: "decisões, incidentes, aprendizados, notas", run: () => openNote({ query: "" }) },
           { id: "kanban", group: "Brain", label: "Kanban de projetos", run: () => openTasks() },
+          { id: "projetos", group: "Brain", label: "Projetos", hint: "roadmap, kanban e agentes de cada projeto", run: () => openProjetos() },
+          { id: "projeto-novo", group: "Brain", label: "Novo projeto", hint: "nasce no Brain com roadmap e kanban", run: () => openProjetos({ novo: true }) },
           { id: "boards", group: "Brain", label: "Quadros", hint: "quadro livre por projeto, o .canvas que abre no Obsidian", run: () => setView("boards") },
           ...(contextPlace ? [{ id: "brain-panel", group: "Brain", label: "Precedentes desta worktree", hint: "painel da worktree → Brain", run: () => (setInspectorOpen(true), setInspectorTab("brain")) }] : []),
           { id: "agents", group: "Ajustes", label: "Agentes", run: () => setView("agents") },
@@ -2407,6 +2431,20 @@ export default function App() {
             onStart={harness.create}
           />
         )}
+        {view === "projects" && (
+          <ProjetosView
+            client={harness.client}
+            tick={harness.brainTick}
+            agents={harness.agents}
+            request={projetosRequest}
+            onOpenNote={(target) => openNote(target)}
+            onOpenTasks={(project) => openTasks(project)}
+            onOpenTerminals={(project) => void openBoardProject(project)}
+            onRunAgent={(agent, texto, pasta, project) => void runProjectAgent(agent, texto, pasta, project)}
+            onOpenAgents={() => setView("agents")}
+            onError={setToast}
+          />
+        )}
         {view === "kanban" && (
           <KanbanView
             client={harness.client}
@@ -2804,7 +2842,14 @@ export default function App() {
       )}
       </div>
       {projectDialog?.kind === "add" && (
-        <AddProjectDialog client={harness.client} onClose={() => setProjectDialog(null)} onAddPath={addProjectPath} onAdded={projectAdded} onError={(message) => harness.setError(message)} />
+        <AddProjectDialog
+          client={harness.client}
+          onClose={() => setProjectDialog(null)}
+          onAddPath={addProjectPath}
+          onAdded={projectAdded}
+          onError={(message) => harness.setError(message)}
+          onBrainProject={() => (setProjectDialog(null), openProjetos({ novo: true }))}
+        />
       )}
       {projectDialog?.kind === "workspace" && (
         <NewWorkspaceDialog

@@ -65,6 +65,8 @@ DEFAULTS: dict[str, Any] = {
     "estudo_caderno": {"id": "", "titulo": ""},
     # v1.3.0: o agente da galeria conectado à aba de Estudo (vazio = nenhum; o Pedro conecta o que criar).
     "estudo_agente": "",
+    # v1.10.0: o agente da galeria que faz cada papel na aba Projetos (vazio = nenhum).
+    "projetos_agentes": {"gerente": "gerente-de-projetos", "arquiteto": "dedalo"},
 }
 
 
@@ -85,6 +87,8 @@ class Prefs:
             saved = {}
         data = {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
         data["avisos"] = {**DEFAULTS["avisos"], **(saved.get("avisos") or {})}
+        saved_roles = saved.get("projetos_agentes") if isinstance(saved.get("projetos_agentes"), dict) else {}
+        data["projetos_agentes"] = {**DEFAULTS["projetos_agentes"], **{k: v for k, v in saved_roles.items() if k in DEFAULTS["projetos_agentes"]}}
         return data
 
     def update(self, changes: dict) -> dict:
@@ -133,6 +137,18 @@ class Prefs:
                     value = str(value or "").strip()
                     if value and not AGENT_ID.match(value):
                         raise PrefsError("id de agente inválido")
+                if key == "projetos_agentes":
+                    if not isinstance(value, dict):
+                        raise PrefsError("os agentes dos projetos são {papel: id do agente}")
+                    roles = dict(data["projetos_agentes"])
+                    for role, agent in value.items():
+                        if role not in DEFAULTS["projetos_agentes"]:
+                            raise PrefsError(f"papel desconhecido: {role}")
+                        agent = str(agent or "").strip()
+                        if agent and not AGENT_ID.match(agent):
+                            raise PrefsError("id de agente inválido")
+                        roles[role] = agent
+                    value = roles
                 if key == "estudo_projeto":
                     if not isinstance(value, str) or not value.strip() or len(value) > 120:
                         raise PrefsError("o projeto de estudo é o nome de um projeto do Brain")

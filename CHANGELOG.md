@@ -2,6 +2,18 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## Próxima versão (ainda sem número) · a aba Projetos, com roadmap e projeto novo
+
+### A aba Projetos
+
+A tarefa do kanban (id 806ad96e) pediu um lugar próprio para o roadmap de cada projeto, ligado ao kanban e ao projeto, de onde sempre parte a criação de um projeto novo e onde os agentes de apoio entram.
+
+- **Aba Projetos** na barra lateral (e no ⌘K, com "Novo projeto"): os projetos do Brain por estágio, com filtro, e o projeto aberto com o objetivo, o estágio, as tarefas do kanban por coluna e os botões para o kanban do projeto (já filtrado nele), a nota no Brain e os terminais na pasta do código.
+- **Roadmap** com quatro seções editáveis na própria aba: Anotações, Documentação, Próximos passos e Ideias, em Markdown com `[[links]]`. Mora numa nota própria na pasta do projeto, `01-PROJETOS/<Projeto>/Roadmap de <Projeto>.md` (`tipo: roadmap`), ligada à nota do projeto em Recursos. Gravar troca só a seção editada, então o que for escrito no Obsidian em outra seção (ou numa seção a mais) fica; um `##` dentro do texto vira `###` para não cortar a seção. Projeto que já existe não muda nada até a primeira seção ser escrita (ou o "criar agora").
+- **Projeto novo** pela aba: nome, objetivo, estágio e o código (só no Brain, um repositório novo na pasta de projetos da MÊTIS ou uma pasta que já existe). Nasce a pasta no Brain com a nota pelo modelo do vault (`_templates/T-projeto.md`), o roadmap ligado e o kanban (a seção Próximas ações, vazia, sem o `- [ ]` em branco do modelo); com código, o repositório entra nos Projetos da barra e no `diretorio:` da nota. O "Criar um projeto novo" do Adicionar projeto leva para cá; a pasta só com git continua lá, como "Só uma pasta com git".
+- **Agentes do projeto:** o gerente de projetos (propõe quais próximos passos e ideias viram tarefa e só lança as que você aprovar) e o arquiteto de sistemas (escreve a Documentação com o desenho do sistema e as decisões em aberto). Cada papel usa um agente da galeria, escolhido no cartão do papel (o padrão é o Gerente de Projetos e o Dédalo, guardado em `projetos_agentes` nos ajustes). O Acionar abre o agente na pasta do código (ou no Brain, sem pasta), com o pedido na barra de entrada para você revisar e mandar.
+- **O kanban não mudou:** as tarefas continuam na seção Próximas ações da nota do projeto, e os projetos e kanbans de antes funcionam como antes.
+
 ## v1.9.0 · a interface nova, a MÊTIS sem o Orca e o Maestri, e o lote na coluna Auto
 
 A 1.9.0 junta três tarefas do kanban feitas em paralelo, cada uma na sua worktree a partir da 1.8.0, num lançamento só.

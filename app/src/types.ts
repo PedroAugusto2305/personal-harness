@@ -268,7 +268,7 @@ export type Connection = "connecting" | "online" | "offline";
 /** Os três da MÊTIS ou um tema do núcleo (v0.9.8): "tema:<id>". */
 export type ThemeName = "dracula" | "grafite" | "claro" | `tema:${string}`;
 
-export type View = "term" | "agents" | "settings" | "brain" | "kanban" | "connectors" | "today" | "study" | "automations" | "boards";
+export type View = "term" | "agents" | "settings" | "brain" | "kanban" | "connectors" | "today" | "study" | "automations" | "boards" | "projects";
 
 // --- Rotinas e Hoje (v0.7) ---------------------------------------------------------------
 
@@ -658,6 +658,53 @@ export interface BoardProject {
   next: string[];
   records: { decisoes: number; incidentes: number; entregas: number; aprendizados: number };
   proposals: number;
+}
+
+/** v1.10.0: um projeto na aba Projetos: o do kanban, com o objetivo e o estado do roadmap. */
+export interface ProjetoItem extends BoardProject {
+  objetivo: string;
+  roadmap: { existe: boolean; preenchidas: number };
+}
+
+export type RoadmapKey = "anotacoes" | "documentacao" | "proximos" | "ideias";
+
+export interface Roadmap {
+  projeto: string;
+  titulo: string;
+  /** Caminho no vault (relativo). */
+  caminho: string;
+  existe: boolean;
+  atualizado: string;
+  secoes: { chave: RoadmapKey; titulo: string; dica: string; texto: string }[];
+  /** A nota do projeto, relativa ao vault. */
+  nota: string;
+}
+
+export type ProjetoPapel = "gerente" | "arquiteto";
+
+export interface ProjetoAgente {
+  papel: ProjetoPapel;
+  nome: string;
+  faz: string;
+  /** Id do agente da galeria que faz o papel ("" = nenhum). */
+  agente: string;
+}
+
+export interface NovoProjeto {
+  nome: string;
+  objetivo?: string;
+  estagio?: Stage;
+  /** nenhum: só no Brain; criar: repositório novo na pasta de projetos; pasta: uma pasta que já existe. */
+  codigo?: "nenhum" | "criar" | "pasta";
+  pasta?: string;
+}
+
+export interface ProjetoCriado {
+  projeto: string;
+  nota: string;
+  roadmap: string;
+  diretorio: string;
+  repositorio: Project | null;
 }
 
 export interface KanbanTask {
@@ -1175,6 +1222,8 @@ export interface Prefs {
   hibernar_min?: number;
   /** v1.2.0: o painel do Claude e do Codex abre na conversa ou no terminal. */
   vista_agente?: "conversa" | "terminal";
+  /** v1.10.0: o agente da galeria de cada papel da aba Projetos. */
+  projetos_agentes?: Partial<Record<ProjetoPapel, string>>;
 }
 
 export interface HistoryItem {
