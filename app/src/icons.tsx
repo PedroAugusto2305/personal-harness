@@ -126,6 +126,13 @@ export const ICON_FILL: Partial<Record<keyof typeof ICON, string>> = {
 
 const PHOSPHOR = new Set<string>([...Object.values(ICON), ...Object.values(ICON_FILL)]);
 
+/** Ícone Phosphor que só uma tela usa: `const MEU = { x: ph("M…") }` e depois `<Icon d={MEU.x} />`.
+ *  O `d` vem de @phosphor-icons/core/assets/regular/<nome>.svg (ou fill, bold). */
+export function ph(d: string): string {
+  PHOSPHOR.add(d);
+  return d;
+}
+
 /** Um ícone. `d` é uma chave de ICON (o desenho Phosphor) ou, nos poucos lugares que ainda têm
  *  desenho próprio, um caminho de traço numa caixa de 24. `strokeWidth` só vale para esses. */
 export function Icon({ d, size = 18, strokeWidth = 1.7 }: { d: string; size?: number; strokeWidth?: number }) {

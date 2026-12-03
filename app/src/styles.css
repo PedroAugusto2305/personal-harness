@@ -31,6 +31,9 @@
   --warn: #ff79c6;
   --err: #ff5555;
   --sel: #44475a;
+  /* v1.9.0: concluído (só ponto e texto, nunca botão) e o fio mais fino entre áreas. */
+  --ok: #7ee2a8;
+  --hair: color-mix(in srgb, var(--line) 55%, var(--bar));
   /* Nuvens do grafo do Brain, por área (DESIGN.md). */
   --g-carreira: #a9b87c;
   --g-trabalho: #6db3c2;
@@ -60,6 +63,9 @@
   --warn: #ffa198;
   --err: #ff7b72;
   --sel: #34343b;
+  /* v1.9.0: concluído (só ponto e texto, nunca botão) e o fio mais fino entre áreas. */
+  --ok: #7ee2a8;
+  --hair: color-mix(in srgb, var(--line) 55%, var(--bar));
   /* Nuvens do grafo do Brain, por área (DESIGN.md). */
   --g-carreira: #a3b07a;
   --g-trabalho: #6fb0bd;
@@ -89,6 +95,9 @@
   --warn: #c2307a;
   --err: #d03030;
   --sel: #e3e6f0;
+  /* v1.9.0: concluído (só ponto e texto, nunca botão) e o fio mais fino entre áreas. */
+  --ok: #1f8a55;
+  --hair: color-mix(in srgb, var(--line) 55%, var(--bar));
   /* Nuvens do grafo do Brain, por área (DESIGN.md). */
   --g-carreira: #6b7a2c;
   --g-trabalho: #1d7487;
