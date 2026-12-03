@@ -41,7 +41,7 @@
   --z-popover: 1100; /* listas de seleção e popovers da base (acima dos diálogos) */
   --z-tooltip: 1200; /* dicas: acima de tudo */
 
-  /* Movimento: rápido e sem enfeite. 140 ms é o do Orca. */
+  /* Movimento: rápido e sem enfeite. */
   --dur-1: 90ms; /* hover, cor */
   --dur-2: 140ms; /* abrir e fechar, deslizar */
   --dur-3: 200ms; /* entrada de diálogo */

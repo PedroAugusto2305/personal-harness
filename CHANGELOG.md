@@ -42,7 +42,7 @@ A tarefa do kanban (id 19ce8b79) pediu a MÊTIS independente do Orca e do Maestr
 - **Um lote por projeto de cada vez**, para dois orquestradores não levarem ao mesmo main. Se o núcleo reiniciar no meio, o lote fica em "esperando você" (o orquestrador e as tarefas que rodavam fecharam junto).
 - **Comando `metis lote`:** `ver [id]`, `marcar <lote> <tarefa> integrada|conflito --nota "…"` e `concluir <lote>`, usados pelo orquestrador. O orquestrador não hiberna.
 - **O que continua igual:** a tarefa única no Auto (arrastar para a coluna ou o ⚡), a criação de cada worktree, o limite "N por vez" da fila comum.
-- **No Kanban novo:** o botão de lote fica no cabeçalho da coluna Auto, ao lado do "N por vez"; na escolha, a caixa de marcar aparece antes do ponto do projeto; e o estado da tarefa no lote ("lote · integrada", "com conflito"…) vai na linha de andamento do pé do cartão, que abre o terminal dela.
+- **No Kanban novo:** o botão de lote fica no cabeçalho da coluna Auto, ao lado do "N por vez"; na escolha, a caixa de marcar aparece antes do ponto do projeto; e o estado da tarefa no lote ("lote · integrada", "com conflito"…) vai na linha de andamento do pé do cartão, que abre o terminal dela; a janela "Rodar em lote" é um diálogo da base nova, como a do "Rodar sozinha".
 
 ## v1.8.0 · terminal estável, menu de contexto e planos de estudo com o agente
 

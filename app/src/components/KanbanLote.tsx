@@ -4,6 +4,8 @@ import type { CoreClient } from "../lib/core";
 import type { Agent, AutoSettings, BoardTask, Lote, LoteNovo, LoteTarefaEstado } from "../types";
 import { ProjectChip } from "./KanbanParts";
 import { MODELS, RunSettingsPanel, saveRunSettings, useRunSettings } from "./KanbanRun";
+import { Modal } from "../ui/Modal";
+import { Select } from "../ui/Select";
 
 /**
  * v1.9.0: lote da coluna Auto. Várias tarefas de um projeto rodam ao mesmo tempo, cada uma na
@@ -55,11 +57,9 @@ export function LoteDialog(props: {
   // No lote, cada tarefa roda numa worktree (o orquestrador integra pelos branches).
   const settings: AutoSettings = { ...run.settings, onde: "worktree" };
   return (
-    <div className="kb2-modal-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !props.busy && props.onCancel()}>
+    <Modal label="Rodar em lote" className="kb2-modal kb2-lote-modal" dismissable={!props.busy} escape={false} onClose={() => !props.busy && props.onCancel()}>
       <form
-        className="kb2-modal kb2-lote-modal"
-        role="dialog"
-        aria-label="Rodar em lote"
+        className="kb2-modal-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (props.busy) return;
@@ -92,27 +92,26 @@ export function LoteDialog(props: {
           <div className="kb2-fields">
             <label className="wide">
               <span>Integração</span>
-              <select value={estrategia} onChange={(e) => setEstrategia(e.target.value as LoteNovo["estrategia"])}>
+              <Select value={estrategia} onChange={(choice) => setEstrategia(choice as LoteNovo["estrategia"])}>
                 <option value="ao-terminar">À medida que cada uma termina (o conflito aparece cedo)</option>
                 <option value="no-fim">Só quando todas terminarem, na ordem acima</option>
-              </select>
+              </Select>
             </label>
             <label>
               <span>Ao mesmo tempo</span>
-              <select value={paralelo} onChange={(e) => setParalelo(Number(e.target.value))}>
+              <Select value={paralelo} onChange={(choice) => setParalelo(Number(choice))}>
                 {[1, 2, 3, 4].filter((n) => n <= props.tasks.length).map((n) => (
                   <option key={n} value={n}>
                     {n} por vez
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>Orquestrador</span>
-              <select
+              <Select
                 value={orq.agente ? `a:${orq.agente}` : orq.cli}
-                onChange={(e) => {
-                  const value = e.target.value;
+                onChange={(value) => {
                   if (value.startsWith("a:")) {
                     const agent = props.agents.find((a) => a.id === value.slice(2));
                     setOrq({ ...orq, agente: value.slice(2), cli: agent?.cli === "codex" ? "codex" : "claude", modelo: "" });
@@ -128,23 +127,23 @@ export function LoteDialog(props: {
                       {a.name}
                     </option>
                   ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>Modelo do orquestrador</span>
-              <select value={orq.modelo} onChange={(e) => setOrq({ ...orq, modelo: e.target.value })}>
+              <Select value={orq.modelo} onChange={(choice) => setOrq({ ...orq, modelo: choice })}>
                 {MODELS[orq.cli].map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
         </div>
         <div className="kb2-modal-box">
           <button type="button" className="kb2-modal-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            <Icon d={open ? ICON.down : ICON.chevron} size={12} /> Agente das tarefas
+            <Icon d={open ? ICON.caretDown : ICON.chevron} size={12} /> Agente das tarefas
           </button>
           {open && <RunSettingsPanel settings={settings} onChange={run.setSettings} agents={props.agents} client={props.client} />}
         </div>
@@ -157,7 +156,7 @@ export function LoteDialog(props: {
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 
