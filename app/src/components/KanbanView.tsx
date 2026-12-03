@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useCardDrag } from "../lib/cardDrag";
 import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
@@ -22,10 +22,13 @@ import type {
   Stage,
   TaskState,
 } from "../types";
+import { AgentAvatar } from "./AgentSprite";
 import { AgentsBoard } from "./AgentsBoard";
-import { ClickupColumn, LabelChip, ProjectChip } from "./KanbanParts";
+import { KindIcon } from "./KindIcon";
+import { ClickupColumn, LabelChip, labelHue, ProjectChip } from "./KanbanParts";
 import { LOTE_MAX, LOTE_MIN, LoteDialog, LotePanel, loteActive, TASK_LABEL } from "./KanbanLote";
-import { RunSettingsPanel, saveRunSettings, useRunSettings } from "./KanbanRun";
+import { RunSettingsPanel, runSummary, saveRunSettings, useRunSettings } from "./KanbanRun";
+import { KB } from "./kanbanIcons";
 import { dayMonth, priorityLabel, TaskModal } from "./TaskModal";
 import "./kanban.css";
 import { Select } from "../ui/Select";
@@ -74,10 +77,57 @@ const STAGES: { key: Stage; label: string; color: string }[] = [
   { key: "pausado", label: "Pausado", color: "var(--line2)" },
 ];
 
+/** v1.9.0: as colunas das tarefas no protótipo aprovado, cada uma com o ícone e a cor dela. */
+const COLS: Record<TaskState | "auto", { label: string; icon: string; color: string }> = {
+  pendente: { label: "Pendente", icon: KB.hourglass, color: "var(--fnt)" },
+  auto: { label: "Auto", icon: KB.lightning, color: "var(--acc)" },
+  "em-andamento": { label: "Em andamento", icon: KB.notch, color: "var(--run)" },
+  "em-teste": { label: "Em teste", icon: KB.eye, color: "var(--ok)" },
+  concluida: { label: "Concluído", icon: KB.done, color: "var(--wait)" },
+};
+
+/** Cor dos segmentos das subtarefas feitas, pela coluna do cartão. */
+const SEG: Record<TaskState, string> = {
+  pendente: "var(--acc)",
+  "em-andamento": "var(--run)",
+  "em-teste": "var(--ok)",
+  concluida: "color-mix(in srgb, var(--fnt) 60%, var(--line))",
+};
+
 const DONE_SHOWN = 15;
 const ALL = "__todos__";
+/** Quantos projetos aparecem como pílula; o resto fica em "Outros projetos". */
+const PILLS = 6;
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 const plain = (text: string) => text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a).replace(/[*_`]/g, "");
+const hueOf = (name: string) => ({ "--hue": labelHue(name) }) as CSSProperties;
+
+/** "12 min", "2 h 10": quanto tempo desde `ts` (segundos). */
+const since = (ts: number) => {
+  const min = Math.max(1, Math.round((Date.now() / 1000 - ts) / 60));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return min % 60 ? `${h} h ${min % 60}` : `${h} h`;
+};
+
+/** "hoje", "ontem" ou dd/mm de uma data AAAA-MM-DD. */
+const dayLabel = (iso: string) => {
+  if (!iso) return "";
+  const d = new Date();
+  const day = (offset: number) => {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  };
+  if (iso === day(0)) return "hoje";
+  if (iso === day(1)) return "ontem";
+  return dayMonth(iso);
+};
+
+/** O menu de um botão "…": o mesmo do clique direito, aberto embaixo do botão. */
+function menuFrom(button: HTMLElement, entries: () => MenuEntry[]) {
+  const box = button.getBoundingClientRect();
+  openContextMenu(new MouseEvent("contextmenu", { clientX: box.left, clientY: box.bottom + 4 }), entries);
+}
 
 // --- pedaços ----------------------------------------------------------------------------
 
@@ -86,17 +136,17 @@ function Column(props: {
   over: boolean;
   label: string;
   color: string;
+  icon?: string;
   count: number;
-  wide?: boolean;
   highlight?: boolean;
-  head?: React.ReactNode;
-  /** Linha logo abaixo do cabeçalho (o "N rodando · N na fila" do Auto). */
-  sub?: React.ReactNode;
-  empty?: React.ReactNode;
+  head?: ReactNode;
+  /** Linha logo abaixo do cabeçalho. */
+  sub?: ReactNode;
+  empty?: ReactNode;
   /** Mostra os filhos mesmo com contagem zero (avisos do Auto). */
   always?: boolean;
-  children?: React.ReactNode;
-  footer?: React.ReactNode;
+  children?: ReactNode;
+  footer?: ReactNode;
   onCollapse?: () => void;
 }) {
   const hasCards = props.count > 0 || !!props.always;
@@ -107,10 +157,16 @@ function Column(props: {
       data-over={props.over ? "true" : undefined}
       data-highlight={props.highlight ? "true" : undefined}
       aria-label={props.label}
-      style={{ "--col": props.color } as React.CSSProperties}
+      style={{ "--col": props.color } as CSSProperties}
     >
       <header className="kb2-col-head">
-        <span className="kb2-col-bar" />
+        {props.icon ? (
+          <span className="kb2-col-icon">
+            <Icon d={props.icon} size={17} />
+          </span>
+        ) : (
+          <span className="kb2-col-bar" />
+        )}
         <span className="kb2-col-title">{props.label}</span>
         <span className="kb2-col-count mono">{props.count}</span>
         <span className="grow" />
@@ -128,18 +184,25 @@ function Column(props: {
   );
 }
 
-function CollapsedColumn({ label, color, count, colKey, over, onOpen }: { label: string; color: string; count: number; colKey: string; over: boolean; onOpen: () => void }) {
+function CollapsedColumn({ label, color, icon, count, colKey, over, onOpen }: { label: string; color: string; icon?: string; count: number; colKey: string; over: boolean; onOpen: () => void }) {
   return (
     <button
       type="button"
       className="kb2-col-collapsed"
       data-col={colKey}
       data-over={over ? "true" : undefined}
-      style={{ "--col": color } as React.CSSProperties}
+      style={{ "--col": color } as CSSProperties}
       onClick={onOpen}
       aria-label={`${label}: ${count}. Abrir`}
+      title={`Abrir ${label}`}
     >
-      <span className="kb2-col-bar horizontal" />
+      {icon ? (
+        <span className="kb2-col-icon">
+          <Icon d={icon} size={16} />
+        </span>
+      ) : (
+        <span className="kb2-col-bar horizontal" />
+      )}
       <span className="kb2-vertical">{label}</span>
       <span className="kb2-col-count mono">{count}</span>
     </button>
@@ -149,8 +212,124 @@ function CollapsedColumn({ label, color, count, colKey, over, onOpen }: { label:
 function EmptyState({ icon, text }: { icon: string; text: string }) {
   return (
     <div className="kb2-empty">
-      <Icon d={icon} size={22} strokeWidth={1.4} />
+      <Icon d={icon} size={22} />
       <span>{text}</span>
+    </div>
+  );
+}
+
+/** O projeto no alto do cartão: ponto na cor estável do projeto e o nome. */
+function ProjectDot({ name }: { name: string }) {
+  return (
+    <span className="kb2-proj" style={hueOf(name)} title={name}>
+      <span className="kb2-dot" />
+      <span className="kb2-proj-name">{name}</span>
+    </span>
+  );
+}
+
+/** As subtarefas em segmentos (como no protótipo); muitas viram uma barra contínua. */
+function Segments({ done, total }: { done: number; total: number }) {
+  if (total > 12) {
+    return (
+      <span className="kb2-segs" data-bar="true">
+        <span style={{ width: `${(100 * done) / Math.max(1, total)}%` }} />
+      </span>
+    );
+  }
+  return (
+    <span className="kb2-segs">
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} data-on={i < done ? "true" : undefined} />
+      ))}
+    </span>
+  );
+}
+
+/** Quem está na tarefa: o busto do agente, a CLI ou "sem agente". */
+function Who({ run, agents, client }: { run: AutoItem | null; agents: Agent[]; client: CoreClient | null }) {
+  const agent = run?.agente ? (agents.find((a) => a.id === run.agente) ?? null) : null;
+  if (run && run.status !== "cancelado") {
+    if (agent) {
+      return (
+        <span className="kb2-who">
+          <AgentAvatar agent={agent} client={client} size={26} radius={8} />
+          <span className="kb2-who-name">{agent.name}</span>
+        </span>
+      );
+    }
+    return (
+      <span className="kb2-who">
+        <span className="kb2-who-cli" data-cli={run.cli}>
+          <KindIcon kind={run.cli} size={14} />
+        </span>
+        <span className="kb2-who-name">{run.agente || (run.cli === "codex" ? "Codex" : "Claude Code")}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="kb2-who" data-none="true">
+      <span className="kb2-who-empty" />
+      <span className="kb2-who-name">sem agente</span>
+    </span>
+  );
+}
+
+const LIVE_TEXT: Record<AutoItem["status"], string> = {
+  fila: "na fila do Auto",
+  rodando: "rodando sozinha",
+  feito: "terminou: pronta para revisar",
+  erro: "não rodou",
+  cancelado: "saiu da fila",
+};
+
+/** A linha do que o agente está fazendo (o estado do Auto); com terminal, abre o terminal. */
+function LiveLine({ run, onOpenSession }: { run: AutoItem; onOpenSession: (id: string) => void }) {
+  const text = `${LIVE_TEXT[run.status]}${run.status === "rodando" && run.onde === "worktree" ? " numa worktree" : ""}${run.status === "erro" && run.erro ? `: ${run.erro}` : ""}`;
+  const body = (
+    <>
+      <span className="kb2-live-dot" />
+      <span className="kb2-live-text">{text}</span>
+    </>
+  );
+  return run.sessao ? (
+    <button type="button" className="kb2-live" data-status={run.status} onClick={() => onOpenSession(run.sessao)} title="Ver o terminal">
+      {body}
+    </button>
+  ) : (
+    <div className="kb2-live" data-status={run.status} title={run.erro || undefined}>
+      {body}
+    </div>
+  );
+}
+
+/** v1.9.0: a tarefa de um lote mostra o estado dela no lote (na fila, rodando, integrada, com conflito…). */
+const LOTE_LIVE: Record<LoteTarefaEstado, AutoItem["status"]> = {
+  "na-fila": "fila",
+  rodando: "rodando",
+  pronta: "rodando",
+  integrando: "rodando",
+  integrada: "feito",
+  conflito: "erro",
+  falhou: "erro",
+  "sem-mudanca": "fila",
+  cancelada: "fila",
+};
+
+function LoteLine({ run, estado, onOpenSession }: { run: AutoItem; estado: LoteTarefaEstado; onOpenSession: (id: string) => void }) {
+  const body = (
+    <>
+      <span className="kb2-live-dot" />
+      <span className="kb2-live-text">lote · {TASK_LABEL[estado]}</span>
+    </>
+  );
+  return run.sessao ? (
+    <button type="button" className="kb2-live" data-status={LOTE_LIVE[estado]} onClick={() => onOpenSession(run.sessao)} title={run.erro || "Ver o terminal"}>
+      {body}
+    </button>
+  ) : (
+    <div className="kb2-live" data-status={LOTE_LIVE[estado]} title={run.erro || undefined}>
+      {body}
     </div>
   );
 }
@@ -166,6 +345,8 @@ const MOVE_TO: [TaskState, string][] = [
 function TaskCard(props: {
   task: BoardTask;
   run: AutoItem | null;
+  agents: Agent[];
+  client: CoreClient | null;
   dragging: boolean;
   canRun: boolean;
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -198,6 +379,10 @@ function TaskCard(props: {
   const labels = task.rotulos ?? [];
   const text = task.texto ?? task.text;
   const done = task.state === "concluida";
+  // A linha do agente: o que está na fila, rodando ou deu erro. O que já terminou e foi para Em teste
+  // ou Concluído não precisa dela (o terminal continua no menu e no cartão aberto).
+  const live = run && (run.status === "fila" || run.status === "rodando" || run.status === "erro" || (run.status === "feito" && task.state !== "em-teste" && !done)) ? run : null;
+  const time = running && run.inicio ? since(run.inicio) : done ? dayLabel(task.done_on) : "";
 
   const saveLabels = async () => {
     if (editingLabels === null) return;
@@ -209,16 +394,36 @@ function TaskCard(props: {
     await props.onLabels([...new Set(next)]);
   };
 
+  // O mesmo menu no clique direito e no "…" do cartão.
+  const menu = (): MenuEntry[] => [
+    { label: "Abrir o cartão", hint: "⏎", run: props.onOpen },
+    !done && { label: "Executar agora", disabled: !props.canRun, run: props.onRun },
+    !done && { label: "Rodar sozinha (Auto)…", disabled: !props.canRun, run: props.onAuto },
+    run?.sessao && { label: "Ver o terminal", run: () => props.onOpenSession(run.sessao) },
+    "-",
+    { label: "Rótulos…", run: () => setEditingLabels(labels.join(" ")) },
+    { label: open ? "Esconder as subtarefas" : task.subtasks_total ? "Ver as subtarefas" : "Adicionar subtarefa", run: () => setOpen((v) => !v) },
+    "-",
+    ...MOVE_TO.filter(([state]) => state !== task.state).map(([state, label]): MenuEntry => ({ label: `Mover para ${label}`, disabled: running, run: () => props.onMove(state) })),
+    "-",
+    { label: "Abrir a nota do projeto", run: props.onNote },
+    "-",
+    { label: "Excluir…", hint: "⌫", danger: true, disabled: running, run: props.onDelete },
+  ];
+
   return (
     <article
       className="kb2-card"
+      data-state={task.state}
       data-done={done ? "true" : undefined}
       data-cancelled={task.cancelled ? "true" : undefined}
       data-dragging={props.dragging ? "true" : undefined}
       data-open={open ? "true" : undefined}
+      data-ask={live?.status === "erro" ? "true" : undefined}
       data-picking={pick?.on ? "true" : undefined}
       data-picked={pick?.checked ? "true" : undefined}
       data-unpickable={pick?.on && pick.disabled && !pick.checked ? "true" : undefined}
+      style={{ "--seg": SEG[task.state] } as CSSProperties}
       onPointerDown={pick?.on ? undefined : props.onPointerDown}
       onDragStart={(event) => event.preventDefault()}
       onClick={(event) => {
@@ -232,20 +437,7 @@ function TaskCard(props: {
         }
         props.onOpen();
       }}
-      onContextMenu={(event) =>
-        openContextMenu(event, () => [
-          { label: "Abrir o cartão", hint: "⏎", run: props.onOpen },
-          !done && { label: "Executar agora", disabled: !props.canRun, run: props.onRun },
-          !done && { label: "Rodar sozinha (Auto)…", disabled: !props.canRun, run: props.onAuto },
-          run?.sessao && { label: "Ver o terminal", run: () => props.onOpenSession(run.sessao) },
-          "-",
-          ...MOVE_TO.filter(([state]) => state !== task.state).map(([state, label]): MenuEntry => ({ label: `Mover para ${label}`, disabled: running, run: () => props.onMove(state) })),
-          "-",
-          { label: "Abrir a nota do projeto", run: props.onNote },
-          "-",
-          { label: "Excluir…", hint: "⌫", danger: true, disabled: running, run: props.onDelete },
-        ])
-      }
+      onContextMenu={(event) => openContextMenu(event, menu)}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === "Enter") props.onOpen();
@@ -269,21 +461,39 @@ function TaskCard(props: {
             aria-label="Entra no lote"
           />
         )}
-        <ProjectChip name={task.projeto} />
-        <span className="kb2-num mono">#{task.n}</span>
+        <ProjectDot name={task.projeto} />
+        <span className="grow" />
+        {task.prioridade && (
+          <span className="kb2-prio" data-prio={task.prioridade} title={`Prioridade ${priorityLabel(task.prioridade).toLowerCase()}`}>
+            <Icon d={KB.flag} size={13} />
+            {priorityLabel(task.prioridade).toLowerCase()}
+          </span>
+        )}
+        <span className="kb2-num mono" title={`id ${task.id}`}>
+          #{task.n}
+        </span>
+        <span className="kb2-tools">
+          {!done && (
+            <>
+              <button type="button" className="kb2-icon" onClick={props.onAuto} disabled={!props.canRun} title={props.canRun ? "Rodar sozinha (coluna Auto)" : "O projeto não tem diretorio: na nota"} aria-label="Rodar sozinha">
+                <Icon d={ICON.bolt} size={14} />
+              </button>
+              <button type="button" className="kb2-icon" onClick={props.onRun} disabled={!props.canRun} title={props.canRun ? "Executar agora com o Claude (o pedido vai para a barra)" : "O projeto não tem diretorio: na nota"} aria-label="Executar agora">
+                <Icon d={ICON.play} size={13} />
+              </button>
+            </>
+          )}
+          <button type="button" className="kb2-icon" onClick={(event) => menuFrom(event.currentTarget, menu)} title="Mais: rótulos, subtarefas, mover, nota, excluir" aria-label="Mais ações">
+            <Icon d={ICON.more} size={15} />
+          </button>
+        </span>
       </div>
       <div className="kb2-title" dangerouslySetInnerHTML={{ __html: renderInline(text) }} />
-      {!!(task.prioridade || task.entrega || task.descricao || task.anexos || task.comentarios) && (
-        <div className="kb2-meta">
-          {task.prioridade && (
-            <span className="kb2-prio" data-prio={task.prioridade} title={`Prioridade ${priorityLabel(task.prioridade).toLowerCase()}`}>
-              <Icon d={ICON.flag} size={11} strokeWidth={2} />
-              {priorityLabel(task.prioridade)}
-            </span>
-          )}
+      {!!(task.entrega || task.descricao || task.anexos || task.comentarios) && (
+        <div className="kb2-meta mono">
           {task.entrega && (
-            <span className="kb2-due mono" data-late={!done && task.entrega < new Date().toISOString().slice(0, 10) ? "true" : undefined} title={`Entrega ${task.entrega.split("-").reverse().join("/")}`}>
-              <Icon d={ICON.calendar} size={11} />
+            <span className="kb2-due" data-late={!done && task.entrega < new Date().toISOString().slice(0, 10) ? "true" : undefined} title={`Entrega ${task.entrega.split("-").reverse().join("/")}`}>
+              <Icon d={ICON.calendar} size={12} />
               {dayMonth(task.entrega)}
             </span>
           )}
@@ -293,40 +503,24 @@ function TaskCard(props: {
             </span>
           )}
           {!!task.anexos && (
-            <span className="kb2-meta-icon mono" title={`${task.anexos} anexo(s)`}>
+            <span className="kb2-meta-icon" title={`${task.anexos} anexo(s)`}>
               <Icon d={ICON.clip} size={12} />
               {task.anexos}
             </span>
           )}
           {!!task.comentarios && (
-            <span className="kb2-meta-icon mono" title={`${task.comentarios} comentário(s)`}>
-              <Icon d={ICON.note} size={11} />
+            <span className="kb2-meta-icon" title={`${task.comentarios} comentário(s)`}>
+              <Icon d={ICON.chat} size={12} />
               {task.comentarios}
             </span>
           )}
         </div>
       )}
-      {(labels.length > 0 || task.subtasks_total > 0 || run) && editingLabels === null && (
+      {labels.length > 0 && editingLabels === null && (
         <div className="kb2-tags">
-          {run?.lote && props.lote ? (
-            <span className="kb2-auto-chip" data-status={props.lote} title={run.erro || undefined}>
-              <Icon d={ICON.flow} size={11} strokeWidth={2} />
-              lote · {TASK_LABEL[props.lote]}
-            </span>
-          ) : run && (
-            <span className="kb2-auto-chip" data-status={run.status} title={run.erro || undefined}>
-              <Icon d={ICON.bolt} size={11} strokeWidth={2} />
-              {run.status === "rodando" ? "auto · rodando" : run.status === "feito" ? "auto · pronto para revisar" : run.status === "erro" ? "auto · erro" : "auto"}
-            </span>
-          )}
           {labels.map((label) => (
             <LabelChip key={label} label={label} onClick={() => props.onLabelClick(label)} />
           ))}
-          {task.subtasks_total > 0 && (
-            <button type="button" className="kb2-subcount mono" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-              {task.subtasks_done}/{task.subtasks_total}
-            </button>
-          )}
         </div>
       )}
       {editingLabels !== null && (
@@ -347,6 +541,19 @@ function TaskCard(props: {
             aria-label="Rótulos"
           />
         </form>
+      )}
+      {run?.lote && props.lote ? (
+        <LoteLine run={run} estado={props.lote} onOpenSession={props.onOpenSession} />
+      ) : (
+        live && <LiveLine run={live} onOpenSession={props.onOpenSession} />
+      )}
+      {task.subtasks_total > 0 && (
+        <button type="button" className="kb2-progress" onClick={() => setOpen((v) => !v)} aria-expanded={open} title={open ? "Esconder as subtarefas" : "Ver as subtarefas"}>
+          <Segments done={task.subtasks_done} total={task.subtasks_total} />
+          <span className="kb2-progress-count mono">
+            {task.subtasks_done}/{task.subtasks_total}
+          </span>
+        </button>
       )}
       {open && (
         <ul className="kb2-subtasks">
@@ -369,49 +576,85 @@ function TaskCard(props: {
                 void props.onAddSubtask(value);
               }}
             >
-              <input value={subtask} onChange={(event) => setSubtask(event.target.value)} placeholder="+ subtarefa" aria-label="Nova subtarefa" />
+              <input autoFocus={task.subtasks_total === 0} value={subtask} onChange={(event) => setSubtask(event.target.value)} placeholder="+ subtarefa" aria-label="Nova subtarefa" />
             </form>
           </li>
         </ul>
       )}
       <div className="kb2-card-foot">
-        <span className="kb2-foot-meta mono">{task.done_on || (run?.sessao && run.status !== "fila" ? "" : task.id.split("-")[0])}</span>
-        {run?.sessao && (
-          <button type="button" className="kb2-link" onClick={() => props.onOpenSession(run.sessao)}>
-            ver terminal
-          </button>
-        )}
+        <Who run={run} agents={props.agents} client={props.client} />
         <span className="grow" />
-        {!done && (
-          <>
-            <button type="button" className="kb2-icon" onClick={props.onAuto} disabled={!props.canRun} title={props.canRun ? "Rodar sozinha (coluna Auto)" : "O projeto não tem diretorio: na nota"} aria-label="Rodar sozinha">
-              <Icon d={ICON.bolt} size={14} />
-            </button>
-            <button type="button" className="kb2-icon" onClick={props.onRun} disabled={!props.canRun} title={props.canRun ? "Executar agora com o Claude (o pedido vai para a barra)" : "O projeto não tem diretorio: na nota"} aria-label="Executar agora">
-              <Icon d={ICON.send} size={14} />
-            </button>
-          </>
-        )}
-        <button type="button" className="kb2-icon" onClick={() => setEditingLabels(labels.join(" "))} title="Rótulos" aria-label="Rótulos">
-          <Icon d={ICON.edit} size={13} />
-        </button>
-        {task.subtasks_total === 0 && (
-          <button type="button" className="kb2-icon" onClick={() => setOpen((v) => !v)} title="Subtarefas" aria-label="Subtarefas">
-            <Icon d={ICON.check} size={13} />
+        {task.state === "em-teste" && (
+          <button type="button" className="kb2-review" onClick={props.onOpen} title="Abrir o cartão para revisar">
+            Revisar
           </button>
         )}
-        <button type="button" className="kb2-icon" onClick={props.onNote} title="Abrir a nota do projeto" aria-label="Abrir a nota">
-          <Icon d={ICON.note} size={13} />
-        </button>
-        <button
-          type="button"
-          className="kb2-icon kb2-trash"
-          onClick={props.onDelete}
-          disabled={running}
-          title={running ? "Rodando no Auto: feche o terminal dela antes de excluir" : "Excluir a tarefa (⌫ com o cartão em foco)"}
-          aria-label="Excluir a tarefa"
-        >
-          <Icon d={ICON.trash} size={13} />
+        {time && <span className="kb2-time mono">{time}</span>}
+      </div>
+    </article>
+  );
+}
+
+/** O cartão na fila do Auto: quem vai rodar, com o que, e tirar da fila. */
+function QueuedCard(props: {
+  task: BoardTask;
+  item: AutoItem;
+  agents: Agent[];
+  client: CoreClient | null;
+  onOpen: () => void;
+  onCancel: () => void;
+  onOpenSession: (id: string) => void;
+}) {
+  const { task, item } = props;
+  const menu = (): MenuEntry[] => [
+    { label: "Abrir o cartão", hint: "⏎", run: props.onOpen },
+    item.sessao && { label: "Ver o terminal", run: () => props.onOpenSession(item.sessao) },
+    "-",
+    { label: "Tirar da fila", run: props.onCancel },
+  ];
+  const summary = runSummary(item as AutoSettings, props.agents);
+  return (
+    <article
+      className="kb2-card kb2-queued"
+      data-state="auto"
+      style={{ "--seg": "var(--acc)" } as CSSProperties}
+      tabIndex={0}
+      onClick={(event) => !(event.target as HTMLElement).closest("button, a") && props.onOpen()}
+      onKeyDown={(event) => event.key === "Enter" && event.target === event.currentTarget && props.onOpen()}
+      onContextMenu={(event) => openContextMenu(event, menu)}
+      aria-label={`${plain(task.texto ?? task.text)}. Na fila do Auto. Enter abre o cartão`}
+    >
+      <div className="kb2-card-top">
+        <ProjectDot name={task.projeto} />
+        <span className="grow" />
+        {task.prioridade && (
+          <span className="kb2-prio" data-prio={task.prioridade} title={`Prioridade ${priorityLabel(task.prioridade).toLowerCase()}`}>
+            <Icon d={KB.flag} size={13} />
+            {priorityLabel(task.prioridade).toLowerCase()}
+          </span>
+        )}
+        <span className="kb2-num mono" title={`id ${task.id}`}>
+          #{task.n}
+        </span>
+      </div>
+      <div className="kb2-title" dangerouslySetInnerHTML={{ __html: renderInline(task.texto ?? task.text) }} />
+      <div className="kb2-live" data-status="fila" title={summary}>
+        <span className="kb2-live-dot" />
+        <span className="kb2-live-text">na fila · {summary}</span>
+      </div>
+      {task.subtasks_total > 0 && (
+        <div className="kb2-progress" aria-label={`${task.subtasks_done} de ${task.subtasks_total} subtarefas`}>
+          <Segments done={task.subtasks_done} total={task.subtasks_total} />
+          <span className="kb2-progress-count mono">
+            {task.subtasks_done}/{task.subtasks_total}
+          </span>
+        </div>
+      )}
+      <div className="kb2-card-foot">
+        <Who run={item} agents={props.agents} client={props.client} />
+        <span className="grow" />
+        <button type="button" className="kb2-icon" title="Tirar da fila" aria-label="Tirar da fila" onClick={props.onCancel}>
+          <Icon d={ICON.close} size={13} />
         </button>
       </div>
     </article>
@@ -502,7 +745,7 @@ function AutoDialog(props: {
         onKeyDown={(event) => event.key === "Escape" && props.onCancel()}
       >
         <div className="kb2-modal-title">
-          <Icon d={ICON.bolt} size={16} />
+          <Icon d={KB.lightning} size={16} />
           Rodar sozinha
         </div>
         <p className="kb2-modal-sub">Escolha como esta tarefa roda. O jeito escolhido fica guardado para as próximas.</p>
@@ -513,7 +756,7 @@ function AutoDialog(props: {
         </div>
         <div className="kb2-modal-box">
           <button type="button" className="kb2-modal-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            <Icon d={open ? ICON.down : ICON.chevron} size={12} /> Agente e lugar
+            <Icon d={open ? ICON.caretDown : ICON.chevron} size={12} /> Agente e lugar
           </button>
           {open && <RunSettingsPanel settings={run.settings} onChange={run.setSettings} agents={props.agents} client={props.client} />}
         </div>
@@ -540,8 +783,10 @@ export function KanbanView(props: Props) {
   const [mode, setMode] = useState<"projects" | "tasks" | "agents">("tasks");
   const [current, setCurrent] = useState<string>(ALL);
   const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
   const [labelFilter, setLabelFilter] = useState<string[]>([]);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({ concluida: true });
+  // v1.9.0: as cinco colunas abertas, como no protótipo (o Concluído mostra as 15 mais novas).
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [allDone, setAllDone] = useState(false);
   const [composer, setComposer] = useState<{ text: string; project: string } | null>(null);
   const [dialog, setDialog] = useState<BoardTask | null>(null);
@@ -746,6 +991,20 @@ export function KanbanView(props: Props) {
     }
   };
 
+  const newTask = () => {
+    setMode("tasks");
+    setCollapsed((cur) => ({ ...cur, pendente: false }));
+    setComposer({ text: "", project: project?.name ?? projects[0]?.name ?? "" });
+  };
+
+  const unqueue = (item: AutoItem) => {
+    if (!client) return;
+    void client
+      .autoCancel(item.id)
+      .then(() => client.autoQueue().then(onAuto))
+      .catch((cause) => onError(message(cause)));
+  };
+
   // Auto: o item mais novo de cada tarefa.
   const runOf = useMemo(() => {
     const map = new Map<string, AutoItem>();
@@ -805,6 +1064,16 @@ export function KanbanView(props: Props) {
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([label]) => label);
   }, [tasks, current]);
 
+  // As pílulas: os projetos com mais tarefas abertas (e o escolhido); o resto vai para "Outros projetos".
+  const pills = useMemo(() => {
+    const ranked = projects.filter((p) => openOf(p) > 0).sort((a, b) => openOf(b) - openOf(a));
+    const shown = ranked.slice(0, PILLS);
+    const chosen = projects.find((p) => p.name === current);
+    if (chosen && !shown.includes(chosen)) shown.push(chosen);
+    return shown;
+  }, [projects, current]);
+  const hiddenProjects = projects.filter((p) => !pills.includes(p));
+
   const openedTask = opened ? (tasks.find((t) => t.projeto === opened.projeto && t.id === opened.id) ?? null) : null;
   const knownLabels = useMemo(() => {
     const set = new Set<string>();
@@ -813,6 +1082,10 @@ export function KanbanView(props: Props) {
   }, [tasks, opened]);
 
   const toggleLabel = (label: string) => setLabelFilter((cur) => (cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label]));
+  const pickProject = (name: string) => {
+    setCurrent(name);
+    setLabelFilter([]);
+  };
 
   // [[links]] dentro dos cartões abrem a nota no Brain, sem disparar o clique do cartão.
   const onLinkCapture = (event: React.MouseEvent) => {
@@ -832,6 +1105,8 @@ export function KanbanView(props: Props) {
         key={key}
         task={task}
         run={runOf.get(key) ?? null}
+        agents={agents}
+        client={client}
         dragging={cardDrag.drag?.id === key}
         canRun={!!p?.directory}
         onPointerDown={(event) => cardDrag.start(event, key, plain(task.texto ?? task.text).slice(0, 70))}
@@ -868,29 +1143,108 @@ export function KanbanView(props: Props) {
     done_on: "",
   });
 
-  const open = projects.reduce((n, p) => n + p.tasks.pendente + p.tasks["em-andamento"] + p.tasks["em-teste"], 0);
+  const open = projects.reduce((n, p) => n + openOf(p), 0);
   const done = byState("concluida");
   const doneShown = allDone ? [...done].reverse() : done.slice(-DONE_SHOWN).reverse();
   const toggle = (key: string) => setCollapsed((cur) => ({ ...cur, [key]: !cur[key] }));
   const over = (key: string) => cardDrag.drag?.col === key;
 
-  const col = (key: TaskState, label: string, color: string, list: BoardTask[], empty: React.ReactNode, extra?: { footer?: React.ReactNode; head?: React.ReactNode }) =>
-    collapsed[key] ? (
-      <CollapsedColumn key={key} colKey={key} label={label} color={color} count={list.length} over={over(key)} onOpen={() => toggle(key)} />
+  const col = (key: TaskState, list: BoardTask[], empty: ReactNode, extra?: { footer?: ReactNode; head?: ReactNode }) => {
+    const meta = COLS[key];
+    return collapsed[key] ? (
+      <CollapsedColumn key={key} colKey={key} label={meta.label} color={meta.color} icon={meta.icon} count={list.length} over={over(key)} onOpen={() => toggle(key)} />
     ) : (
-      <Column key={key} colKey={key} over={over(key)} label={label} color={color} count={list.length} empty={empty} footer={extra?.footer} head={extra?.head} onCollapse={() => toggle(key)}>
-        {list.map(card)}
+      <Column key={key} colKey={key} over={over(key)} label={meta.label} color={meta.color} icon={meta.icon} count={list.length} empty={empty} footer={extra?.footer} head={extra?.head} onCollapse={() => toggle(key)}>
+        {(key === "concluida" ? doneShown : list).map(card)}
       </Column>
     );
+  };
+
+  const moreMenu = (): MenuEntry[] => [
+    { label: "Atualizar", run: refresh },
+    { label: "Terminais", run: props.onTerminals },
+    "-",
+    mode === "tasks" && project && { label: `Abrir a nota de ${project.name} no Brain`, run: () => onOpenNote(project.name) },
+    mode === "tasks" && project?.directory && { label: "Abrir o repositório", hint: project.directory.replace(/^\/Users\/[^/]+/, "~"), run: () => onOpenProject(project) },
+  ];
 
   return (
     <div className="kb2">
-      <header className="kb2-bar">
-        <span className="kb2-logo">
-          <Icon d={ICON.kanban} size={16} />
-          KANBAN
-        </span>
-        <div className="segmented kb2-modes" role="tablist" aria-label="Quadro">
+      <header className="kb2-head">
+        <h1 className="screen-title">Kanban</h1>
+        {mode === "tasks" && (
+          <div className="kb2-pills" role="radiogroup" aria-label="Projeto">
+            <button type="button" role="radio" className="kb2-pill" aria-checked={current === ALL} onClick={() => pickProject(ALL)}>
+              <span className="kb2-dot" data-all="true" />
+              Todos
+            </button>
+            {pills.map((p) => (
+              <button key={p.name} type="button" role="radio" className="kb2-pill" aria-checked={current === p.name} onClick={() => pickProject(p.name)} style={hueOf(p.name)} title={`${p.name}: ${openOf(p)} abertas`}>
+                <span className="kb2-dot" />
+                {p.name}
+              </button>
+            ))}
+            {hiddenProjects.length > 0 && (
+              <Select value="" onChange={(choice) => choice && pickProject(choice)} aria-label="Outros projetos" placeholder="Outros projetos" className="kb2-more-projects">
+                {hiddenProjects.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </div>
+        )}
+        <span className="grow" />
+        {mode === "tasks" && (
+          <span className="kb2-autosum" title={`A coluna Auto roda ${auto?.limite ?? 1} por vez`}>
+            <span className="kb2-autosum-icon" data-on={auto?.rodando ? "true" : undefined}>
+              <Icon d={KB.lightning} size={16} />
+            </span>
+            Auto
+            <b>{auto?.rodando ?? 0} rodando</b>· {auto?.na_fila ?? 0} na fila
+          </span>
+        )}
+        {mode === "tasks" &&
+          (searching || query ? (
+            <label className="kb2-search">
+              <Icon d={ICON.search} size={15} />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onBlur={() => !query && setSearching(false)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setQuery("");
+                    setSearching(false);
+                  }
+                }}
+                placeholder="Buscar tarefa…"
+                aria-label="Buscar tarefa"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="kb2-icon"
+                  onClick={() => {
+                    setQuery("");
+                    setSearching(false);
+                  }}
+                  aria-label="Limpar a busca"
+                  title="Limpar"
+                >
+                  <Icon d={ICON.close} size={12} />
+                </button>
+              )}
+            </label>
+          ) : (
+            <button type="button" className="kb2-square" onClick={() => setSearching(true)} aria-label="Buscar tarefa" title="Buscar tarefa">
+              <Icon d={ICON.search} size={16} />
+            </button>
+          ))}
+        <div className="kb2-modes" role="tablist" aria-label="Quadro">
           <button type="button" role="tab" aria-selected={mode === "tasks"} onClick={() => setMode("tasks")}>
             Tarefas
           </button>
@@ -901,62 +1255,19 @@ export function KanbanView(props: Props) {
             Agentes
           </button>
         </div>
+        <button type="button" className="kb2-square" onClick={(event) => menuFrom(event.currentTarget, moreMenu)} aria-label="Mais: atualizar, terminais, nota e repositório" title="Atualizar, terminais, nota e repositório">
+          <Icon d={ICON.more} size={18} />
+        </button>
         {mode === "tasks" && (
-          <>
-            <label className="kb2-search">
-              <Icon d={ICON.search} size={13} />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar tarefa…" aria-label="Buscar tarefa" />
-            </label>
-            <label className="kb2-project">
-              <Icon d={ICON.folder} size={13} />
-              <span>Projeto:</span>
-              <Select
-                value={current}
-                onChange={(choice) => {
-                  setCurrent(choice);
-                  setLabelFilter([]);
-                }}
-                aria-label="Projeto"
-              >
-                <option value={ALL}>Todos os projetos</option>
-                {projects.map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </>
-        )}
-        <span className="grow" />
-        {mode === "tasks" && project && (
-          <>
-            <button type="button" className="kb2-btn" onClick={() => onOpenNote(project.name)}>
-              Nota no Brain
-            </button>
-            {project.directory && (
-              <button type="button" className="kb2-btn" onClick={() => onOpenProject(project)} title={project.directory}>
-                Abrir o repositório
-              </button>
-            )}
-          </>
-        )}
-        {mode === "tasks" && (
-          <button type="button" className="kb2-btn primary" onClick={() => setComposer({ text: "", project: project?.name ?? projects[0]?.name ?? "" })}>
-            <Icon d={ICON.plus} size={13} strokeWidth={2.2} /> Nova tarefa
+          <button type="button" className="kb2-btn primary kb2-new" onClick={newTask}>
+            <Icon d={KB.plusBold} size={15} /> Nova tarefa
           </button>
         )}
-        <button type="button" className="kb2-btn" onClick={refresh}>
-          <Icon d={ICON.refresh} size={13} /> Atualizar
-        </button>
-        <button type="button" className="kb2-btn" onClick={props.onTerminals}>
-          <Icon d={ICON.terminal} size={13} /> Terminais
-        </button>
       </header>
 
       {mode === "tasks" && labels.length > 0 && (
         <div className="kb2-filter" aria-label="Filtrar por rótulo">
-          <span className="small">rótulos</span>
+          <span className="kb2-filter-name mono">rótulos</span>
           {labels.slice(0, 14).map((label) => (
             <LabelChip key={label} label={label} active={labelFilter.includes(label)} onClick={() => toggleLabel(label)} />
           ))}
@@ -1019,24 +1330,25 @@ export function KanbanView(props: Props) {
                     }}
                   >
                     <div className="kb2-card-top">
-                      <ProjectChip name={p.area || p.name} />
+                      <ProjectDot name={p.area || p.name} />
+                      <span className="grow" />
                       {p.deadline && <span className="kb2-num mono">prazo {p.deadline}</span>}
                     </div>
                     <div className="kb2-title">{p.name}</div>
                     {p.next[0] && <div className="kb2-desc" dangerouslySetInnerHTML={{ __html: renderInline(p.next[0]) }} />}
                     <div className="kb2-card-foot">
-                      <span className="kb2-foot-meta mono">
-                        {p.tasks.pendente + p.tasks["em-andamento"] + p.tasks["em-teste"]} abertas
+                      <span className="kb2-time mono">
+                        {openOf(p)} abertas
                         {p.tasks["em-andamento"] ? ` · ${p.tasks["em-andamento"]} andando` : ""}
                         {p.proposals ? ` · ${p.proposals} em aberto` : ""}
                       </span>
                       <span className="grow" />
                       <button type="button" className="kb2-icon" title="Abrir a nota" aria-label="Abrir a nota" onClick={() => onOpenNote(p.name)}>
-                        <Icon d={ICON.note} size={13} />
+                        <Icon d={ICON.note} size={14} />
                       </button>
                       {p.directory && (
                         <button type="button" className="kb2-icon" title={`Abrir o repositório (${p.directory})`} aria-label="Abrir o repositório" onClick={() => onOpenProject(p)}>
-                          <Icon d={ICON.folder} size={13} />
+                          <Icon d={ICON.folder} size={14} />
                         </button>
                       )}
                     </div>
@@ -1049,7 +1361,12 @@ export function KanbanView(props: Props) {
         </div>
       ) : (
         <div className="kb2-board" onClickCapture={onLinkCapture}>
-          {col("pendente", "Pendente", "var(--kb-yellow)", byState("pendente"), <EmptyState icon={ICON.inbox} text="Nada pendente. + Nova tarefa escreve nas Próximas ações do projeto." />, {
+          {col("pendente", byState("pendente"), <EmptyState icon={ICON.inbox} text="Nada pendente. O + escreve uma tarefa nas Próximas ações do projeto." />, {
+            head: (
+              <button type="button" className="kb2-icon" onClick={newTask} aria-label="Nova tarefa nesta coluna" title="Nova tarefa">
+                <Icon d={KB.plusBold} size={14} />
+              </button>
+            ),
             footer: composer ? (
               <form
                 className="kb2-composer"
@@ -1089,19 +1406,16 @@ export function KanbanView(props: Props) {
                   </button>
                 </div>
               </form>
-            ) : (
-              <button type="button" className="kb2-add" onClick={() => setComposer({ text: "", project: project?.name ?? projects[0]?.name ?? "" })}>
-                + Nova tarefa
-              </button>
-            ),
+            ) : null,
           })}
 
           <Column
             colKey="auto"
             over={over("auto")}
             highlight
-            label="Auto"
-            color="var(--acc)"
+            label={COLS.auto.label}
+            color={COLS.auto.color}
+            icon={COLS.auto.icon}
             count={autoCards.length}
             head={
               <>
@@ -1132,13 +1446,7 @@ export function KanbanView(props: Props) {
               </>
             }
             always={autoErrors.length > 0 || shownLotes.length > 0}
-            sub={
-              <div className="kb2-auto-status mono">
-                <span className="kb2-live" data-on={auto?.rodando ? "true" : undefined} />
-                {auto?.rodando ?? 0} rodando · {auto?.na_fila ?? 0} na fila
-              </div>
-            }
-            empty={<EmptyState icon={ICON.bolt} text="Arraste uma tarefa para cá ou use o ⚡ dela. Ela começa sozinha, numa worktree, e vai para Em teste quando o agente terminar." />}
+            empty={<EmptyState icon={KB.lightning} text="Arraste uma tarefa para cá ou use o raio dela. Ela começa sozinha, numa worktree, e vai para Em teste quando o agente terminar." />}
           >
             {shownLotes.map((lote) => (
               <LotePanel
@@ -1153,35 +1461,16 @@ export function KanbanView(props: Props) {
             {autoCards.map((task) => {
               const item = runOf.get(`${task.projeto}::${task.id}`)!;
               return (
-                <article
+                <QueuedCard
                   key={item.id}
-                  className="kb2-card kb2-queued"
-                  tabIndex={0}
-                  onClick={(event) => !(event.target as HTMLElement).closest("button, a") && setOpened({ projeto: task.projeto, id: task.id })}
-                  onKeyDown={(event) => event.key === "Enter" && event.target === event.currentTarget && setOpened({ projeto: task.projeto, id: task.id })}
-                >
-                  <div className="kb2-card-top">
-                    <ProjectChip name={task.projeto} />
-                    <span className="kb2-num mono">#{task.n}</span>
-                  </div>
-                  <div className="kb2-title" dangerouslySetInnerHTML={{ __html: renderInline(task.texto ?? task.text) }} />
-                  <div className="kb2-card-foot">
-                    <span className="kb2-foot-meta mono">
-                      na fila · {item.agente ? (agents.find((a) => a.id === item.agente)?.name ?? item.agente) : item.cli}
-                      {item.modelo ? ` · ${item.modelo}` : ""} · {item.onde === "worktree" ? "worktree" : "pasta"}
-                    </span>
-                    <span className="grow" />
-                    <button
-                      type="button"
-                      className="kb2-icon"
-                      title="Tirar da fila"
-                      aria-label="Tirar da fila"
-                      onClick={() => client && void client.autoCancel(item.id).then(() => client.autoQueue().then(onAuto)).catch((cause) => onError(message(cause)))}
-                    >
-                      <Icon d={ICON.close} size={13} />
-                    </button>
-                  </div>
-                </article>
+                  task={task}
+                  item={item}
+                  agents={agents}
+                  client={client}
+                  onOpen={() => setOpened({ projeto: task.projeto, id: task.id })}
+                  onCancel={() => unqueue(item)}
+                  onOpenSession={onOpenSession}
+                />
               );
             })}
             {autoErrors.map((item) => (
@@ -1202,30 +1491,16 @@ export function KanbanView(props: Props) {
             )}
           </Column>
 
-          {col("em-andamento", "Em andamento", "var(--wait)", byState("em-andamento"), <EmptyState icon={ICON.inbox} text="Nenhuma tarefa em andamento." />)}
-          {col("em-teste", "Em teste", "var(--run)", byState("em-teste"), <EmptyState icon={ICON.inbox} text="O trabalho pronto espera aqui a sua revisão." />)}
-          {collapsed.concluida ? (
-            <CollapsedColumn colKey="concluida" label="Concluído" color="var(--kb-green)" count={done.length} over={over("concluida")} onOpen={() => toggle("concluida")} />
-          ) : (
-            <Column
-              colKey="concluida"
-              over={over("concluida")}
-              label="Concluído"
-              color="var(--kb-green)"
-              count={done.length}
-              onCollapse={() => toggle("concluida")}
-              empty={<EmptyState icon={ICON.check} text="Nada concluído ainda." />}
-              footer={
-                done.length > DONE_SHOWN ? (
-                  <button type="button" className="kb2-add" onClick={() => setAllDone((v) => !v)}>
-                    {allDone ? "só as recentes" : `ver todas (${done.length})`}
-                  </button>
-                ) : null
-              }
-            >
-              {doneShown.map(card)}
-            </Column>
-          )}
+          {col("em-andamento", byState("em-andamento"), <EmptyState icon={ICON.inbox} text="Nenhuma tarefa em andamento." />)}
+          {col("em-teste", byState("em-teste"), <EmptyState icon={ICON.inbox} text="O trabalho pronto espera aqui a sua revisão." />)}
+          {col("concluida", done, <EmptyState icon={ICON.check} text="Nada concluído ainda." />, {
+            footer:
+              done.length > DONE_SHOWN ? (
+                <button type="button" className="kb2-add" onClick={() => setAllDone((v) => !v)}>
+                  {allDone ? "só as recentes" : `ver todas (${done.length})`}
+                </button>
+              ) : null,
+          })}
 
           {client && project && clickupAccounts.length > 0 && (
             <ClickupColumn
@@ -1240,11 +1515,12 @@ export function KanbanView(props: Props) {
             />
           )}
           {github && project && (
-            <Column colKey="github" over={false} label="GitHub" color="var(--fnt)" count={github.issues.length + github.prs.length}>
+            <Column colKey="github" over={false} label="GitHub" color="var(--fnt)" icon={ICON.branch} count={github.issues.length + github.prs.length}>
               {github.issues.map((issue) => (
                 <article key={`i-${issue.numero}`} className="kb2-card">
                   <div className="kb2-card-top">
-                    <ProjectChip name={project.name} />
+                    <ProjectDot name={project.name} />
+                    <span className="grow" />
                     <span className="kb2-num mono">issue #{issue.numero}</span>
                   </div>
                   <div className="kb2-title">{issue.titulo}</div>
@@ -1261,7 +1537,7 @@ export function KanbanView(props: Props) {
                     </button>
                     <span className="grow" />
                     <button type="button" className="kb2-icon" title="Executar com agente" aria-label="Executar com agente" onClick={() => onRunIssue(project, issue)}>
-                      <Icon d={ICON.send} size={14} />
+                      <Icon d={ICON.play} size={13} />
                     </button>
                   </div>
                 </article>
@@ -1269,12 +1545,13 @@ export function KanbanView(props: Props) {
               {github.prs.map((pr) => (
                 <article key={`p-${pr.numero}`} className="kb2-card">
                   <div className="kb2-card-top">
-                    <ProjectChip name={project.name} />
+                    <ProjectDot name={project.name} />
+                    <span className="grow" />
                     <span className="kb2-num mono">PR #{pr.numero}</span>
                   </div>
                   <div className="kb2-title">{pr.titulo}</div>
                   <div className="kb2-card-foot">
-                    <span className="kb2-foot-meta mono">
+                    <span className="kb2-time mono">
                       {pr.cabeca}
                       {pr.rascunho ? " · rascunho" : ""}
                       {pr.checks.falhou ? ` · ✗${pr.checks.falhou}` : pr.checks.pendente ? ` · ⏳${pr.checks.pendente}` : pr.checks.ok ? ` · ✓${pr.checks.ok}` : ""}
@@ -1291,7 +1568,7 @@ export function KanbanView(props: Props) {
         </div>
       )}
 
-      <footer className="kb2-foot small mono">
+      <footer className="kb2-foot mono">
         {mode === "projects"
           ? `${projects.length} projetos · ${open} ações abertas`
           : mode === "tasks"
@@ -1338,4 +1615,9 @@ export function KanbanView(props: Props) {
       {deleting && <DeleteDialog task={deleting} busy={deleteBusy} onCancel={closeDelete} onConfirm={() => void removeTask(deleting)} />}
     </div>
   );
+}
+
+/** Tarefas abertas de um projeto (pendente, em andamento e em teste). */
+function openOf(p: BoardProject): number {
+  return p.tasks.pendente + p.tasks["em-andamento"] + p.tasks["em-teste"];
 }

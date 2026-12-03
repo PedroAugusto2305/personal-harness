@@ -1,0 +1,153 @@
+/* Salto rápido ⌘K (v1.9.0, no protótipo aprovado): a lupa e o "esc" no alto, os grupos em caixa
+   alta, um ícone por item, a tecla do atalho à direita e o rodapé com os atalhos da paleta.
+   Tudo sob .palette.cmdk: a .palette sozinha ainda veste o "Retomar uma conversa". */
+
+.palette.cmdk {
+  width: min(680px, calc(100vw - 64px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  border: 1px solid var(--line2);
+  background: var(--side);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.cmdk-head {
+  flex: 0 0 auto;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--hair);
+  color: var(--mut);
+}
+
+.palette.cmdk .cmdk-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--tx);
+  font-size: 17px;
+  caret-color: var(--acc);
+}
+
+.palette.cmdk .cmdk-input::placeholder {
+  color: var(--fnt);
+}
+
+.cmdk-kbd {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--fnt);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.cmdk-item .cmdk-kbd {
+  background: var(--elev);
+  color: var(--mut);
+}
+
+.palette.cmdk .cmdk-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 56vh;
+  margin: 0;
+  padding: 8px 8px 10px;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.palette.cmdk .cmdk-list::-webkit-scrollbar {
+  display: none;
+}
+
+.cmdk-group {
+  padding: 10px 12px 6px;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fnt);
+}
+
+.palette.cmdk .cmdk-item {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--tx);
+  text-align: left;
+  transition: background-color var(--dur-1);
+}
+
+.palette.cmdk .cmdk-item[aria-selected="true"] {
+  background: var(--bg);
+}
+
+.cmdk-glyph {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--mut);
+  overflow: hidden;
+}
+
+.cmdk-item[aria-selected="true"] .cmdk-glyph {
+  background: var(--elev);
+}
+
+.cmdk-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmdk-hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  font-size: 12.5px;
+  color: var(--fnt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.palette.cmdk .palette-empty {
+  padding: 18px 12px;
+  color: var(--fnt);
+}
+
+.cmdk-foot {
+  flex: 0 0 auto;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 18px;
+  border-top: 1px solid var(--hair);
+  font-size: var(--fs-xs);
+  color: var(--fnt);
+}
