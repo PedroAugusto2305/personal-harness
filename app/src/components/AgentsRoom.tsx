@@ -350,7 +350,7 @@ export function AgentsRoom(props: Props) {
           {!current && (
             <span className="room-hint">
               <Icon d={ICON.handPointing} size={15} />
-              clique para ver · arraste para mudar de mesa · dois cliques abrem a conversa
+              clique para ver · arraste para mudar de posto · dois cliques abrem a conversa
             </span>
           )}
           {current && (

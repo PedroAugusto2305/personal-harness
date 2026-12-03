@@ -2,7 +2,7 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## Próxima versão (ainda sem número) · sprites dos agentes em arte pintada no estilo de League of Legends
+## Próxima versão (ainda sem número) · sprites dos agentes em arte pintada no estilo de League of Legends e o Templo de Métis
 
 A tarefa do kanban (id 92d52ce6) trocou o estilo das sprites dos agentes de pixel art para arte pintada no estilo de League of Legends, pela imagem de referência que o Pedro mandou, mantendo a composição: corpo inteiro, em pé, parado, greco-romano e com o objeto do papel.
 
@@ -10,6 +10,9 @@ A tarefa do kanban (id 92d52ce6) trocou o estilo das sprites dos agentes de pixe
 - **Sem pixelização:** a MÊTIS só recorta (`cutout`): usa a transparência do gerador ou tira o fundo liso com borda suave e sem halo, e põe o personagem num quadrado de 640 × 640, centrado e apoiado no chão. A folha 2 × 2 do movimento parado saiu (quadros pintados nunca saem iguais); a respiração agora é da tela, suave, a partir dos pés.
 - **Telas:** a sprite pintada reduz suave em todo lugar (sala, Hoje, listas, conversas); o palco da criação e da edição a mostra no espaço todo, respirando; o avatar recortado aproxima mais para pegar cabeça e ombros. A pixel art antiga (até 160 px) e o busto padrão continuam com o pixel marcado.
 - **Agentes atuais:** `metis sprites repintar [ids]` repinta cada agente com sprite no estilo novo a partir da sprite antiga (o mesmo personagem) e já aplica; a antiga vai para `~/.harness/agentes/sprites/pixel-art/`.
+- **Animação no estilo novo:** os estados (trabalhando, concluiu, erro, dormindo) ganharam movimentos suaves próprios da arte pintada, a partir dos pés e proporcionais ao tamanho; os de antes andavam em degraus de um pixel e davam tranco na figura pintada. Cada agente respira no seu tempo (um atraso fixo tirado do id), para a sala não respirar em coro. Na sala, a sombra é uma mancha suave sob os pés e quem está sob o mouse ganha um brilho claro, no lugar do contorno de pixel.
+- **O Templo de Métis** (pedido do Pedro, no lugar do escritório em pixel art): a Casa dos agentes é um cenário novo, pintado pelo GPT no mesmo estilo das sprites, de dia e de noite (`app/src/assets/templo-dia.jpg` e `templo-noite.jpg`, 1536 × 1024), com a estátua de Métis e a coruja no meio. Cada agente tem um posto do papel dele, com um círculo dourado no chão: o tesouro (Agamenon), o relógio de sol (Aurora), a prancheta do arquiteto (Dédalo), o quadro de tábuas (Gerente de Projetos), o posto do mensageiro (Hermes), o cofre (Imu), o oráculo (Paladino), a academia (Platão) e a vigia com o farol (Ronda); o arquivo fica livre para o próximo agente. Todos ficam de pé no posto (sem as pernas atrás da mesa), as chamas tremem e a água da estátua cintila por cima do desenho, e a dica da sala subiu para o céu do templo. Os lugares guardados do escritório não valem no templo (`metis.sala.lugares.templo`).
+- **A janela aberta vê a repintura:** o `metis sprites repintar` reenvia cada sprite nova pela rota do núcleo no fim; sem isso, a janela aberta seguia pedindo a tira de quadros apagada e mostrava os agentes em branco (o ⌘R não recarrega a lista de agentes).
 - **Erro do Codex legível:** quando o Codex não entrega a imagem, a mensagem mostra a linha `ERROR:` dele (ex.: o limite de uso da conta e a hora em que volta), e não a última linha da saída (que era ruído, como o tempo de um hook). Vale também para as imagens do Estudo.
 
 ## v1.10.0 · a aba Projetos, com roadmap e projeto novo, e a sprite inteira na criação de agentes

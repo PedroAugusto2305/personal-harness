@@ -146,10 +146,18 @@ export function AgentSprite({ agent, client, size = 32, state }: { agent: Agent;
   const figure = <AgentFigure agent={agent} client={client} size={size} />;
   if (!state) return figure;
   return (
-    <span className="sprite-anim" data-state={state} style={{ ["--s" as string]: `${size}px` }} title={STATE_TITLE[state]}>
+    <span className="sprite-anim" data-state={state} style={{ ["--s" as string]: `${size}px`, ["--d" as string]: breathOffset(agent.id) }} title={STATE_TITLE[state]}>
       {figure}
     </span>
   );
+}
+
+/** Cada agente respira no seu tempo: um atraso negativo fixo, tirado do id, para a sala não
+ * respirar em coro. */
+export function breathOffset(id: string): string {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `-${(h % 36) / 10}s`;
 }
 
 const STATE_TITLE: Record<SpriteState, string> = {

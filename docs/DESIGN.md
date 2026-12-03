@@ -18,7 +18,7 @@
 
 Esta seção vale por cima das de baixo. O Pedro aprovou em 2026-12-03 as 22 pranchas do protótipo (https://claude.ai/artifact/RqWtdNFCsyUkZ9DNL2KCPP), e a v1.9.0 aplicou todas no app sem tirar função. O detalhe (levantamento, base, biblioteca, migração e medição) está em [`INTERFACE.md`](INTERFACE.md).
 
-- **Estrutura:** barra lateral larga com rótulos (Início, Kanban, Quadros, Brain, Agentes, Estudo, Automações, Conectores), Equipe com as sprites e Projetos; sem barra de título nem faixa de ícones. O Início é a caixa de entrada: a ágora com os agentes de pé no chão de meandro, a Entrada e o item aberto ao lado. A Casa dos agentes é o escritório de ponta a ponta com a câmera e a ficha.
+- **Estrutura:** barra lateral larga com rótulos (Início, Kanban, Quadros, Brain, Agentes, Estudo, Automações, Conectores), Equipe com as sprites e Projetos; sem barra de título nem faixa de ícones. O Início é a caixa de entrada: a ágora com os agentes de pé no chão de meandro, a Entrada e o item aberto ao lado. A Casa dos agentes é o Templo de Métis de ponta a ponta (desde a v1.11.0, pintado no estilo das sprites, cada agente no posto do papel dele), com a câmera e a ficha.
 - **Cores:** os tokens do tema Drácula azul continuam (tabela abaixo); o palco das telas é o `painel`, cartões e campos o `fundo`, e o verde (`--ok`) é só ponto e texto de concluído.
 - **Tipografia:** Geist na interface, Geist Mono em terminal, caminhos, números e rótulos em caixa alta, Bricolage Grotesque nos títulos de tela, Pixelify Sans só nos balões das sprites. Inter e Fira Code continuam escolhíveis.
 - **Ícones:** Phosphor, regular e cheio na tela aberta.

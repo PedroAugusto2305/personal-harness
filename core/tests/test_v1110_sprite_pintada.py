@@ -47,3 +47,47 @@ def test_sprite_chat_describes_the_new_style():
     assert "arte pintada no estilo de League of Legends" in chat
     assert "pixel art" not in chat
     assert '<img className="sprite-model"' in chat
+
+
+def test_painted_states_move_smoothly_and_each_agent_breathes_in_its_own_time():
+    css = read("styles.css")
+    # Os estados na arte pintada: suaves, sem o degrau de um pixel da pixel art.
+    for state, name in (("working", "paint-work"), ("done", "paint-hop"), ("error", "paint-shake")):
+        start = css.index(f'.sprite-anim[data-state="{state}"] > .sprite-paint')
+        rule = css[start : css.index("}", start)]
+        assert name in rule and "steps(" not in rule
+        assert f"@keyframes {name}" in css
+    assert "var(--d, 0s)" in css
+    sprite = read("components/AgentSprite.tsx")
+    assert "export function breathOffset(" in sprite
+    assert '["--d" as string]: breathOffset(agent.id)' in sprite
+
+
+def test_agents_live_in_the_temple_of_metis_each_at_its_own_station():
+    scene = read("components/RoomScene.tsx")
+    assert 'import sceneDay from "../assets/templo-dia.jpg";' in scene
+    assert 'import sceneNight from "../assets/templo-noite.jpg";' in scene
+    assert "<video" not in scene and 'className="scene-image"' in scene
+    assets = SRC / "assets"
+    assert (assets / "templo-dia.jpg").is_file() and (assets / "templo-noite.jpg").is_file()
+    assert not list(assets.glob("escritorio-*"))
+    # O posto de cada agente atual, pelo papel dele.
+    for agent, station in (
+        ("agamenon", "tesouro"),
+        ("aurora", "relógio de sol"),
+        ("dedalo", "prancheta do arquiteto"),
+        ("gerente-de-projetos", "quadro de tábuas"),
+        ("hermes", "posto do mensageiro"),
+        ("imu", "cofre"),
+        ("paladino", "oráculo"),
+        ("platao", "academia"),
+        ("ronda", "vigia"),
+    ):
+        assert re.search(rf'nome: "{station}", posto: true, dono: "{agent}"', scene), agent
+    assert 'const PLACES_KEY = "metis.sala.lugares.templo";' in scene
+    assert "SLOTS.findIndex((slot) => slot.dono === id)" in scene
+    # Sem pernas escondidas atrás de mesa: no templo todos ficam de pé no posto.
+    assert "clipPath" not in scene and "data-seated" not in scene
+    room = read("components/room.css")
+    assert ".scene-light" in room and "@keyframes scene-flicker" in room
+    assert "data-seated" not in room

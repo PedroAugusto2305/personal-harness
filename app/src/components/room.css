@@ -177,10 +177,65 @@
   transition: transform 0.7s var(--ease);
 }
 
-.scene-video {
+.scene-image {
   position: absolute;
-  image-rendering: pixelated;
+  max-width: none;
   pointer-events: none;
+  user-select: none;
+}
+
+/* v1.11.0: o templo é um desenho parado; as chamas tremem e a água da estátua cintila por cima,
+   com luz somada (screen), sem mexer no desenho. */
+.scene-light {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.scene-light[data-kind="fogo"] {
+  background: radial-gradient(closest-side, rgba(255, 190, 90, 0.55), rgba(255, 140, 40, 0.18) 55%, rgba(255, 120, 30, 0));
+  animation: scene-flicker 2.3s ease-in-out infinite;
+}
+
+.scene-light[data-kind="agua"] {
+  background: radial-gradient(closest-side, rgba(150, 220, 255, 0.4), rgba(110, 190, 255, 0.12) 60%, rgba(100, 180, 255, 0));
+  animation: scene-shimmer 4.5s ease-in-out infinite;
+}
+
+.scene[data-period="noite"] .scene-light[data-kind="fogo"] {
+  background: radial-gradient(closest-side, rgba(255, 180, 80, 0.7), rgba(255, 130, 40, 0.24) 55%, rgba(255, 110, 30, 0));
+}
+
+@keyframes scene-flicker {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+  45% {
+    opacity: 0.6;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  70% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1.03);
+  }
+}
+
+@keyframes scene-shimmer {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
 }
 
 /* Vinheta: as bordas escurecem e o meio fica em destaque. */
@@ -220,14 +275,25 @@
   transition: filter var(--dur-2) ease;
 }
 
-.scene-agent:not([data-seated]) .scene-sprite {
-  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.4));
+/* v1.11.0: a sombra no chão é uma mancha suave sob os pés (a figura pintada não tem contorno
+   de pixel para a sombra dura de antes acompanhar). */
+.scene-sprite::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -3%;
+  width: 46%;
+  height: 9%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0));
+  pointer-events: none;
 }
 
-/* Contorno branco de pixel em quem está sob o mouse ou escolhido. */
+/* Brilho claro em volta de quem está sob o mouse ou escolhido. */
 .scene-agent:hover .scene-sprite,
 .scene-agent[data-on="true"] .scene-sprite {
-  filter: drop-shadow(2px 0 0 #f8f8f2) drop-shadow(-2px 0 0 #f8f8f2) drop-shadow(0 -2px 0 #f8f8f2);
+  filter: drop-shadow(0 0 2px rgba(255, 248, 230, 0.95)) drop-shadow(0 0 7px rgba(255, 224, 160, 0.55));
 }
 
 .scene-agent[data-dragging="true"] .scene-sprite {
@@ -242,7 +308,7 @@
 
 .scene-agent[data-state="sleeping"]:hover .scene-sprite,
 .scene-agent[data-state="sleeping"][data-on="true"] .scene-sprite {
-  filter: drop-shadow(2px 0 0 #f8f8f2) drop-shadow(-2px 0 0 #f8f8f2) drop-shadow(0 -2px 0 #f8f8f2);
+  filter: drop-shadow(0 0 2px rgba(255, 248, 230, 0.95)) drop-shadow(0 0 7px rgba(255, 224, 160, 0.55));
 }
 
 /* A placa com o nome, embaixo dos pés. */
@@ -281,7 +347,7 @@
 .scene-caret {
   margin-bottom: 2px;
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
-  animation: room-bob 1s steps(2) infinite;
+  animation: room-bob 1.2s ease-in-out infinite;
 }
 
 .scene-bubble {
@@ -302,7 +368,7 @@
 }
 
 .scene-bubble[data-state="waiting"] {
-  animation: room-bob 1s steps(2) infinite;
+  animation: room-bob 1.2s ease-in-out infinite;
 }
 
 .scene-bubble[data-state="waiting"] .pixel-bubble,
@@ -417,10 +483,11 @@
   box-shadow: 0 0 0 2px #191a21;
 }
 
+/* v1.11.0: no alto, sobre o céu do templo; embaixo ela cobria quem fica na fileira da frente. */
 .room-hint {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  top: 14px;
   transform: translateX(-50%);
   z-index: 2;
   height: 28px;
@@ -876,6 +943,7 @@
     animation: none;
   }
   .scene-caret,
+  .scene-light,
   .scene-bubble,
   .scene-zzz {
     animation: none;

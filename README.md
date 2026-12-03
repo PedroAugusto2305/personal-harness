@@ -60,7 +60,7 @@ OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de v
 
 **Na 0.9.9, as telas dos mockups e o apanhado do Pedro:**
 
-- **Sala dos agentes** (ícone de pessoas): a casa de trabalho dos agentes, o escritório animado de dia e de noite, com cada agente na sua mesa, o movimento parado da sprite (respira e pisca) e o balão quando ele trabalha ou espera você. Arraste para qualquer lugar; solto perto de uma mesa, ele senta. Apagar um agente pela lista ou pelo painel.
+- **Sala dos agentes** (ícone de pessoas): a casa de trabalho dos agentes, o Templo de Métis pintado de dia e de noite (desde a v1.11.0), com cada agente de pé no posto do papel dele, respirando no seu tempo, e o balão quando ele trabalha ou espera você. Arraste para qualquer lugar; solto perto de um posto, ele encaixa. Apagar um agente pela lista ou pelo painel.
 - **Sprites no modelo da MÊTIS:** quem desenha é sempre o GPT (a ferramenta de imagem do Codex, pelo seu plano), no modelo de referência e com as características que você pedir, em 4 quadros de movimento parado.
 - **Kanban com a coluna Auto:** Pendente, Auto, Em andamento, Em teste e Concluído, com as tarefas de todos os projetos. Solte uma tarefa em Auto e ela roda sozinha num agente (numa worktree nova ou na pasta do projeto) e para em Em teste para você revisar.
 - **Telas no desenho dos mockups:** Hoje, Brain (árvore do vault, abas e o grafo de sempre), Estudo (as perguntas do Sócrates como formulário), Terminais (barra de entrada em cada agente) e Conectores (cada ferramenta livre, pedindo aprovação ou desligada).

@@ -3625,7 +3625,7 @@ table.activity td {
 .sprite-anim > .sprite-paint,
 .sprite-paint.breathing {
   transform-origin: 50% 100%;
-  animation: sprite-breathe-soft 3.6s ease-in-out infinite;
+  animation: sprite-breathe-soft 3.6s ease-in-out var(--d, 0s) infinite;
 }
 
 .sprite-anim::after {
@@ -3702,6 +3702,68 @@ table.activity td {
   font-size: max(8px, calc(var(--s) * 0.42));
   color: var(--fnt);
   animation: sprite-zzz 1.6s linear infinite;
+}
+
+/* v1.11.0: os estados na arte pintada. Os de cima andam em degraus de um pixel, feitos para a
+   pixel art; na figura pintada, de 100 px ou mais, o degrau vira tranco. Aqui tudo é suave, a
+   partir dos pés e proporcional ao tamanho (em %), para valer na sala, nas listas e no palco. */
+.sprite-anim[data-state="working"] > .sprite-paint {
+  animation: paint-work 1.6s ease-in-out infinite;
+}
+
+.sprite-anim[data-state="sleeping"] > .sprite-paint {
+  animation: sprite-breathe-soft 5.2s ease-in-out var(--d, 0s) infinite;
+  opacity: 1;
+}
+
+.sprite-anim[data-state="done"] > .sprite-paint {
+  animation: paint-hop 0.9s cubic-bezier(0.3, 0, 0.3, 1) 2;
+}
+
+.sprite-anim[data-state="error"] > .sprite-paint {
+  animation: paint-shake 0.6s ease-in-out 3;
+}
+
+@keyframes paint-work {
+  0%,
+  100% {
+    transform: rotate(0) scale(1, 1);
+  }
+  30% {
+    transform: rotate(-1.4deg) scale(1.004, 0.992);
+  }
+  70% {
+    transform: rotate(1deg) scale(1, 1.008);
+  }
+}
+
+@keyframes paint-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  15% {
+    transform: translateY(0) scale(1.03, 0.95);
+  }
+  45% {
+    transform: translateY(-7%) scale(0.98, 1.03);
+  }
+  75% {
+    transform: translateY(0) scale(1.02, 0.97);
+  }
+}
+
+@keyframes paint-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-1.6%) rotate(-0.8deg);
+  }
+  75% {
+    transform: translateX(1.6%) rotate(0.8deg);
+  }
 }
 
 @keyframes sprite-breathe {

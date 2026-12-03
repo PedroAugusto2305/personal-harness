@@ -1,54 +1,58 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import sceneDay from "../assets/escritorio-dia.mp4";
-import sceneNight from "../assets/escritorio-noite.mp4";
-import posterDay from "../assets/escritorio-dia-fundo.jpg";
-import posterNight from "../assets/escritorio-noite-fundo.jpg";
+import sceneDay from "../assets/templo-dia.jpg";
+import sceneNight from "../assets/templo-noite.jpg";
 import type { CoreClient } from "../lib/core";
 import type { Agent } from "../types";
 import { AgentSprite, type SpriteState } from "./AgentSprite";
 
 /**
- * A casa de trabalho dos agentes (v0.9.9, pedido do Pedro): o escritório animado dele, de dia
- * (6h às 18h) e de noite, cobrindo a sala inteira. Agente novo pega a primeira mesa livre e fica
- * nela, parado, com o movimento da própria sprite (respira e pisca) quando ela tem a tira de quadros.
+ * A casa de trabalho dos agentes: o Templo de Métis (v1.11.0, pedido do Pedro), pintado pelo GPT
+ * no mesmo estilo das sprites (League of Legends), de dia (6h às 18h) e de noite. Métis é a titã
+ * da sabedoria e do bom conselho, mãe de Atena: a estátua dela, com a coruja, fica no meio.
  *
- * Arrastar deixa o agente onde ele for solto (livre no mapa); soltar perto de uma das 10 mesas com a
- * cadeira atrás encaixa nela (as pernas de quem tem corpo inteiro ficam atrás do móvel), e se a mesa
- * tinha dono os dois trocam. O lugar fica guardado nesta janela.
+ * Cada agente tem um posto que é o papel dele, com um círculo dourado no chão onde ele fica de pé:
+ * o tesouro (vendas e planilhas), o relógio de sol (constância do estudo), a prancheta do
+ * arquiteto, o quadro de tábuas (tarefas), o posto do mensageiro (captura rápida), o cofre
+ * (segurança), o oráculo (prompts), a academia (o professor) e a vigia com o farol (produção). O
+ * arquivo fica livre para o próximo agente. Agente novo vai para o posto que é dele, se houver, ou
+ * para o primeiro livre.
  *
- * Os pontos são em % da largura e da altura do desenho (3:2): nas mesas, a linha de cima do
- * móvel; na mesa do cristal, na mesa redonda, no piso e no lugar livre, os pés.
+ * Arrastar deixa o agente onde ele for solto (livre no mapa); soltar perto de um posto encaixa nele,
+ * e se o posto tinha dono os dois trocam. O lugar fica guardado nesta janela.
  *
- * O desenho final (2026-11-10) são os GIFs do Pedro `cenario_idle_loop_v3` (dia) e
- * `cenario_idle_loop_noite` (1024 × 683, 60 quadros, 4 s), no mesmo enquadramento do anterior.
- * Viraram H.264 a 15 qps com cada pixel dobrado sem suavizar (2048 × 1366), para o 4:2:0 do vídeo
- * cair em blocos de um pixel só e as cores não vazarem entre pixels vizinhos.
+ * Os pontos são em % da largura e da altura do desenho (3:2, 1536 × 1024): sempre os pés.
  */
 
-export const SLOTS: { x: number; y: number; nome: string; mesa?: boolean }[] = [
-  // Atrás de cada mesa, na linha de cima do móvel: o agente "trabalha" nela, com as pernas atrás da mesa.
-  { x: 27, y: 21.5, nome: "mesa roxa do mezanino", mesa: true },
-  { x: 50.5, y: 19, nome: "mesa vermelha do mezanino", mesa: true },
-  { x: 75, y: 20.5, nome: "mesa do telescópio", mesa: true },
-  { x: 22.5, y: 51.5, nome: "mesa vermelha da esquerda", mesa: true },
-  // A cadeira da mesa do cristal fica na frente: o agente fica de pé diante dela.
-  { x: 50.5, y: 53, nome: "mesa do cristal" },
-  { x: 79, y: 51.5, nome: "mesa turquesa da direita", mesa: true },
-  { x: 19.5, y: 67, nome: "mesa do globo", mesa: true },
-  { x: 31.5, y: 83, nome: "mesa roxa de baixo", mesa: true },
-  { x: 50, y: 84, nome: "mesa da pena", mesa: true },
-  { x: 82, y: 67, nome: "mesa turquesa de baixo", mesa: true },
-  { x: 68, y: 80, nome: "mesa das cartas", mesa: true },
-  { x: 42.5, y: 61.5, nome: "mesa redonda" },
-  { x: 56.5, y: 61.5, nome: "mesa redonda" },
-  { x: 41, y: 69.5, nome: "mesa redonda" },
-  { x: 57, y: 70.5, nome: "mesa redonda" },
-  { x: 50, y: 76, nome: "mosaico" },
-  { x: 11, y: 79, nome: "piso da esquerda" },
-  { x: 89, y: 83, nome: "perto da fonte" },
+export const SLOTS: { x: number; y: number; nome: string; posto?: boolean; dono?: string }[] = [
+  { x: 24.1, y: 28.6, nome: "tesouro", posto: true, dono: "agamenon" },
+  { x: 49.6, y: 28.2, nome: "relógio de sol", posto: true, dono: "aurora" },
+  { x: 75.2, y: 28.8, nome: "prancheta do arquiteto", posto: true, dono: "dedalo" },
+  { x: 26, y: 52.1, nome: "quadro de tábuas", posto: true, dono: "gerente-de-projetos" },
+  { x: 74.9, y: 52, nome: "posto do mensageiro", posto: true, dono: "hermes" },
+  { x: 18.8, y: 70.5, nome: "cofre", posto: true, dono: "imu" },
+  { x: 21.3, y: 91.6, nome: "oráculo", posto: true, dono: "paladino" },
+  { x: 50, y: 91.8, nome: "academia", posto: true, dono: "platao" },
+  { x: 79, y: 91, nome: "vigia", posto: true, dono: "ronda" },
+  { x: 81.2, y: 69.9, nome: "arquivo", posto: true },
+  { x: 50, y: 69, nome: "diante da estátua" },
+  { x: 36, y: 78, nome: "piso da esquerda" },
+  { x: 64, y: 78, nome: "piso da direita" },
+  { x: 36.5, y: 60, nome: "ao lado da estátua" },
+  { x: 63.5, y: 60, nome: "ao lado da estátua" },
+  { x: 8, y: 58, nome: "perto da oliveira" },
+  { x: 92, y: 58, nome: "perto da oliveira" },
 ];
 
-const PLACES_KEY = "metis.sala.lugares";
+/** Brilhos vivos por cima do desenho parado: as chamas tremem e a água da estátua cintila.
+ * Em % do desenho, com o raio em % da largura. */
+const LIGHTS: { x: number; y: number; r: number; kind: "fogo" | "agua" }[] = [
+  { x: 77.9, y: 75.5, r: 5, kind: "fogo" },
+  { x: 84.3, y: 58.5, r: 3.2, kind: "fogo" },
+  { x: 50, y: 57.5, r: 9, kind: "agua" },
+];
+
+// v1.11.0: chave nova; os lugares do escritório antigo não valem no templo.
+const PLACES_KEY = "metis.sala.lugares.templo";
 
 type Point = { x: number; y: number };
 /** Um dos lugares da lista (índice) ou um ponto livre do mapa (em % do desenho). */
@@ -76,7 +80,7 @@ function savePlaces(places: Record<string, Place>) {
 }
 
 /** Lugar de cada agente: o guardado vale (lugar da lista ou ponto livre); quem não tem (agente
- * novo) ganha o primeiro lugar da lista que ninguém ocupa. */
+ * novo) ganha o posto que é dele no templo ou o primeiro lugar sem dono que ninguém ocupa. */
 export function placesFor(ids: string[], saved: Record<string, Place>): Record<string, Place> {
   const out: Record<string, Place> = {};
   const taken = new Set<number>();
@@ -89,19 +93,27 @@ export function placesFor(ids: string[], saved: Record<string, Place>): Record<s
       taken.add(place);
     }
   }
+  // Quem tem posto próprio no templo vai para ele, se ninguém o pegou.
+  for (const id of ids) {
+    if (id in out) continue;
+    const own = SLOTS.findIndex((slot) => slot.dono === id);
+    if (own >= 0 && !taken.has(own)) {
+      out[id] = own;
+      taken.add(own);
+    }
+  }
   let next = 0;
   for (const id of ids) {
     if (id in out) continue;
-    while (taken.has(next)) next++;
+    while (taken.has(next) || SLOTS[next]?.dono) next++;
     out[id] = next;
     taken.add(next);
   }
   return out;
 }
 
-/** O desenho (3:2, a sala de ponta a ponta) é o vídeo inteiro; os lugares são em % dele. As medidas
- * aqui são unidades de um desenho de 1536 × 1024, qualquer que seja a resolução do vídeo (o ímã das
- * mesas, MAGNET, é nelas). O recorte fica para um desenho futuro que venha com margem. */
+/** O desenho (3:2, a sala de ponta a ponta); os lugares são em % dele. As medidas aqui são
+ * unidades do desenho de 1536 × 1024 (o ímã dos postos, MAGNET, é nelas). */
 const FRAME = { w: 1536, h: 1024 };
 const CROP = { x: 0, y: 0, w: 1536, h: 1024 };
 const SCENE_W = CROP.w;
@@ -112,25 +124,25 @@ function toCrop(p: { x: number; y: number }): { x: number; y: number } {
 }
 
 /** Lugar além da lista (mais agentes que lugares): uma fileira no piso da frente. */
-function slotPoint(index: number): { x: number; y: number; mesa?: boolean } {
-  if (index < SLOTS.length) return { ...toCrop(SLOTS[index]), mesa: SLOTS[index].mesa };
+function slotPoint(index: number): { x: number; y: number } {
+  if (index < SLOTS.length) return toCrop(SLOTS[index]);
   const extra = index - SLOTS.length;
   return toCrop({ x: 30 + (extra % 7) * 6.5, y: 85 + Math.floor(extra / 7) * 3 });
 }
 
-function placePoint(place: Place): Point & { mesa?: boolean } {
+function placePoint(place: Place): Point {
   return isPoint(place) ? { x: place.x, y: place.y } : slotPoint(place);
 }
 
-/** Até onde (em pixels do desenho) uma mesa puxa o agente solto perto dela. */
-const MAGNET = 70;
+/** Até onde (em pixels do desenho) um posto puxa o agente solto perto dele. */
+const MAGNET = 80;
 
-/** A mesa mais perto do ponto, se ele caiu a menos de MAGNET dela; senão -1 (fica livre). */
+/** O posto mais perto do ponto, se ele caiu a menos de MAGNET dele; senão -1 (fica livre). */
 function deskNear(point: Point): number {
   let best = -1;
   let bestD = MAGNET;
   SLOTS.forEach((slot, index) => {
-    if (!slot.mesa) return;
+    if (!slot.posto) return;
     const p = slotPoint(index);
     const d = Math.hypot(((p.x - point.x) / 100) * SCENE_W, ((p.y - point.y) / 100) * SCENE_H);
     if (d < bestD) {
@@ -156,7 +168,7 @@ export interface SceneAgent {
   status: string;
 }
 
-/** Nome do lugar do agente na sala ("mesa do cristal", "piso da esquerda", "lugar livre"). */
+/** Nome do lugar do agente na sala ("cofre", "piso da esquerda", "lugar livre"). */
 export function placeName(place: Place | undefined): string {
   if (place === undefined) return "";
   if (isPoint(place)) return "lugar livre";
@@ -266,7 +278,7 @@ export function RoomScene({ client, items, selected, onSelect, onOpen, period, z
   };
 
   const drop = (id: string, point: Point) => {
-    // Perto de uma mesa, encaixa nela (ocupada, os dois trocam); longe de todas, fica onde soltou.
+    // Perto de um posto, encaixa nele (ocupado, os dois trocam); longe de todos, fica onde soltou.
     const desk = deskNear(point);
     const from = places[id];
     const next: Record<string, Place> = { ...saved, ...places };
@@ -282,20 +294,34 @@ export function RoomScene({ client, items, selected, onSelect, onOpen, period, z
   };
 
   return (
-    <div className="scene" ref={box} data-period={day ? "dia" : "noite"} style={{ ["--poster" as string]: `url("${day ? posterDay : posterNight}")` }}>
+    <div className="scene" ref={box} data-period={day ? "dia" : "noite"} style={{ ["--poster" as string]: `url("${day ? sceneDay : sceneNight}")` }}>
       <div className="scene-world" style={{ transform: camera.z === 1 ? undefined : `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})` }}>
         {scale > 0 && (
-          <video
+          <img
             key={day ? "dia" : "noite"}
-            className="scene-video"
+            className="scene-image"
             src={day ? sceneDay : sceneNight}
-            autoPlay
-            muted
-            loop
-            playsInline
+            alt=""
+            draggable={false}
             style={{ left: offset.x, top: offset.y, width: sw, height: sh }}
           />
         )}
+        {scale > 0 &&
+          LIGHTS.map((light, index) => (
+            <span
+              key={index}
+              className="scene-light"
+              data-kind={light.kind}
+              aria-hidden="true"
+              style={{
+                left: offset.x + (light.x / 100) * sw,
+                top: offset.y + (light.y / 100) * sh,
+                width: (light.r / 50) * sw,
+                height: (light.r / 50) * sw * (light.kind === "agua" ? 0.45 : 1),
+                animationDelay: `-${index * 0.7}s`,
+              }}
+            />
+          ))}
         {scale > 0 &&
           items.map((item) => {
             const id = item.agent.id;
@@ -304,9 +330,6 @@ export function RoomScene({ client, items, selected, onSelect, onOpen, period, z
             const on = id === selected;
             const px = item.agent.sprite ? full : bust;
             const point = inView(dragging ? { x: drag.x, y: drag.y } : home, px);
-            // Corpo inteiro numa mesa: as pernas ficam atrás do móvel (escondidas), como quem trabalha nela.
-            const seated = !!home.mesa && item.agent.sprite && !dragging;
-            const hidden = seated ? Math.round(px * 0.3) : 0;
             const sleeping = item.state === "sleeping";
             const talks = !sleeping && (item.loud || on || item.state === "working" || item.state === "done") && !!item.bubble;
             const live = item.state === "working" || item.state === "waiting";
@@ -318,12 +341,11 @@ export function RoomScene({ client, items, selected, onSelect, onOpen, period, z
                 data-on={on ? "true" : undefined}
                 data-dragging={dragging ? "true" : undefined}
                 data-state={item.state}
-                data-seated={seated ? "true" : undefined}
                 style={{
                   left: offset.x + (point.x / 100) * sw,
                   top: offset.y + (point.y / 100) * sh,
                   zIndex: dragging ? 999 : Math.round(point.y * 10) + (on ? 500 : 0),
-                  ["--h" as string]: `${px - hidden}px`,
+                  ["--h" as string]: `${px}px`,
                 }}
                 aria-pressed={on}
                 aria-label={`${item.agent.name}, ${item.status}. Ver agente`}
@@ -372,7 +394,7 @@ export function RoomScene({ client, items, selected, onSelect, onOpen, period, z
                     z z z
                   </span>
                 )}
-                <span className="scene-sprite" style={seated ? { bottom: -hidden, clipPath: `inset(0 0 ${hidden}px 0)` } : undefined}>
+                <span className="scene-sprite">
                   <AgentSprite agent={item.agent} client={client} size={px} state={item.state} />
                 </span>
                 <span className="scene-name" style={on ? { borderColor: item.agent.color } : item.state === "waiting" ? { borderColor: "var(--wait)" } : undefined}>
