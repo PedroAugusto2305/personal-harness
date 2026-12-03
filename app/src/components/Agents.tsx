@@ -4,8 +4,8 @@ import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
 import { shortPath } from "../lib/format";
 import { TIPO_LABEL, tipoOf } from "../lib/agentType";
-import type { Accounts, Agent, AgentDraft, AgentEvent, ConnectorAccount, Session } from "../types";
-import { AgentSprite, GreekBust } from "./AgentSprite";
+import type { Accounts, Agent, AgentDraft, AgentEvent, ConnectorAccount, Session, SpriteJob } from "../types";
+import { SpriteStage, agentStageSource, type StageSource } from "./AgentSprite";
 import { AgentsRoom } from "./AgentsRoom";
 import { SpriteChat } from "./SpriteChat";
 import { Select } from "../ui/Select";
@@ -197,7 +197,7 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** Sprite escolhida no chat: num agente novo, só é aplicada ao criar. */
-  const [chosenSprite, setChosenSprite] = useState<string | null>(null);
+  const [chosenSprite, setChosenSprite] = useState<SpriteJob | null>(null);
   const spriteInput = useRef<HTMLInputElement>(null);
   const current = agents.find((a) => a.id === selectedId) ?? null;
 
@@ -216,15 +216,15 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
     const creating = selectedId === "novo" || !current;
     const saved = creating ? await run((c) => c.createAgent(draft)) : await run((c) => c.updateAgent(current.id, draft));
     if (saved) {
-      if (creating && chosenSprite) await run((c) => c.useSpriteJob(saved.id, chosenSprite));
+      if (creating && chosenSprite) await run((c) => c.useSpriteJob(saved.id, chosenSprite.id));
       onSaved(saved.id);
       setNotice("Salvo.");
     }
   };
 
-  const applySprite = async (job: string) => {
+  const applySprite = async (job: SpriteJob) => {
     if (current) {
-      const ok = await run((c) => c.useSpriteJob(current.id, job));
+      const ok = await run((c) => c.useSpriteJob(current.id, job.id));
       if (ok !== null) setChosenSprite(job);
     } else {
       setChosenSprite(job); // agente novo: aplica ao criar
@@ -232,6 +232,20 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
   };
 
   const accountOptions = draft.cli === "outra" ? [] : accounts[draft.cli].accounts;
+
+  // O que o palco mostra: a sprite escolhida no chat (agente novo), a do agente com o nome e a cor
+  // do rascunho, ou o busto padrão.
+  const stage: StageSource =
+    !current && chosenSprite && client
+      ? {
+          kind: "image",
+          still: client.spriteJobUrl(chosenSprite.id),
+          strip: (chosenSprite.frames ?? 0) > 1 ? client.spriteJobUrl(chosenSprite.id, true) : null,
+          frames: chosenSprite.frames ?? 0,
+        }
+      : current
+        ? agentStageSource({ ...current, color: draft.color, name: draft.name || current.name }, client)
+        : { kind: "bust", seed: `novo${draft.name}`, color: draft.color };
 
   return (
     <div className="agents-screen ae">
@@ -526,15 +540,8 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
         <span className="ae-label">Sprite</span>
         <div className="ae-hero" style={{ ["--glow" as string]: draft.color }}>
           <span className="ae-hero-glow" aria-hidden="true" />
-          <span className="ae-hero-figure">
-            {!current && chosenSprite && client ? (
-              <img className="pixel sprite-img" src={client.spriteJobUrl(chosenSprite)} width={120} height={120} alt="" />
-            ) : current ? (
-              <AgentSprite agent={{ ...current, color: draft.color, name: draft.name || current.name }} client={client} size={120} />
-            ) : (
-              <GreekBust seed={`novo${draft.name}`} color={draft.color} size={120} />
-            )}
-          </span>
+          <span className="ae-hero-floor" aria-hidden="true" />
+          <SpriteStage className="ae-hero-figure" source={stage} label={`Sprite de ${draft.name.trim() || "o agente novo"}`} />
         </div>
         {!current && (
           <p className="small ae-note">
@@ -577,7 +584,7 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
           name={draft.name}
           description={draft.description}
           color={draft.color}
-          chosen={chosenSprite}
+          chosen={chosenSprite?.id ?? null}
           onUse={(job) => void applySprite(job)}
         />
       </aside>

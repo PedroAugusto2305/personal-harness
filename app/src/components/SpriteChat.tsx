@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SpriteStrip } from "./AgentSprite";
+import { SpriteStage } from "./AgentSprite";
 import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
 import { clock } from "../lib/format";
@@ -19,7 +19,7 @@ interface Props {
   color: string;
   /** A sprite escolhida no chat (para agente novo, aplica ao criar). */
   chosen: string | null;
-  onUse: (jobId: string) => void;
+  onUse: (job: SpriteJob) => void;
 }
 
 const IDEAS = ["cabelo ruivo, coroa de louros e um livro", "barba branca, toga azul e um pergaminho", "elmo coríntio, capa vermelha, lança e escudo"];
@@ -118,11 +118,16 @@ export function SpriteChat({ client, name, description, color, chosen, onUse }: 
               {message.job?.status === "error" && <span className="error-text">Não deu: {message.job.error}</span>}
               {message.job?.status === "done" && client && (
                 <div className="sprite-result">
-                  {(message.job.frames ?? 0) > 1 ? (
-                    <SpriteStrip url={client.spriteJobUrl(message.job.id, true)} frames={message.job.frames!} size={96} />
-                  ) : (
-                    <img className="pixel sprite-preview" src={client.spriteJobUrl(message.job.id)} width={96} height={96} alt="Sprite gerada" />
-                  )}
+                  <SpriteStage
+                    className="sprite-preview"
+                    label="Sprite gerada"
+                    source={{
+                      kind: "image",
+                      still: client.spriteJobUrl(message.job.id),
+                      strip: (message.job.frames ?? 0) > 1 ? client.spriteJobUrl(message.job.id, true) : null,
+                      frames: message.job.frames ?? 0,
+                    }}
+                  />
                   <div className="sprite-result-side">
                     {message.job.note && <span className="small">{message.job.note}</span>}
                     <div className="form-buttons">
@@ -130,7 +135,7 @@ export function SpriteChat({ client, name, description, color, chosen, onUse }: 
                         type="button"
                         className={chosen === message.job.id ? "btn" : "btn primary"}
                         disabled={chosen === message.job.id}
-                        onClick={() => onUse(message.job!.id)}
+                        onClick={() => onUse(message.job!)}
                       >
                         <Icon d={ICON.check} size={13} strokeWidth={2.2} />
                         {chosen === message.job.id ? "Em uso" : "Usar esta"}
