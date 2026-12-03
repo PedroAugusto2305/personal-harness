@@ -152,61 +152,6 @@ button:disabled {
   flex-direction: column;
 }
 
-/* Barra de título própria sobre a moldura nativa transparente (titleBarStyle Overlay): arrasta a
-   janela, e os botões vermelho, amarelo e verde são os do macOS, com tela cheia no verde. */
-.titlebar {
-  height: 40px;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 12px;
-  background: var(--bar);
-  border-bottom: 1px solid var(--line);
-}
-
-/* Lugar dos três botões do macOS. Eles vão de x 14 (trafficLightPosition no tauri.conf.json) a
-   x 68 (três botões de 14 px a cada 20 px); com os 12 px de padding da barra, os 64 px daqui
-   terminam em x 76, e o nome MÊTIS ainda ganha o gap e a margem dele. Mudou o x? Mude aqui. */
-.traffic-space {
-  flex: 0 0 auto;
-  width: 64px;
-  align-self: stretch;
-}
-
-/* Em tela cheia o macOS esconde os botões: a barra começa na borda. */
-.titlebar[data-fullscreen] .traffic-space {
-  display: none;
-}
-
-.titlebar .name {
-  font-weight: 600;
-  margin-left: 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  letter-spacing: 0.06em;
-}
-
-/* o símbolo não pode roubar o arrasto da janela */
-.titlebar .name svg {
-  pointer-events: none;
-}
-
-.titlebar .search {
-  margin: 0 auto;
-  flex: 0 1 420px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line);
-  background: var(--side);
-  color: var(--fnt);
-}
-
 .chip {
   height: 24px;
   display: inline-flex;
@@ -226,44 +171,6 @@ button:disabled {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-}
-
-/* Faixa de ícones à esquerda (Obsidian). */
-.ribbon {
-  width: 48px;
-  flex: 0 0 48px;
-  padding: 10px 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  background: var(--bar);
-  border-right: 1px solid var(--line);
-}
-
-.ribbon button {
-  width: 34px;
-  height: 34px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: transparent;
-  color: var(--fnt);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ribbon button[aria-current="page"] {
-  background: var(--soft);
-  color: var(--acct);
-}
-
-.ribbon button:disabled {
-  opacity: 0.45;
-}
-
-.ribbon .spacer {
-  margin-top: auto;
 }
 
 /* Barra lateral de sessões. */

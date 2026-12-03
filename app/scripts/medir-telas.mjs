@@ -92,17 +92,16 @@ try {
   for (let round = 0; round < rounds; round++) {
     await send("Page.navigate", { url });
     await until("typeof window.metisPerf === 'function' && window.metisPerf().abertura != null");
-    // As telas que existem na faixa (as "chega na…" ficam apagadas).
-    const labels = await evaluate(`[...document.querySelectorAll('.ribbon button:not(:disabled)')].map((b) => b.getAttribute('aria-label'))`);
+    // v1.9.0: as telas estão na barra lateral (data-view); os Terminais, no título "Projetos".
+    const labels = await evaluate(`[...document.querySelectorAll('.app-sidebar [data-view]')].map((b) => b.getAttribute('data-view'))`);
     // Dá um tempo para o carregamento antecipado das telas (quando houver) terminar, como no uso.
     await sleep(Number(process.env.ESPERA_MS ?? 1500));
     for (const label of labels) {
-      await evaluate(`document.querySelector('.ribbon button[aria-label="${label}"]').click()`);
+      await evaluate(`document.querySelector('.app-sidebar [data-view="${label}"]').click()`);
       await sleep(400);
       // Volta aos Terminais, para cada troca partir do mesmo lugar.
-      const term = labels.find((l) => /Terminais/i.test(l));
-      if (term && term !== label) {
-        await evaluate(`document.querySelector('.ribbon button[aria-label="${term}"]').click()`);
+      if (label !== "term") {
+        await evaluate(`document.querySelector('.app-sidebar [data-view="term"]').click()`);
         await sleep(300);
       }
     }

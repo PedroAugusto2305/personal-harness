@@ -160,6 +160,7 @@ export function AppSidebar(props: Props) {
               key={item.key}
               type="button"
               className="as-item"
+              data-view={item.view}
               aria-current={on ? "page" : undefined}
               title={collapsed ? item.label : undefined}
               aria-label={collapsed ? item.label : undefined}
@@ -233,7 +234,7 @@ export function AppSidebar(props: Props) {
         </div>
 
         <div className="as-section">
-          <button type="button" className="as-section-title" onClick={() => props.onProject(null)} title="Terminais e worktrees">
+          <button type="button" className="as-section-title" data-view="term" onClick={() => props.onProject(null)} title="Terminais e worktrees">
             {collapsed ? "·" : "Projetos"}
           </button>
         </div>

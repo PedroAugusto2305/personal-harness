@@ -1,82 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { themeLabel } from "../lib/appearance";
-import { inTauri, restartCore, watchFullscreen } from "../lib/core";
+import { restartCore } from "../lib/core";
 import { ago } from "../lib/format";
 import type { Notice, NoticeKind } from "../lib/inbox";
-import { ICON, Icon, MetisMark } from "../icons";
-import type { ThemeName, View } from "../types";
+import { ICON, Icon } from "../icons";
 
-
-export function TitleBar({
-  theme,
-  onCycleTheme,
-  onPalette,
-  pomodoro,
-  onPomodoro,
-  bell,
-  profile,
-  onProfile,
-}: {
-  /** v0.9.8: o perfil em uso, quando não é o principal. */
-  profile?: string | null;
-  onProfile?: () => void;
-  theme: ThemeName;
-  onCycleTheme: () => void;
-  onPalette: () => void;
-  /** Relógio do Pomodoro quando está correndo (foco ou pausa). */
-  pomodoro?: { label: string; phase: string } | null;
-  onPomodoro?: () => void;
-  /** Sino dos avisos (v0.9.2): o menu fica aberto pelo App, que esconde as páginas nativas por baixo. */
-  bell?: BellProps;
-}) {
-  const [fullscreen, setFullscreen] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    let stop: (() => void) | undefined;
-    void watchFullscreen((full) => alive && setFullscreen(full)).then((unlisten) => {
-      if (alive) stop = unlisten;
-      else unlisten();
-    });
-    return () => {
-      alive = false;
-      stop?.();
-    };
-  }, []);
-  return (
-    <header className="titlebar" data-tauri-drag-region data-fullscreen={fullscreen ? "true" : undefined}>
-      {/* Os botões da janela são os do macOS (fechar, minimizar e tela cheia), desenhados por cima da
-          barra pela moldura nativa transparente: este espaço é deles. Fora do app (a tela aberta
-          no navegador, em desenvolvimento) não há botões, e o espaço some. */}
-      {inTauri() && <div className="traffic-space" data-tauri-drag-region aria-hidden="true" />}
-      <span className="name" data-tauri-drag-region>
-        <MetisMark size={15} />
-        MÊTIS
-      </span>
-      <button type="button" className="search" onClick={onPalette} title="Salto rápido (⌘K)">
-        <Icon d={ICON.search} size={13} strokeWidth={2} />
-        <span style={{ flex: 1, textAlign: "left" }}>Buscar ou pular para…</span>
-        <span className="mono" style={{ fontSize: 11 }}>
-          ⌘K
-        </span>
-      </button>
-      {pomodoro && (
-        <button type="button" className="chip pomodoro-chip" data-phase={pomodoro.phase} onClick={onPomodoro} title="Estudo">
-          🍅 {pomodoro.label}
-        </button>
-      )}
-      {bell && <Bell {...bell} />}
-      {profile && (
-        <button type="button" className="chip on" onClick={onProfile} title="Perfil em uso (Ajustes → Perfis e backup)">
-          perfil: {profile}
-        </button>
-      )}
-      <button type="button" className="chip" onClick={onCycleTheme} title="Trocar tema (mais opções em Ajustes)">
-        tema: {themeLabel(theme)}
-      </button>
-      <span className="chip">v{__APP_VERSION__}</span>
-    </header>
-  );
-}
 
 export interface BellProps {
   items: Notice[];
@@ -227,50 +154,3 @@ export function CoreVersionBanner({ core, open }: { core: string; open: number }
   );
 }
 
-const NAV: { key: keyof typeof ICON; label: string; version: string }[] = [
-  { key: "home", label: "Hoje", version: "v0.7" },
-  { key: "term", label: "Terminais", version: "" },
-  { key: "study", label: "Estudo", version: "v0.7" },
-  { key: "graph", label: "Brain", version: "v0.5" },
-  { key: "kanban", label: "Kanban", version: "v0.5" },
-  { key: "canvas", label: "Quadros", version: "v0.9" },
-  { key: "agents", label: "Agentes", version: "v0.7" },
-  { key: "flow", label: "Automações", version: "v0.9" },
-  { key: "plug", label: "Conectores", version: "v0.6" },
-];
-
-const READY: Partial<Record<keyof typeof ICON, View>> = { home: "today", term: "term", study: "study", graph: "brain", kanban: "kanban", canvas: "boards", agents: "agents", flow: "automations", plug: "connectors" };
-
-/** Faixa de ícones. O que já existe abre a tela; o resto mostra a versão em que chega. */
-export function Ribbon({ view, onView }: { view: View; onView: (view: View) => void }) {
-  return (
-    <nav className="ribbon" aria-label="Módulos">
-      {NAV.map((item) => {
-        const target = READY[item.key];
-        return (
-          <button
-            key={item.key}
-            type="button"
-            aria-label={target ? item.label : `${item.label} (chega na ${item.version})`}
-            title={target ? item.label : `${item.label} · chega na ${item.version}`}
-            aria-current={target && view === target ? "page" : undefined}
-            disabled={!target}
-            onClick={() => target && onView(target)}
-          >
-            <Icon d={ICON[item.key]} />
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        className="spacer"
-        aria-label="Ajustes"
-        title="Ajustes (⌘,)"
-        aria-current={view === "settings" ? "page" : undefined}
-        onClick={() => onView(view === "settings" ? "term" : "settings")}
-      >
-        <Icon d={ICON.gear} />
-      </button>
-    </nav>
-  );
-}
