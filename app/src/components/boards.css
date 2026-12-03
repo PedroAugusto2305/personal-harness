@@ -11,7 +11,7 @@
 
 .bd-caps {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--fnt);
@@ -73,7 +73,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--fnt);
 }
@@ -84,7 +84,7 @@
 
 .bd-list-note .btn {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .bd-proj {
@@ -95,7 +95,7 @@
 
 .bd-proj-name {
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--fnt);
 }
@@ -107,7 +107,7 @@
   align-items: center;
   gap: 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--mut);
   text-align: left;
@@ -132,7 +132,7 @@
 }
 
 .bd-item-count {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
@@ -152,7 +152,7 @@
 
 .bd-here-kind {
   padding: 2px 8px;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--fnt);
@@ -165,11 +165,11 @@
   align-items: center;
   gap: 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--mut);
   text-align: left;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .bd-here-item:hover {
@@ -186,14 +186,14 @@
   width: 8px;
   height: 8px;
   flex: 0 0 auto;
-  border-radius: 2px;
+  border-radius: var(--r-xs);
 }
 
 .bd-here-glyph {
   width: 12px;
   flex: 0 0 auto;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1;
 }
 
@@ -216,7 +216,7 @@
 
 .bd-list-foot > .btn {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* Novo quadro: projeto e nome, sem janela. */
@@ -230,25 +230,29 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
 }
 
 .bd-field select,
+
+.bd-field .ui-select,
 .bd-field input {
   width: 100%;
   height: 30px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--bg);
   color: var(--tx);
   outline: none;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   user-select: text;
 }
 
 .bd-field select:focus,
+
+.bd-field .ui-select:focus,
 .bd-field input:focus {
   border-color: var(--acc);
 }
@@ -256,7 +260,7 @@
 .bd-error {
   margin: 0;
   color: var(--err);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
 }
 
@@ -267,7 +271,7 @@
 
 .bd-row .btn {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* --- área do quadro ----------------------------------------------------------------------------- */
@@ -296,7 +300,7 @@
 
 .bd-welcome h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-2xl);
   color: var(--tx);
 }
 
@@ -314,7 +318,7 @@
 .bd-welcome-icon {
   width: 52px;
   height: 52px;
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -346,7 +350,7 @@
 
 .bd-title {
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--fs-md);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -355,7 +359,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
@@ -375,7 +379,7 @@
 
 .bd-add-btn {
   height: 30px;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .bd-stage {
@@ -396,14 +400,14 @@
   gap: 16px;
   background: var(--bar);
   border-top: 1px solid var(--line);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--mut);
   white-space: nowrap;
   overflow: hidden;
 }
 
 .bd-foot .mono {
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .bd-foot-hint {
@@ -499,10 +503,10 @@
   transform: translate(-50%, -50%);
   padding: 1px 8px;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: var(--term);
   color: var(--mut);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
@@ -520,7 +524,7 @@
   display: flex;
   flex-direction: column;
   border: 2px solid var(--c, var(--line2));
-  border-radius: 9px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--tx);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
@@ -535,7 +539,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
 }
 
 .bd-card img {
@@ -576,10 +580,10 @@
   z-index: 4;
   transform: translate(-50%, -50%);
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--acc);
   color: var(--onacc);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
@@ -686,7 +690,7 @@
 .bd-group {
   position: absolute;
   border: 2px solid var(--c, var(--line2));
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--c, var(--line2)) 8%, transparent);
   cursor: grab;
 }
@@ -701,10 +705,10 @@
   bottom: calc(100% + 6px);
   max-width: 100%;
   padding: 2px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--c, var(--line2)) 30%, var(--term));
   color: var(--tx);
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   line-height: 22px;
   white-space: nowrap;
@@ -733,7 +737,7 @@
 
 .bd-note-path {
   flex: 0 0 auto;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
   white-space: nowrap;
   overflow: hidden;
@@ -747,7 +751,7 @@
   background: none;
   color: var(--tx);
   text-align: left;
-  font-size: 15px;
+  font-size: var(--fs-lg);
   font-weight: 700;
   line-height: 1.35;
   display: -webkit-box;
@@ -768,13 +772,13 @@ button.bd-note-title:hover {
   margin: 0;
   overflow-y: auto;
   color: var(--mut);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.5;
   word-break: break-word;
 }
 
 .bd-note-sum.mono {
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .bd-tags {
@@ -786,10 +790,10 @@ button.bd-note-title:hover {
 
 .bd-tag {
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--soft);
   color: var(--acct);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 19px;
 }
 
@@ -806,9 +810,9 @@ button.bd-note-title:hover {
   align-self: flex-start;
   padding: 2px 8px;
   border: 1px dashed var(--fnt);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   color: var(--fnt);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* --- sessão ------------------------------------------------------------------------------------------ */
@@ -836,7 +840,7 @@ button.bd-note-title:hover {
 }
 
 .bd-glyph {
-  font-size: 18px;
+  font-size: var(--fs-xl);
   line-height: 1;
 }
 
@@ -849,7 +853,7 @@ button.bd-note-title:hover {
 }
 
 .bd-session-name b {
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -859,17 +863,17 @@ button.bd-note-title:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .bd-open {
   flex: 0 0 auto;
   padding: 2px 5px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--acct);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -884,10 +888,10 @@ button.bd-note-title:hover {
   max-width: calc(100% - 20px);
   margin: 0 10px 8px;
   padding: 0 7px;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: var(--elev);
   color: var(--mut);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   line-height: 18px;
   white-space: nowrap;
   overflow: hidden;
@@ -907,7 +911,7 @@ button.bd-note-title:hover {
 .bd-term {
   margin: 0;
   color: var(--tx);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
@@ -916,7 +920,7 @@ button.bd-note-title:hover {
 .bd-msg {
   margin: 0 0 8px;
   color: var(--tx);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;
@@ -933,7 +937,7 @@ button.bd-note-title:hover {
 .bd-msg-who {
   display: block;
   margin-bottom: 1px;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--fnt);
 }
 
@@ -944,13 +948,13 @@ button.bd-note-title:hover {
 .bd-quiet {
   margin: 0;
   color: var(--fnt);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .bd-ended p {
   margin: 0;
   color: var(--fnt);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
 }
 
@@ -969,7 +973,7 @@ button.bd-note-title:hover {
   align-items: center;
   gap: 6px;
   border: 1px solid var(--line2);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--term);
 }
 
@@ -984,7 +988,7 @@ button.bd-note-title:hover {
   outline: 0;
   background: transparent;
   color: var(--tx);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   user-select: text;
 }
 
@@ -996,7 +1000,7 @@ button.bd-note-title:hover {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--acc);
   color: var(--onacc);
 }
@@ -1008,7 +1012,7 @@ button.bd-note-title:hover {
 
 .bd-reopen {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* --- tarefa ------------------------------------------------------------------------------------------- */
@@ -1042,7 +1046,7 @@ button.bd-note-title:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   white-space: nowrap;
 }
 
@@ -1050,7 +1054,7 @@ button.bd-note-title:hover {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  font-size: 13px;
+  font-size: var(--fs-base);
   font-weight: 600;
   line-height: 1.4;
   word-break: break-word;
@@ -1066,7 +1070,7 @@ button.bd-note-title:hover {
 
 .bd-task-meta {
   flex: 0 0 auto;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
   white-space: nowrap;
   overflow: hidden;
@@ -1086,7 +1090,7 @@ button.bd-note-title:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
 }
 
@@ -1095,10 +1099,10 @@ button.bd-note-title:hover {
   flex: 0 0 auto;
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--term);
   color: var(--mut);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 26px;
   white-space: nowrap;
   overflow: hidden;
@@ -1119,7 +1123,7 @@ button.bd-note-title:hover {
 .bd-link-actions .btn {
   height: 28px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* --- nota sua ----------------------------------------------------------------------------------------- */
@@ -1150,7 +1154,7 @@ button.bd-note-title:hover {
   padding: 0;
   overflow-y: auto;
   color: var(--tx);
-  font-size: 13px;
+  font-size: var(--fs-base);
   line-height: 1.5;
   word-break: break-word;
 }
@@ -1180,7 +1184,7 @@ button.bd-note-title:hover {
   margin: 0.4em 0 0.3em;
   padding: 0;
   border: 0;
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 
 .bd-sticky-edit {
@@ -1188,13 +1192,13 @@ button.bd-note-title:hover {
   min-height: 0;
   padding: 8px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   outline: none;
   resize: none;
   background: var(--term);
   color: var(--tx);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   user-select: text;
   cursor: text;
@@ -1217,7 +1221,7 @@ button.bd-note-title:hover {
   align-items: center;
   gap: 2px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--r-md);
   background: var(--side);
   cursor: default;
 }
@@ -1229,7 +1233,7 @@ button.bd-note-title:hover {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--mut);
 }
@@ -1241,7 +1245,7 @@ button.bd-note-title:hover {
 
 .bd-zoom span {
   padding: 2px 0 1px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
@@ -1254,7 +1258,7 @@ button.bd-note-title:hover {
   align-items: center;
   gap: 3px;
   border: 1px solid var(--line2);
-  border-radius: 9px;
+  border-radius: var(--r-md);
   background: var(--side);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   cursor: default;
@@ -1269,11 +1273,11 @@ button.bd-note-title:hover {
   height: 26px;
   padding: 0 8px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   outline: none;
   background: var(--bg);
   color: var(--tx);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   user-select: text;
 }
 
@@ -1323,10 +1327,10 @@ button.bd-note-title:hover {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--mut);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .bd-barbtn:hover {
@@ -1347,7 +1351,7 @@ button.bd-note-title:hover {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--side);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
 }
@@ -1366,7 +1370,7 @@ button.bd-note-title:hover {
   align-items: center;
   gap: 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--tx);
   text-align: left;
@@ -1385,7 +1389,7 @@ button.bd-note-title:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--soft);
   color: var(--acct);
 }
@@ -1398,12 +1402,12 @@ button.bd-note-title:hover {
 }
 
 .bd-add-text b {
-  font-size: 13px;
+  font-size: var(--fs-base);
   font-weight: 600;
 }
 
 .bd-add-text span {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
 }
 
@@ -1431,7 +1435,7 @@ button.bd-note-title:hover {
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   outline: none;
   background: var(--bg);
   color: var(--tx);
@@ -1470,7 +1474,7 @@ button.bd-note-title:hover {
 
 .bd-add-actions .btn {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .bd-add-results {
@@ -1489,7 +1493,7 @@ button.bd-note-title:hover {
   align-items: center;
   gap: 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--tx);
   text-align: left;
@@ -1511,7 +1515,7 @@ button.bd-note-title:hover {
   flex: 0 0 auto;
   display: flex;
   justify-content: center;
-  font-size: 14px;
+  font-size: var(--fs-md);
   line-height: 1;
 }
 
@@ -1524,7 +1528,7 @@ button.bd-note-title:hover {
 }
 
 .bd-row-text b {
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -1540,7 +1544,7 @@ button.bd-note-title:hover {
 }
 
 .bd-row-text span {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
   white-space: nowrap;
   overflow: hidden;
@@ -1549,7 +1553,7 @@ button.bd-note-title:hover {
 
 .bd-row-side {
   flex: 0 0 auto;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
@@ -1557,7 +1561,7 @@ button.bd-note-title:hover {
   margin: 0;
   padding: 10px;
   color: var(--fnt);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
 }
 

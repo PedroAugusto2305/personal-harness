@@ -3,6 +3,7 @@ import { ICON, Icon } from "../icons";
 import { CoreError, type CoreClient } from "../lib/core";
 import type { ChangedFile, DiffMode, GitFile, GitStatus, GithubState, Prefs, PullRequest, ReviewNote, Session } from "../types";
 import { worktreeLabel, type Place } from "../useWorktrees";
+import { Select } from "../ui/Select";
 
 /** Letra e cor do estado de um arquivo no git, no estilo do VS Code. */
 export function fileMark(file: GitFile, side: "staged" | "unstaged"): { letter: string; color: string } {
@@ -688,10 +689,10 @@ function PrBox({
           >
             Revisar com IA
           </button>
-          <select className="pr-reviewer" value={reviewer} onChange={(event) => setReviewer(event.target.value as "claude" | "codex")} aria-label="Quem revisa">
+          <Select className="pr-reviewer" value={reviewer} onChange={(choice) => setReviewer(choice as "claude" | "codex")} aria-label="Quem revisa">
             <option value="claude">Claude</option>
             <option value="codex">Codex</option>
-          </select>
+          </Select>
         </div>
         <div className="form-buttons">
           {pr.rascunho ? (
@@ -700,11 +701,11 @@ function PrBox({
             </button>
           ) : (
             <>
-              <select value={method} onChange={(e) => setMethod(e.target.value as typeof method)} aria-label="Como juntar">
+              <Select value={method} onChange={(choice) => setMethod(choice as typeof method)} aria-label="Como juntar">
                 <option value="rebase">rebase</option>
                 <option value="squash">squash</option>
                 <option value="merge">merge</option>
-              </select>
+              </Select>
               <button
                 type="button"
                 className="pill"
@@ -794,13 +795,13 @@ function PrBox({
           <textarea rows={4} value={form.corpo} placeholder="O que mudou, por quê e como testar" onChange={(e) => setForm({ ...form, corpo: e.target.value })} />
           <div className="pr-form-row small">
             <span>para</span>
-            <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Branch de destino">
+            <Select value={base} onChange={(choice) => setBase(choice)} aria-label="Branch de destino">
               {[base, ...branches.filter((b) => b !== base)].filter(Boolean).map((b) => (
                 <option key={b} value={b}>
                   {b}
                 </option>
               ))}
-            </select>
+            </Select>
             <label>
               <input type="checkbox" checked={form.rascunho} onChange={(e) => setForm({ ...form, rascunho: e.target.checked })} /> rascunho
             </label>

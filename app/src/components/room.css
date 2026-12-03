@@ -24,7 +24,7 @@
 
 .room-files-head {
   padding: 0 8px 6px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--fnt);
 }
@@ -36,7 +36,7 @@
   min-height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--mut);
   text-align: left;
@@ -68,14 +68,14 @@
 }
 
 .room-file-cli {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
 .room-new {
   margin-top: 10px;
   height: 32px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px dashed var(--line2);
   background: transparent;
   color: var(--mut);
@@ -110,7 +110,7 @@
 }
 
 .room-title {
-  font-size: 15px;
+  font-size: var(--fs-lg);
   font-weight: 700;
 }
 
@@ -152,7 +152,7 @@
 }
 
 .room-legend-title {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--fnt);
 }
@@ -161,7 +161,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .room-aside {
@@ -203,7 +203,7 @@
   width: 22px;
   height: 22px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: transparent;
   color: var(--fnt);
   cursor: pointer;
@@ -243,7 +243,7 @@
 }
 
 .room-card-name {
-  font-size: 26px;
+  font-size: var(--fs-3xl);
   font-weight: 700;
   line-height: 1.1;
 }
@@ -253,7 +253,7 @@
 }
 
 .room-card-status {
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .room-props {
@@ -264,7 +264,7 @@
 
 .room-label {
   margin-bottom: 4px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--fnt);
 }
@@ -303,9 +303,9 @@
 
 .room-msg {
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--term);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -320,7 +320,7 @@
 .room-edit {
   flex: 1 1 120px;
   height: 34px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   cursor: pointer;
 }
 
@@ -364,7 +364,7 @@
   padding: 0;
   background: transparent;
   color: var(--acct);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -385,7 +385,7 @@
   width: 62px;
   height: 62px;
   flex: 0 0 62px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 2px solid var(--line);
   background: var(--bg);
 }
@@ -434,7 +434,7 @@
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: var(--elev);
   color: var(--fnt);
   display: inline-flex;
@@ -457,7 +457,7 @@
   flex: 0 0 34px;
   height: 34px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--mut);
   display: inline-flex;
@@ -545,10 +545,10 @@
   top: 3px;
   transform: translateX(-50%);
   padding: 1px 7px;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: rgba(24, 18, 12, 0.78);
   color: #f6ecd9;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
@@ -566,11 +566,11 @@
   transform: translateX(-50%);
   max-width: 180px;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: #fbf3e2;
   color: #2a2016;
   font-family: "Pixelify Sans", var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -586,9 +586,9 @@
 .room-file-tipo {
   flex: 0 0 auto;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: color-mix(in srgb, var(--acct) 14%, transparent);
   color: var(--acct);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   line-height: 16px;
 }

@@ -11,14 +11,10 @@ type PrefsChange = Partial<Omit<Prefs, "avisos">> & { avisos?: Partial<Prefs["av
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
-/** Interruptor liga/desliga, com o rótulo ao lado (role="switch" para o leitor de tela). */
-export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
-  return (
-    <button type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}>
-      <span />
-    </button>
-  );
-}
+// O interruptor passou para a base (ui/Switch.tsx, v1.9.0); continua saindo daqui também.
+export { Switch } from "../ui/Switch";
+import { Switch } from "../ui/Switch";
+import { Select } from "../ui/Select";
 
 // --- Agentes e avisos -----------------------------------------------------------------------
 
@@ -451,11 +447,11 @@ export function SkillsSection({ client, cwd, cwdLabel }: { client: CoreClient | 
           }}
         >
           <input value={origin} onChange={(event) => setOrigin(event.target.value)} placeholder="https://github.com/… ou ~/Downloads/skill.zip" spellCheck={false} />
-          <select value={target} onChange={(event) => setTarget(event.target.value as SkillTarget)} aria-label="Onde instalar">
+          <Select value={target} onChange={(choice) => setTarget(choice as SkillTarget)} aria-label="Onde instalar">
             <option value="claude">no Claude</option>
             <option value="codex">no Codex</option>
             {cwd && <option value="projeto">neste projeto</option>}
-          </select>
+          </Select>
           <label className="small">
             <input type="checkbox" checked={replace} onChange={(event) => setReplace(event.target.checked)} /> substituir a que tiver o mesmo nome
           </label>

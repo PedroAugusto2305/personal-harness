@@ -33,7 +33,7 @@
 
 .cx-head h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--fs-2xl);
   font-weight: 700;
 }
 
@@ -45,7 +45,7 @@
 .cx-btn {
   height: 32px;
   padding: 0 14px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: transparent;
   color: var(--tx);
@@ -111,7 +111,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--side);
   color: var(--tx);
@@ -162,7 +162,7 @@
 }
 
 .cx-kind {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
 }
 
@@ -171,7 +171,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--run);
   white-space: nowrap;
 }
@@ -196,10 +196,10 @@
 
 .cx-chip {
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--soft);
   color: var(--acct);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 20px;
   max-width: 100%;
   overflow: hidden;
@@ -208,7 +208,7 @@
 }
 
 .cx-summary {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--mut);
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -220,7 +220,7 @@
 
 .cx-table-wrap {
   overflow-x: auto;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
 }
 
@@ -257,8 +257,8 @@
   display: inline-block;
   padding: 2px 9px;
   border: 0;
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
   background: transparent;
   color: var(--fnt);
 }
@@ -290,7 +290,7 @@ button.cx-cell:hover:not(:disabled) {
 .cx-calls {
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   overflow: hidden;
 }
@@ -372,7 +372,7 @@ button.cx-cell:hover:not(:disabled) {
 }
 
 .cx-panel-name {
-  font-size: 17px;
+  font-size: var(--fs-xl);
   font-weight: 700;
 }
 
@@ -391,7 +391,7 @@ button.cx-cell:hover:not(:disabled) {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid transparent;
   background: var(--bg);
   color: var(--tx);
@@ -415,7 +415,7 @@ button.cx-cell:hover:not(:disabled) {
   align-self: flex-start;
   height: 28px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px dashed var(--line2);
   background: transparent;
   color: var(--mut);
@@ -431,7 +431,7 @@ button.cx-cell:hover:not(:disabled) {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   color: var(--mut);
   line-height: 1.4;
 }
@@ -446,7 +446,7 @@ button.cx-cell:hover:not(:disabled) {
 .cx-tool-name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -456,10 +456,10 @@ button.cx-cell:hover:not(:disabled) {
   height: 24px;
   padding: 0 4px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: transparent;
   color: var(--mut);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   text-align: right;
   cursor: pointer;
 }
@@ -492,7 +492,7 @@ button.cx-cell:hover:not(:disabled) {
   padding: 0;
   background: transparent;
   color: var(--acct);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -501,7 +501,7 @@ button.cx-cell:hover:not(:disabled) {
 }
 
 .cx-note {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
   line-height: 1.5;
 }

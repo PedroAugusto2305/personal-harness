@@ -233,3 +233,6 @@ export function describePick(pick: DesignPick, root: string | null): string {
   lines.push("O que mudar: ");
   return lines.join("\n");
 }
+
+/** Página do NotebookLM no Estudo. O lado nativo (browser.rs) só abre página com rótulo começando por "browser-" (v1.3.2). */
+export const STUDY_WEB_LABEL = "browser-estudo-notebooklm";

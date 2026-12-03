@@ -18,8 +18,9 @@ import type { BrowserProfile, Notebook, NotebookDetail, NotebookStatus } from ".
  * site vale para usar o NotebookLM aqui; o do CLI liga o caderno ao chat.
  */
 
-/** O lado nativo (browser.rs) só abre página com rótulo começando por "browser-" (v1.3.2). */
-export const STUDY_WEB_LABEL = "browser-estudo-notebooklm";
+import { STUDY_WEB_LABEL } from "../lib/browser";
+
+export { STUDY_WEB_LABEL };
 const SIDE_KEY = "harness.study.notebook.side";
 const PROFILE_KEY = "harness.study.notebook.profile";
 

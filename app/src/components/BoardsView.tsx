@@ -37,6 +37,7 @@ import { AddMenu } from "./boards/AddMenu";
 import { Board, type BoardApi, type Selection } from "./boards/Board";
 import type { CardCtx } from "./boards/Cards";
 import "./boards.css";
+import { Select } from "../ui/Select";
 
 interface Props {
   client: CoreClient | null;
@@ -633,14 +634,14 @@ export function BoardsView(props: Props) {
     >
       <label className="bd-field">
         <span>Projeto</span>
-        <select value={creating.projeto} onChange={(event) => setCreating({ ...creating, projeto: event.target.value })} aria-label="Projeto do quadro">
+        <Select value={creating.projeto} onChange={(choice) => setCreating({ ...creating, projeto: choice })} aria-label="Projeto do quadro">
           {!projects.length && <option value="">Nenhum projeto no Brain</option>}
           {projects.map((p) => (
             <option key={p.path} value={p.name}>
               {p.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="bd-field">
         <span>Nome</span>

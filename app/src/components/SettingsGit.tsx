@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { CoreClient } from "../lib/core";
 import type { GitConfig, Prefs } from "../types";
 import { Switch } from "./SettingsSystem";
+import { Select } from "../ui/Select";
 
 type RecipeKey = "receita_commit" | "receita_commit_marcado" | "receita_pr";
 
@@ -71,14 +72,14 @@ export function GitSection({
             Agente do git
             <span className="small">Quem abre quando a worktree não tem um Claude ou um Codex aberto.</span>
           </span>
-          <select
+          <Select
             value={prefs?.agente_git ?? "claude"}
             disabled={!prefs}
-            onChange={(e) => void onSave({ agente_git: e.target.value as "claude" | "codex" })}
+            onChange={(choice) => void onSave({ agente_git: choice as "claude" | "codex" })}
           >
             <option value="claude">Claude Code</option>
             <option value="codex">Codex</option>
-          </select>
+          </Select>
         </div>
       </div>
       <h2 className="sub">Receitas</h2>
@@ -140,14 +141,14 @@ export function GitSection({
             Editor externo
             <span className="small">O “Abrir no editor” do painel de mudanças abre a worktree nele.</span>
           </span>
-          <select value={prefs?.editor_externo ?? ""} disabled={!prefs} onChange={(e) => void onSave({ editor_externo: e.target.value })}>
+          <Select value={prefs?.editor_externo ?? ""} disabled={!prefs} onChange={(choice) => void onSave({ editor_externo: choice })}>
             <option value="">Nenhum</option>
             {editors.map((editor) => (
               <option key={editor.id} value={editor.id}>
                 {editor.nome}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         {error && <div className="error-box">{error}</div>}
       </div>

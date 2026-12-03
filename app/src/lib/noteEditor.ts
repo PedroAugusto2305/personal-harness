@@ -14,13 +14,17 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab, selectAll } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 import { autocompletion, completionKeymap, startCompletion, type Completion, type CompletionContext } from "@codemirror/autocomplete";
 import { search, searchKeymap } from "@codemirror/search";
 import type { NoteTitle } from "../types";
+import { registerCodeMirror } from "./contextMenu";
+
+// O menu de contexto acha o editor pelo DOM sem importar o CodeMirror (v1.9.0).
+registerCodeMirror({ findFromDOM: (dom) => EditorView.findFromDOM(dom), selectAll });
 
 export interface NoteEditorOptions {
   text: string;

@@ -5,41 +5,14 @@ import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
 import { parseDiff, type DiffLine } from "../lib/diff";
 import { buildPatch, splitPatch } from "../lib/patch";
-import { baseName, viewerFor } from "../lib/tree";
+import { viewerFor } from "../lib/tree";
 import type { ConflictBlock, ConflictChoice, DiffMode, ReviewNote, TextFile, ThemeName } from "../types";
 import { CodeEditor } from "./CodeEditor";
 import { NoteEditor } from "./NoteEditor";
 
-/** Aba que não é terminal: o diff de um arquivo ou um arquivo aberto. */
-export interface DocTab {
-  key: string;
-  type: "diff" | "file" | "web" | "conflict" | "note";
-  root: string;
-  /** Caminho do arquivo; numa aba de navegador, o endereço inicial. */
-  path: string;
-  untracked?: boolean;
-  /** v0.9.6: modo do diff ao abrir e a ref, quando é comparar com um branch, tag ou commit. */
-  mode?: DiffMode;
-  ref?: string;
-  /** Sobe quando a aba é pedida de novo com outro modo (o diff troca para ele). */
-  seq?: number;
-  /** Só nas abas de navegador: o rótulo da página nativa. */
-  label?: string;
-  incognito?: boolean;
-  /** v0.9.8: perfil do navegador (id; ausente = Padrão). */
-  profile?: string;
-}
-
-export function docTitle(doc: DocTab, webTitle?: string | null): string {
-  if (doc.type === "web") {
-    if (webTitle) return webTitle;
-    const host = doc.path.replace(/^https?:\/\//, "").split("/")[0];
-    return host && doc.path !== "about:blank" ? host : "Nova aba";
-  }
-  if (doc.type === "conflict") return `Conflito · ${baseName(doc.path)}`;
-  if (doc.type === "note") return baseName(doc.path).replace(/\.md$/, "");
-  return doc.type === "diff" ? `Δ ${baseName(doc.path)}${doc.mode === "ref" && doc.ref ? ` · ${doc.ref}` : ""}` : baseName(doc.path);
-}
+// A aba e o título dela moram em lib/docs.ts (v1.9.0): o App usa sem carregar esta tela.
+export { docTitle, type DocTab } from "../lib/docs";
+import { docTitle, type DocTab } from "../lib/docs";
 
 interface DocProps {
   doc: DocTab;

@@ -6,6 +6,10 @@ import { shortPath } from "../lib/format";
 import type { ActivityItem, Agent, AgentEvent, Approval, ConnectionTest, ConnectorAccount, ConnectorTool, ToolMode } from "../types";
 import { AgentFeed, CliMcpCopy, GithubSetup, GoogleSetup, McpSetup, TestResult } from "./ConnectorsExtra";
 import "./connectors.css";
+import { Select } from "../ui/Select";
+import { ApprovalCard } from "./ApprovalCard";
+
+export { ApprovalCard };
 
 interface Props {
   client: CoreClient | null;
@@ -51,26 +55,6 @@ function argsLine(args: ActivityItem["args"]): string {
     .slice(0, 220);
 }
 
-export function ApprovalCard({ approval, onDecide }: { approval: Approval; onDecide: (id: string, approve: boolean) => void }) {
-  return (
-    <div className="approval" role="alertdialog" aria-label="Aprovação pendente">
-      <div className="approval-head">
-        <span className="approval-dot" />
-        <strong>{approval.who}</strong> quer agir em <strong>{approval.account}</strong>
-      </div>
-      <div className="approval-what small">{approval.summary}</div>
-      <div className="approval-tool small mono">{approval.tool}</div>
-      <div className="approval-actions">
-        <button type="button" className="btn" onClick={() => onDecide(approval.id, false)}>
-          Recusar
-        </button>
-        <button type="button" className="btn primary" onClick={() => onDecide(approval.id, true)}>
-          Aprovar
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function SlackSetup({ client, onDone, onToast }: { client: CoreClient; onDone: () => void; onToast: (m: string) => void }) {
   const [manifest, setManifest] = useState("");
@@ -614,11 +598,11 @@ function AccountPanel({
               onChange={(e) => void setMode(tool, e.target.checked ? "padrao" : "desligada")}
             />
             <span className="cx-tool-name mono">{short(tool.nome)}</span>
-            <select
+            <Select
               className="cx-mode"
               data-mode={tool.modo}
               value={tool.escolhido ? tool.modo : "padrao"}
-              onChange={(e) => void setMode(tool, e.target.value as ToolMode | "padrao")}
+              onChange={(choice) => void setMode(tool, choice as ToolMode | "padrao")}
               aria-label={`Modo de ${short(tool.nome)}`}
             >
               <option value="padrao">padrão da conta ({MODE_LABEL[tool.escrita && account.approve_writes ? "aprovacao" : "livre"]})</option>
@@ -627,7 +611,7 @@ function AccountPanel({
                   {MODE_LABEL[mode]}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         ))}
         {tools && tools.length > 12 && (

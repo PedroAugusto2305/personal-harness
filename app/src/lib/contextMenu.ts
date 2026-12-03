@@ -12,8 +12,7 @@
  * só ensina). Os atalhos remapeáveis vêm do App, que registra o mapa com `setMenuActions`.
  */
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { EditorView } from "@codemirror/view";
-import { selectAll as cmSelectAll } from "@codemirror/commands";
+import type { EditorView } from "@codemirror/view";
 import { inTauri } from "./core";
 
 export interface MenuAction {
@@ -152,6 +151,20 @@ export function textFieldOf(target: EventTarget | null): HTMLElement | null {
   return field.isContentEditable ? field : null;
 }
 
+/**
+ * O CodeMirror (editor de notas) entra pelo lib/noteEditor.ts, que se registra aqui ao carregar
+ * (v1.9.0): assim o menu não traz o editor para o pacote inicial. Se há um .cm-editor na tela, o
+ * editor já carregou e se registrou.
+ */
+interface CodeMirrorApi {
+  findFromDOM: (dom: HTMLElement) => EditorView | null;
+  selectAll: (view: EditorView) => boolean;
+}
+let codeMirror: CodeMirrorApi | null = null;
+export function registerCodeMirror(api: CodeMirrorApi) {
+  codeMirror = api;
+}
+
 interface FieldState {
   hasSelection: boolean;
   hasText: boolean;
@@ -163,8 +176,9 @@ interface FieldState {
 }
 
 function fieldState(field: HTMLElement): FieldState {
-  if (field.classList.contains("cm-editor")) {
-    const view = EditorView.findFromDOM(field);
+  if (field.classList.contains("cm-editor") && codeMirror) {
+    const cm = codeMirror;
+    const view = cm.findFromDOM(field);
     if (view) {
       return {
         hasSelection: view.state.selection.ranges.some((r) => !r.empty),
@@ -174,7 +188,7 @@ function fieldState(field: HTMLElement): FieldState {
         focus: () => view.focus(),
         selectAll: () => {
           view.focus();
-          cmSelectAll(view);
+          cm.selectAll(view);
         },
       };
     }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CoreError, type CoreClient } from "../lib/core";
 import { renderInline } from "../lib/obsidian";
 import type { BoardProject, ClickupBoard, ClickupList, ClickupTask, ConnectorAccount, KanbanTask } from "../types";
+import { Select } from "../ui/Select";
 
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
@@ -279,13 +280,13 @@ export function ClickupColumn(props: {
       </p>
       {(!linked || linking) && (
         <div className="kb-link">
-          <select value={account} onChange={(event) => setAccount(event.target.value)} aria-label="Conta do ClickUp">
+          <Select value={account} onChange={(choice) => setAccount(choice)} aria-label="Conta do ClickUp">
             {props.accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
             ))}
-          </select>
+          </Select>
           {!linking ? (
             <button type="button" className="btn" onClick={() => setLinking(true)}>
               Ligar uma lista
@@ -294,14 +295,14 @@ export function ClickupColumn(props: {
             !needsToken && <span className="small">procurando as listas…</span>
           ) : (
             <>
-              <select value={list} onChange={(event) => setList(event.target.value)} aria-label="Lista do ClickUp">
+              <Select value={list} onChange={(choice) => setList(choice)} aria-label="Lista do ClickUp">
                 {lists.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.espaco}
                     {l.pasta ? ` › ${l.pasta}` : ""} › {l.nome}
                   </option>
                 ))}
-              </select>
+              </Select>
               <button type="button" className="btn primary" disabled={!list} onClick={() => void link()}>
                 Ligar
               </button>
@@ -344,11 +345,11 @@ export function ClickupColumn(props: {
           <article key={task.id} className="kb-card kb-task kb-gh">
             <div className="kb-task-text">{task.nome}</div>
             <div className="kb-tags">
-              <select
+              <Select
                 className="kb-status"
                 value={task.status}
                 style={{ "--status": task.cor || "var(--fnt)" } as React.CSSProperties}
-                onChange={(event) => void move(task, event.target.value)}
+                onChange={(choice) => void move(task, choice)}
                 aria-label="Status no ClickUp"
               >
                 {(board.status.length ? board.status : [{ nome: task.status, cor: task.cor, tipo: "" }]).map((s) => (
@@ -356,7 +357,7 @@ export function ClickupColumn(props: {
                     {s.nome}
                   </option>
                 ))}
-              </select>
+              </Select>
               {task.prioridade && <span className="kb-tag">{task.prioridade}</span>}
             </div>
             <div className="kb-meta small mono">

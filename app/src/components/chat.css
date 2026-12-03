@@ -48,7 +48,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-size: 14px;
+  font-size: var(--fs-md);
   line-height: 1.6;
 }
 
@@ -57,11 +57,11 @@
   height: 26px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--mut);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -79,35 +79,35 @@
   gap: 10px;
   color: var(--mut);
   text-align: center;
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .chat-empty b {
   color: var(--tx);
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 
 .chat-empty kbd,
 .chat-status kbd {
   padding: 0 5px;
   border: 1px solid var(--line2);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .chat-loading {
   color: var(--fnt);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   padding: 6px 0;
 }
 
 .chat-error {
   padding: 8px 10px;
   border: 1px solid color-mix(in srgb, var(--err) 45%, transparent);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   color: var(--err);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 /* Suas mensagens */
@@ -140,7 +140,7 @@
 
 .msg-you-tag {
   color: var(--fnt);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 /* Resposta do agente */
@@ -171,11 +171,11 @@
   height: 22px;
   padding: 0 7px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--mut);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -233,16 +233,16 @@
 }
 
 .chat-md h1 {
-  font-size: 19px;
+  font-size: var(--fs-xl);
 }
 
 .chat-md h2 {
-  font-size: 16.5px;
+  font-size: var(--fs-lg);
 }
 
 .chat-md h3,
 .chat-md h4 {
-  font-size: 14.5px;
+  font-size: var(--fs-md);
 }
 
 .chat-md a {
@@ -257,15 +257,15 @@
 
 .chat-md code {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--elev);
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .chat-md pre {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--term);
   overflow-x: auto;
 }
@@ -293,7 +293,7 @@
   max-width: 100%;
   overflow-x: auto;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .chat-md th,
@@ -316,7 +316,7 @@
 .chat-md img {
   max-width: 100%;
   max-height: 420px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   cursor: zoom-in;
 }
@@ -331,7 +331,7 @@
 .chat-code,
 .chat-diagram {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   overflow: hidden;
   background: var(--term);
 }
@@ -344,7 +344,7 @@
   padding: 0 6px 0 12px;
   border-bottom: 1px solid var(--line);
   color: var(--mut);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .chat-code-head > span:first-child {
@@ -368,7 +368,7 @@
   max-height: 480px;
   overflow: auto;
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.55;
   white-space: pre;
   tab-size: 2;
@@ -376,13 +376,13 @@
 }
 
 .chat-code[data-small="true"] {
-  border-radius: 7px;
+  border-radius: var(--r-sm);
 }
 
 .chat-code[data-small="true"] .chat-code-body {
   max-height: 260px;
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .chat-diagram {
@@ -413,7 +413,7 @@
 .chat-diagram-error {
   padding: 8px 12px 0;
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* Imagens */
@@ -429,7 +429,7 @@
   display: block;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   overflow: hidden;
   background: var(--term);
   cursor: zoom-in;
@@ -464,9 +464,9 @@
 .chat-thumb-missing {
   padding: 4px 8px;
   border: 1px dashed var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   color: var(--fnt);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 /* Ferramentas */
@@ -489,11 +489,11 @@
   min-height: 26px;
   padding: 2px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--mut);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   text-align: left;
   cursor: pointer;
 }
@@ -521,7 +521,7 @@
 
 .tool-label[data-mono="true"] {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .tool-hint {
@@ -535,11 +535,11 @@
 .tool-you {
   margin-right: 6px;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--soft);
   color: var(--acct);
   font-family: var(--ui-font);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
 }
 
 .tool-chevron {
@@ -556,10 +556,10 @@
 .tool-fail {
   flex: 0 0 auto;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: color-mix(in srgb, var(--err) 16%, transparent);
   color: var(--err);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .tool-head .tool-fail + .tool-chevron,
@@ -575,7 +575,7 @@
 .tool-diffcount {
   flex: 0 0 auto;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .tool-diffcount .add {
@@ -608,11 +608,11 @@
   padding: 8px 10px;
   max-height: 300px;
   overflow: auto;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--term);
   color: var(--mut);
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -637,7 +637,7 @@
   background: transparent;
   color: var(--fnt);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -664,7 +664,7 @@
 
 .chat-think .think-body {
   color: var(--mut);
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .chat-diff {
@@ -672,10 +672,10 @@
   padding: 6px 0;
   max-height: 340px;
   overflow: auto;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--term);
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
 }
 
@@ -704,7 +704,7 @@
 .chat-plan {
   padding: 10px 14px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--elev) 45%, transparent);
 }
 
@@ -713,17 +713,17 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 6px;
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .chat-plan-head .small {
   color: var(--fnt);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .chat-plan-note {
   color: var(--mut);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   margin-bottom: 6px;
 }
 
@@ -734,7 +734,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .chat-plan li {
@@ -777,7 +777,7 @@
   gap: 8px;
   padding: 2px 6px;
   color: var(--fnt);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* Marcos */
@@ -788,7 +788,7 @@
   gap: 10px;
   margin: 4px 0 6px;
   color: var(--fnt);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .chat-turn-end::after {
@@ -803,7 +803,7 @@
   gap: 10px;
   margin: 10px 0;
   color: var(--fnt);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .chat-divider::before,
@@ -820,7 +820,7 @@
   gap: 6px;
   max-width: 100%;
   color: var(--fnt);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .chat-event.interrupted {
@@ -833,7 +833,7 @@
   gap: 6px;
   padding: 0 4px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -850,10 +850,10 @@
 
 .chat-event-body {
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--elev);
   color: var(--mut);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 /* Estado do agente no pé da conversa */
@@ -864,7 +864,7 @@
   gap: 8px;
   min-height: 24px;
   color: var(--fnt);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .chat-status .shine {
@@ -892,9 +892,9 @@
   gap: 6px;
   padding: 10px 14px;
   border: 1px solid color-mix(in srgb, var(--wait) 50%, transparent);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--wait) 10%, transparent);
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .chat-ask span {
@@ -940,7 +940,7 @@
   height: 38px;
   padding: 0 8px 0 14px;
   color: var(--mut);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .chat-box-title {
@@ -966,7 +966,7 @@
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--term);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
 }
@@ -975,7 +975,7 @@
   width: min(100%, 1400px);
   max-height: 100%;
   padding: 18px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--bg);
   overflow: auto;
 }
@@ -1028,7 +1028,7 @@
   display: inline-flex;
   flex: 0 0 auto;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--elev);
 }
 
@@ -1036,7 +1036,7 @@
   width: 26px;
   height: 20px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--fnt);
   display: inline-flex;
@@ -1069,10 +1069,10 @@
   max-width: calc(100% - 24px);
   padding: 5px 6px 5px 12px;
   border: 1px solid color-mix(in srgb, var(--wait) 55%, transparent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--side);
   color: var(--mut);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   white-space: nowrap;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
@@ -1087,11 +1087,11 @@
   height: 22px;
   padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--elev);
   color: var(--tx);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 

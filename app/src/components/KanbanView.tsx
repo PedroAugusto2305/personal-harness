@@ -28,6 +28,8 @@ import { LOTE_MAX, LOTE_MIN, LoteDialog, LotePanel, loteActive, TASK_LABEL } fro
 import { RunSettingsPanel, saveRunSettings, useRunSettings } from "./KanbanRun";
 import { dayMonth, priorityLabel, TaskModal } from "./TaskModal";
 import "./kanban.css";
+import { Select } from "../ui/Select";
+import { Modal } from "../ui/Modal";
 
 export interface KanbanRequest {
   id: number;
@@ -444,11 +446,9 @@ function DeleteDialog(props: { task: BoardTask; busy: boolean; onCancel: () => v
   ].filter(Boolean);
   const core = listPt(inCore);
   return (
-    <div className="kb2-modal-back kb2-over" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !props.busy && cancel()}>
+    <Modal label="Excluir a tarefa" role="alertdialog" className="kb2-modal kb2-modal-danger" dismissable={!props.busy} escape={false} onClose={() => !props.busy && cancel()}>
       <form
-        className="kb2-modal kb2-modal-danger"
-        role="alertdialog"
-        aria-label="Excluir a tarefa"
+        className="kb2-modal-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (!props.busy) props.onConfirm();
@@ -477,7 +477,7 @@ function DeleteDialog(props: { task: BoardTask; busy: boolean; onCancel: () => v
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 
@@ -491,11 +491,9 @@ function AutoDialog(props: {
   const run = useRunSettings(props.agents);
   const [open, setOpen] = useState(true);
   return (
-    <div className="kb2-modal-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && props.onCancel()}>
+    <Modal label="Rodar sozinha" className="kb2-modal" escape={false} onClose={props.onCancel}>
       <form
-        className="kb2-modal"
-        role="dialog"
-        aria-label="Rodar sozinha"
+        className="kb2-modal-form"
         onSubmit={(event) => {
           event.preventDefault();
           saveRunSettings(run.settings);
@@ -528,7 +526,7 @@ function AutoDialog(props: {
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 
@@ -912,10 +910,10 @@ export function KanbanView(props: Props) {
             <label className="kb2-project">
               <Icon d={ICON.folder} size={13} />
               <span>Projeto:</span>
-              <select
+              <Select
                 value={current}
-                onChange={(e) => {
-                  setCurrent(e.target.value);
+                onChange={(choice) => {
+                  setCurrent(choice);
                   setLabelFilter([]);
                 }}
                 aria-label="Projeto"
@@ -926,7 +924,7 @@ export function KanbanView(props: Props) {
                     {p.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </>
         )}
@@ -1076,13 +1074,13 @@ export function KanbanView(props: Props) {
                   aria-label="Nova tarefa"
                 />
                 <div className="kb2-composer-row">
-                  <select value={composer.project} onChange={(e) => setComposer({ ...composer, project: e.target.value })} aria-label="Projeto da tarefa">
+                  <Select value={composer.project} onChange={(choice) => setComposer({ ...composer, project: choice })} aria-label="Projeto da tarefa">
                     {projects.map((p) => (
                       <option key={p.name} value={p.name}>
                         {p.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <button type="button" className="kb2-btn" onClick={() => setComposer(null)}>
                     Cancelar
                   </button>
@@ -1118,19 +1116,19 @@ export function KanbanView(props: Props) {
                 >
                   <Icon d={ICON.flow} size={14} />
                 </button>
-                <select
+                <Select
                   className="kb2-limit mono"
                   value={auto?.limite ?? 1}
                   aria-label="Quantas rodam ao mesmo tempo"
                   title="Quantas tarefas da fila rodam ao mesmo tempo"
-                  onChange={(e) => client && void client.autoLimit(Number(e.target.value)).then(onAuto).catch((cause) => onError(message(cause)))}
+                  onChange={(choice) => client && void client.autoLimit(Number(choice)).then(onAuto).catch((cause) => onError(message(cause)))}
                 >
                   {[1, 2, 3, 4].map((n) => (
                     <option key={n} value={n}>
                       {n} por vez
                     </option>
                   ))}
-                </select>
+                </Select>
               </>
             }
             always={autoErrors.length > 0 || shownLotes.length > 0}

@@ -1,30 +1,24 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { KindIcon } from "./components/KindIcon";
-import { Agents, toDraft } from "./components/Agents";
+import { toDraft } from "./lib/agentDraft";
 import { ICON, Icon } from "./icons";
 import { AgentSprite, spriteState } from "./components/AgentSprite";
-import { AutomationsView } from "./components/AutomationsView";
-import { BoardsView } from "./components/BoardsView";
-import { BrainView, type BrainRequest } from "./components/BrainView";
+import type { BrainRequest } from "./components/BrainView";
 import { BrowserView, type WebInfo } from "./components/BrowserView";
-import { STUDY_WEB_LABEL } from "./components/StudyNotebook";
 import { CoreVersionBanner, Ribbon, TitleBar } from "./components/Chrome";
 import { Confirm } from "./components/Confirm";
-import { ApprovalCard, ConnectorsView } from "./components/ConnectorsView";
-import { StudyView } from "./components/StudyView";
-import { TodayView } from "./components/TodayView";
+import { ApprovalCard } from "./components/ApprovalCard";
 import { usePomodoro } from "./lib/pomodoro";
-import { DocView, docTitle, type DocTab } from "./components/DocView";
+import { docTitle, type DocTab } from "./lib/docs";
 import { Dock, moveDraft, type DockHandle } from "./components/Dock";
 import "./components/terminals.css";
 import "./components/chat.css";
 import { warmMonaco } from "./lib/monaco";
-import { AddProjectDialog, NewWorkspaceDialog, type NewWorkspaceRequest } from "./components/ProjectDialogs";
-import { HistoryPanel } from "./components/HistoryPanel";
-import { Inspector, type InspectorTab } from "./components/Inspector";
-import { KanbanView, type KanbanRequest } from "./components/KanbanView";
-import { Palette, type PaletteItem } from "./components/Palette";
-import { Settings, type SettingsSection } from "./components/Settings";
+import type { NewWorkspaceRequest } from "./components/ProjectDialogs";
+import type { InspectorTab } from "./components/Inspector";
+import type { KanbanRequest } from "./components/KanbanView";
+import type { PaletteItem } from "./components/Palette";
+import type { SettingsSection } from "./components/Settings";
 import type { LinkTarget } from "./components/SettingsLook";
 import { Sidebar, type Selected } from "./components/Sidebar";
 import { StatusBar } from "./components/StatusBar";
@@ -32,8 +26,9 @@ import { Tabs, type TabItem } from "./components/Tabs";
 import { TerminalView, type Slot } from "./components/TerminalView";
 import { MiniMap } from "./components/MiniMap";
 import { ContextMenuHost } from "./components/ContextMenu";
+import { TooltipHost } from "./ui/Tooltips";
 import { setMenuActions, type MenuEntry } from "./lib/contextMenu";
-import { agentAction, agentJs, browser, describePick, normalizeUrl, onBrowserEvent, openExternal, type BrowserState, type DesignPick, type ForwardedKey } from "./lib/browser";
+import { agentAction, agentJs, browser, describePick, normalizeUrl, onBrowserEvent, openExternal, STUDY_WEB_LABEL, type BrowserState, type DesignPick, type ForwardedKey } from "./lib/browser";
 import { applyAppearance, applyTheme, BUILTIN_THEMES, customOf, loadAppearance, nextZoom, saveAppearance, setCustomThemes, themeKey, themeLabel, type Appearance } from "./lib/appearance";
 import { appExecutable, CoreError, inTauri, onNativeNoticeClick, takePendingNotice, type NewSessionOptions } from "./lib/core";
 import { KIND_LABEL, STATUS_COLOR, fold, movedKeys, movedPath, shortPath } from "./lib/format";
@@ -93,6 +88,29 @@ import type {
 } from "./types";
 import { useHarness } from "./useHarness";
 import { placeOf, useWorktrees, worktreeLabel, type Place } from "./useWorktrees";
+import { lazyView, preloadInIdle } from "./ui/lazyView";
+
+// Telas carregadas sob demanda (v1.9.0, docs/INTERFACE.md): fora do pacote inicial, baixadas na
+// primeira vez que aparecem ou antes, com a janela ociosa depois de abrir (preloadInIdle).
+const KanbanView = lazyView(() => import("./components/KanbanView").then((m) => m.KanbanView), { tela: "kanban" });
+const TodayView = lazyView(() => import("./components/TodayView").then((m) => m.TodayView), { tela: "today" });
+const BrainView = lazyView(() => import("./components/BrainView").then((m) => m.BrainView), { tela: "brain" });
+const Settings = lazyView(() => import("./components/Settings").then((m) => m.Settings), { tela: "settings" });
+const Agents = lazyView(() => import("./components/Agents").then((m) => m.Agents), { tela: "agents" });
+const StudyView = lazyView(() => import("./components/StudyView").then((m) => m.StudyView), { tela: "study" });
+const ConnectorsView = lazyView(() => import("./components/ConnectorsView").then((m) => m.ConnectorsView), { tela: "connectors" });
+const AutomationsView = lazyView(() => import("./components/AutomationsView").then((m) => m.AutomationsView), { tela: "automations" });
+const BoardsView = lazyView(() => import("./components/BoardsView").then((m) => m.BoardsView), { tela: "boards" });
+// Partes da tela de terminais que só aparecem quando pedidas: carregam sem o "Abrindo…".
+const DocView = lazyView(() => import("./components/DocView").then((m) => m.DocView), { fallback: null });
+const Inspector = lazyView(() => import("./components/Inspector").then((m) => m.Inspector), { fallback: null });
+const Palette = lazyView(() => import("./components/Palette").then((m) => m.Palette), { fallback: null });
+const HistoryPanel = lazyView(() => import("./components/HistoryPanel").then((m) => m.HistoryPanel), { fallback: null });
+const AddProjectDialog = lazyView(() => import("./components/ProjectDialogs").then((m) => m.AddProjectDialog), { fallback: null });
+const NewWorkspaceDialog = lazyView(() => import("./components/ProjectDialogs").then((m) => m.NewWorkspaceDialog), { fallback: null });
+
+/** Ordem do carregamento antecipado: o mais usado primeiro. */
+const PRELOAD = [Palette, DocView, Inspector, KanbanView, TodayView, BrainView, Settings, Agents, StudyView, ConnectorsView, AutomationsView, BoardsView, HistoryPanel, AddProjectDialog, NewWorkspaceDialog].map((view) => view.preload);
 
 function stored<T>(key: string, fallback: T): T {
   try {
@@ -174,7 +192,12 @@ export default function App() {
     markViewStart(view);
   }
   useEffect(() => markFirstScreen(), []);
-  useEffect(() => markViewReady(view), [view]);
+  // As telas sob demanda avisam a régua quando montam (ui/lazyView.tsx); a de terminais, aqui.
+  useEffect(() => {
+    if (view === "term") markViewReady(view);
+  }, [view]);
+  // Com a janela aberta e ociosa, baixa o código das outras telas (a troca fica instantânea).
+  useEffect(() => preloadInIdle(PRELOAD), []);
   const [section, setSection] = useState<SettingsSection>("contas");
   const [folder, setFolder] = useState<string>(() => stored("harness.folder", "~"));
   const [selected, setSelected] = useState<Selected | null>(() => stored<Selected | null>("harness.selected", null));
@@ -2825,6 +2848,7 @@ export default function App() {
         </div>
       )}
       <ContextMenuHost />
+      <TooltipHost />
     </div>
   );
 }

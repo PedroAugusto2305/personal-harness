@@ -37,7 +37,7 @@
 }
 
 .sv-big {
-  font-size: 20px;
+  font-size: var(--fs-2xl);
   color: var(--tx);
 }
 
@@ -61,7 +61,7 @@
 .sv-bar {
   width: 100%;
   min-height: 2px;
-  border-radius: 2px;
+  border-radius: var(--r-xs);
   background: var(--line2);
 }
 
@@ -70,7 +70,7 @@
 }
 
 .sv-day-label {
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   color: var(--fnt);
 }
 
@@ -97,7 +97,7 @@
   gap: 8px;
   padding: 4px 2px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--tx);
   text-align: left;
@@ -130,11 +130,11 @@
 .sv-pomo {
   margin: 6px 10px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid color-mix(in srgb, var(--wait) 50%, var(--line));
   background: color-mix(in srgb, var(--wait) 12%, transparent);
   color: var(--wait);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -171,7 +171,7 @@
   padding: 8px 16px;
   border-bottom: 1px solid var(--line);
   color: var(--fnt);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .sv-crumbs b {
@@ -183,7 +183,7 @@
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--fnt);
   display: inline-flex;
@@ -206,7 +206,7 @@
 
 .sv-note-title {
   margin: 0 0 12px;
-  font-size: 26px;
+  font-size: var(--fs-3xl);
   font-weight: 700;
 }
 
@@ -235,7 +235,7 @@
 
 .sn-props-title {
   margin-bottom: 4px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
 }
 
@@ -260,10 +260,10 @@
 
 .sn-tag {
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--soft);
   color: var(--acct);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 20px;
 }
 
@@ -273,7 +273,7 @@
   gap: 10px;
   margin: 14px 0;
   padding: 14px 16px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 1px solid color-mix(in srgb, var(--wait) 35%, var(--line));
   background: color-mix(in srgb, var(--wait) 8%, var(--side));
 }
@@ -299,7 +299,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 
 .sq-question {
@@ -319,7 +319,7 @@
   align-items: center;
   gap: 10px;
   padding: 9px 12px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--bg);
   cursor: pointer;
@@ -357,7 +357,7 @@
 .sq-reason textarea {
   resize: vertical;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--bg);
   color: var(--tx);
@@ -373,7 +373,7 @@
 
 .sq-hint {
   margin-right: auto;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
 }
 
@@ -381,7 +381,7 @@
   height: 32px;
   padding: 0 16px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--acc);
   color: var(--onacc);
   font-weight: 600;
@@ -395,7 +395,7 @@
 
 .sq-answered {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   color: var(--fnt);
 }
 
@@ -430,7 +430,7 @@
 }
 
 .sv-tutor-state {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
 }
 
@@ -453,11 +453,11 @@
 .sv-tutor-tabs button {
   height: 24px;
   padding: 0 8px;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: transparent;
   color: var(--mut);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -537,7 +537,8 @@
   align-items: center;
 }
 
-.sv-connect select {
+.sv-connect select,
+.sv-connect .ui-select {
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -561,7 +562,7 @@
 
 .sv-chat .chat-col {
   padding: 14px 14px 18px;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
 }
 
 .sv-chat .chat-empty kbd {
@@ -600,7 +601,7 @@
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--fs-base);
   color: var(--tx);
 }
 
@@ -624,7 +625,7 @@
 .snb-linked {
   background: color-mix(in srgb, var(--acc) 16%, transparent);
   color: var(--tx);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .snb-bar .icon-btn[aria-pressed="true"] {
@@ -677,7 +678,7 @@
 
 .snb-summary {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.55;
   color: var(--tx);
 }
@@ -685,11 +686,11 @@
 .snb-topic {
   text-align: left;
   padding: 7px 9px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: transparent;
   color: var(--tx);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.4;
   cursor: pointer;
 }
@@ -709,7 +710,7 @@
 .snb-kind {
   flex: 0 0 auto;
   color: var(--fnt);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
 }
 
 .snb-source-name {
@@ -717,7 +718,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   text-align: left;
 }
 
@@ -761,7 +762,7 @@
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--side);
   cursor: pointer;
 }
@@ -799,7 +800,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 .sp-card-head .badge {
   flex: 0 0 auto;
@@ -829,7 +830,7 @@
   margin-bottom: 16px;
   padding: 14px;
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--side);
 }
 .sp-form-title {
@@ -884,7 +885,7 @@
   min-height: 28px;
   padding: 3px 8px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--bg);
   color: var(--tx);
   font: inherit;
@@ -896,7 +897,7 @@
 .sp-editor input[type="date"] {
   min-width: 128px;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 .sp-editor td {
   vertical-align: middle;
@@ -945,7 +946,7 @@
   margin: 0 0 12px;
   padding: 8px 12px;
   border: 1px solid var(--line2);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--soft);
 }
 .sp-notice > span {
@@ -977,14 +978,14 @@
   margin: 0 0 12px;
   padding: 8px 12px;
   border: 1px dashed var(--line2);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   color: var(--mut);
 }
 .sp-proposal {
   margin-bottom: 18px;
   padding: 12px 14px;
   border: 1px solid var(--acc);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--acc) 5%, var(--side));
 }
 .sp-proposal .study-map-head span {

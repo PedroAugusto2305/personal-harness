@@ -9,7 +9,9 @@ import "@fontsource/fira-code/400.css";
 import "@fontsource/fira-code/500.css";
 import "@fontsource/pixelify-sans/400.css";
 import "@xterm/xterm/css/xterm.css";
+import "./ui/tokens.css";
 import "./styles.css";
+import "./ui/ui.css";
 import App from "./App";
 import { CaptureApp } from "./components/CaptureApp";
 

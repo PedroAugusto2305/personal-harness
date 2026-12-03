@@ -4,6 +4,7 @@ import { ACTIONS, FIXED, comboOf, comboProblem, compact, effective, formatCombo,
 import { shortPath } from "../lib/format";
 import { ICON, Icon } from "../icons";
 import type { GhosttyInfo, Project, SavedCommand, TerminalColors, TerminalTheme, ThemeEntry } from "../types";
+import { Select } from "../ui/Select";
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
@@ -223,18 +224,18 @@ export function CommandsSection({
           placeholder="Nome, ex.: Rodar os testes"
           onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, nome: event.target.value } })}
         />
-        <select
+        <Select
           value={editing.draft.tipo}
           aria-label="Tipo"
-          onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, tipo: event.target.value as Draft["tipo"] } })}
+          onChange={(choice) => setEditing({ ...editing, draft: { ...editing.draft, tipo: choice as Draft["tipo"] } })}
         >
           <option value="comando">Comando do shell</option>
           <option value="prompt">Prompt para o agente</option>
-        </select>
-        <select
+        </Select>
+        <Select
           value={editing.draft.projeto ?? ""}
           aria-label="Onde vale"
-          onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, projeto: event.target.value || null } })}
+          onChange={(choice) => setEditing({ ...editing, draft: { ...editing.draft, projeto: choice || null } })}
         >
           <option value="">Todos os projetos</option>
           {projects.map((p) => (
@@ -242,7 +243,7 @@ export function CommandsSection({
               Só em {p.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <textarea
         className="mono"
@@ -469,13 +470,13 @@ export function TerminalThemeCard({
               : "O Ghostty não está neste Mac; a MÊTIS traz o Ghostty Default Style Dark."}
           </span>
         </span>
-        <select value={pick} disabled={!themes.length && !info?.temas.length} onChange={(event) => setPick(event.target.value)} aria-label="Tema importado">
+        <Select value={pick} disabled={!themes.length && !info?.temas.length} onChange={(choice) => setPick(choice)} aria-label="Tema importado">
           {(themes.length ? themes : (info?.temas ?? []).map((t) => ({ ...t, formato: "ghostty" as const }))).map((t) => (
             <option key={`${t.formato}::${t.nome}`} value={`${t.formato}::${t.nome}`}>
               {t.nome} · {t.formato === "ghostty" ? ORIGIN_LABEL[t.origem] : t.formato === "kitty" ? "do Kitty" : "do Warp"}
             </option>
           ))}
-        </select>
+        </Select>
         <button
           type="button"
           className="pill"

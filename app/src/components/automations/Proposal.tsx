@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ICON, Icon } from "../../icons";
 import type { CoreClient } from "../../lib/core";
 import type { AutoProposal, AutoStrategy, ConnectorAccount } from "../../types";
+import { Select } from "../../ui/Select";
 
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
@@ -156,25 +157,25 @@ export function CreateDialog({ client, way, mcpAccounts, onWay, onClose, onPropo
             {mcpAccounts.length > 0 && (
               <div className="af-n8n-account">
                 <span className="small">ou ler de um n8n ligado em Conectores (MCP próprio):</span>
-                <select value={account} onChange={(event) => (setAccount(event.target.value), setFlows(null))}>
+                <Select value={account} onChange={(choice) => (setAccount(choice), setFlows(null))}>
                   {mcpAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button type="button" className="btn" disabled={busy || !account} onClick={() => void loadFlows()}>
                   Ver workflows
                 </button>
                 {flows && (
-                  <select value={flowId} onChange={(event) => setFlowId(event.target.value)}>
+                  <Select value={flowId} onChange={(choice) => setFlowId(choice)}>
                     {flows.map((f) => (
                       <option key={f.id} value={f.id}>
                         {f.nome}
                         {f.ativo ? " · ativo" : ""}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 )}
               </div>
             )}
@@ -216,10 +217,10 @@ export function CreateDialog({ client, way, mcpAccounts, onWay, onClose, onPropo
                       <label key={p.nome}>
                         <span className="small">{p.rotulo}</span>
                         {p.tipo === "cli" ? (
-                          <select value={String(params[p.nome] ?? p.padrao)} onChange={(event) => setParams({ ...params, [p.nome]: event.target.value })}>
+                          <Select value={String(params[p.nome] ?? p.padrao)} onChange={(choice) => setParams({ ...params, [p.nome]: choice })}>
                             <option value="claude">Claude</option>
                             <option value="codex">Codex</option>
-                          </select>
+                          </Select>
                         ) : p.tipo === "texto" ? (
                           <textarea className="af-input" rows={3} value={String(params[p.nome] ?? "")} onChange={(event) => setParams({ ...params, [p.nome]: event.target.value })} />
                         ) : (

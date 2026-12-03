@@ -1,0 +1,258 @@
+/* Componentes da base da MÊTIS (v1.9.0, src/ui). Só tokens: o tema troca tudo. */
+
+/* --- Diálogo (Modal.tsx) ------------------------------------------------------------------ */
+
+.ui-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  justify-content: center;
+  background: var(--scrim);
+}
+
+.ui-overlay.center {
+  align-items: center;
+}
+
+.ui-overlay.top {
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+.ui-overlay[data-entering] {
+  animation: ui-fade var(--dur-2) var(--ease);
+}
+
+/* A caixa é o Dialog; o Modal só a envolve (o clique fora é medido pela árvore, não pela área). */
+.ui-modal {
+  display: contents;
+}
+
+.ui-dialog {
+  outline: none;
+  max-height: calc(100vh - 48px);
+}
+
+.ui-overlay[data-entering] .ui-dialog {
+  animation: ui-rise var(--dur-3) var(--ease);
+}
+
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+/* --- Seleção (Select.tsx) ------------------------------------------------------------------ */
+
+/* A raiz da React Aria só guarda o <select> escondido dos formulários: o botão entra direto no
+   layout de quem o contém, como o <select> nativo entrava. */
+.ui-select-root {
+  display: contents;
+}
+
+.ui-select {
+  height: 30px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--tx);
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  outline: none;
+  transition: border-color var(--dur-1);
+}
+
+.ui-select:hover:not([data-disabled]) {
+  border-color: var(--fnt);
+}
+
+.ui-select[data-focus-visible],
+.ui-select[data-pressed],
+.ui-select-root[data-open] .ui-select {
+  border-color: var(--acc);
+}
+
+.ui-select[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ui-select-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-select-value[data-placeholder] {
+  color: var(--fnt);
+}
+
+.ui-select-chevron {
+  flex: 0 0 auto;
+  color: var(--fnt);
+}
+
+/* --- Popover e lista ----------------------------------------------------------------------- */
+
+.ui-popover {
+  z-index: var(--z-popover);
+  min-width: var(--trigger-width);
+  max-width: min(420px, calc(100vw - 16px));
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-md);
+  background: var(--side);
+  color: var(--tx);
+  box-shadow: var(--shadow-pop);
+  font-family: var(--ui-font);
+  font-size: var(--fs-base);
+  outline: none;
+}
+
+.ui-popover[data-entering] {
+  animation: ui-pop var(--dur-2) var(--ease);
+}
+
+.ui-popover[data-placement="top"][data-entering] {
+  animation-name: ui-pop-up;
+}
+
+@keyframes ui-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes ui-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.ui-listbox {
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ui-option {
+  min-height: 28px;
+  padding: 5px 10px;
+  border-radius: var(--r-sm);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: default;
+  outline: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-option[data-focused],
+.ui-option[data-hovered] {
+  background: var(--elev);
+}
+
+.ui-option[data-selected] {
+  color: var(--acct);
+  font-weight: 600;
+}
+
+.ui-option[data-selected]::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--acc);
+}
+
+.ui-option[data-disabled] {
+  opacity: 0.45;
+}
+
+.ui-listbox-section + .ui-listbox-section {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.ui-listbox-header {
+  padding: 4px 10px 2px;
+  color: var(--fnt);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* --- Dica (Tooltips.tsx) ------------------------------------------------------------------- */
+
+.ui-tooltip {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  max-width: 320px;
+  padding: 4px 8px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--bar);
+  color: var(--tx);
+  box-shadow: var(--shadow-pop);
+  font-family: var(--ui-font);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  white-space: pre-line;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: ui-fade var(--dur-1) var(--ease);
+}
+
+.ui-tooltip.above {
+  transform: translate(-50%, -100%);
+}
+
+/* --- Carregando uma tela ------------------------------------------------------------------- */
+
+/* Aparece só se o código da tela ainda não chegou (o normal é ele já estar carregado). */
+.ui-view-loading {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fnt);
+  font-size: var(--fs-sm);
+  animation: ui-fade var(--dur-3) var(--ease) 300ms both;
+}
+
+/* --- Formulário dentro do diálogo ---------------------------------------------------------- */
+
+/* Quando o diálogo é um formulário, a caixa é o Dialog e o <form> não entra no layout: os
+   filhos continuam sendo arrumados pela caixa (.pd, .kb2-modal). */
+.pd-form,
+.kb2-modal-form {
+  display: contents;
+}

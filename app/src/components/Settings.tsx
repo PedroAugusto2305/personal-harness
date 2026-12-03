@@ -13,6 +13,7 @@ import { CommandsSection, KeymapSection, TerminalThemeCard, type FindEntry } fro
 import { GitSection } from "./SettingsGit";
 import { ModelUsagePanel } from "./ModelUsagePanel";
 import { Limits } from "./StatusBar";
+import { Select } from "../ui/Select";
 
 export type SettingsSection = "contas" | "agentes" | "git" | "skills" | "recursos" | "aparencia" | "navegador" | "atalhos" | "comandos" | "voz" | "perfis" | "sobre";
 
@@ -522,11 +523,11 @@ function VoiceSection({ client, language, onLanguage, run }: Props) {
             Idioma do ditado
             <span className="small">Termos técnicos em inglês no meio da frase são esperados.</span>
           </span>
-          <select value={language} onChange={(event) => onLanguage(event.target.value)}>
+          <Select value={language} onChange={(choice) => onLanguage(choice)}>
             <option value="pt">Português</option>
             <option value="en">Inglês</option>
             <option value="es">Espanhol</option>
-          </select>
+          </Select>
         </div>
       </div>
     </section>

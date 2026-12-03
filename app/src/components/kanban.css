@@ -31,7 +31,7 @@
   gap: 8px;
   margin-right: 6px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--fs-base);
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--tx);
@@ -52,7 +52,7 @@
   gap: 7px;
   height: 30px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--side);
   color: var(--fnt);
@@ -71,21 +71,22 @@
   background: transparent;
   color: var(--tx);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .kb2-project span {
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
-.kb2-project select {
+.kb2-project select,
+.kb2-project .ui-select {
   max-width: 200px;
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--tx);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   cursor: pointer;
 }
 
@@ -95,11 +96,11 @@
   gap: 6px;
   height: 30px;
   padding: 0 12px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: transparent;
   color: var(--tx);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -149,7 +150,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--side);
 }
@@ -176,7 +177,7 @@
   flex: 0 0 3px;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
+  border-radius: var(--r-xs);
   background: var(--col);
 }
 
@@ -188,14 +189,14 @@
 
 .kb2-col-title {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .kb2-col-count {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
 }
 
@@ -216,7 +217,7 @@
   align-items: center;
   gap: 10px;
   padding: 12px 0;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--side);
   color: var(--tx);
@@ -230,7 +231,7 @@
 .kb2-vertical {
   writing-mode: vertical-rl;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -247,7 +248,7 @@
   padding: 20px 14px;
   color: var(--fnt);
   text-align: center;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.5;
 }
 
@@ -260,7 +261,7 @@
   flex-direction: column;
   gap: 7px;
   padding: 11px 12px 9px;
-  border-radius: 9px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--tx);
@@ -312,11 +313,11 @@
   min-width: 0;
   max-width: 78%;
   padding: 2px 8px 2px 3px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--chip) 18%, transparent);
   color: var(--chip);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 [data-theme="claro"] .kb2-project-chip {
@@ -327,14 +328,14 @@
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--chip);
   color: #14151b;
   font-weight: 700;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 
 .kb2-project-name {
@@ -345,13 +346,13 @@
 
 .kb2-num {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
   white-space: nowrap;
 }
 
 .kb2-title {
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -378,7 +379,7 @@
 }
 
 .kb2-desc {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--mut);
   line-height: 1.45;
   display: -webkit-box;
@@ -399,7 +400,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
@@ -434,10 +435,10 @@
   height: 18px;
   padding: 0 6px;
   border: 1px solid var(--line2);
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--mut);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   cursor: pointer;
 }
 
@@ -446,10 +447,10 @@
   align-items: center;
   gap: 4px;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--soft);
   color: var(--acct);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .kb2-auto-chip[data-status="erro"] {
@@ -472,7 +473,7 @@
 }
 
 .kb2-foot-meta {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -486,7 +487,7 @@
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--fnt);
   cursor: pointer;
@@ -507,7 +508,7 @@
   padding: 0 4px;
   background: transparent;
   color: var(--acct);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -520,12 +521,12 @@
   height: 28px;
   box-sizing: border-box;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--side);
   color: var(--tx);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .kb2-subtasks {
@@ -535,7 +536,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .kb2-subtasks label {
@@ -548,11 +549,11 @@
 .kb2-add {
   margin: 0 8px 8px;
   height: 30px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   border: 1px dashed var(--line2);
   background: transparent;
   color: var(--fnt);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   cursor: pointer;
 }
 
@@ -571,12 +572,12 @@
 .kb2-composer textarea {
   resize: vertical;
   padding: 8px 10px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--kb-yellow);
   background: var(--bg);
   color: var(--tx);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-base);
   outline: 0;
 }
 
@@ -586,26 +587,27 @@
   gap: 6px;
 }
 
-.kb2-composer-row select {
+.kb2-composer-row select,
+.kb2-composer-row .ui-select {
   flex: 1 1 120px;
   min-width: 0;
   height: 30px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--bg);
   color: var(--tx);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .kb2-limit {
   height: 22px;
   padding: 0 4px;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--bg);
   color: var(--mut);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   cursor: pointer;
 }
 
@@ -616,9 +618,9 @@
   margin: 0 12px 8px;
   padding: 3px 8px;
   align-self: flex-start;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--line2);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--mut);
 }
 
@@ -645,10 +647,10 @@
   flex-direction: column;
   gap: 3px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--err) 10%, transparent);
   color: var(--tx);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .kb2-auto-error .small {
@@ -675,11 +677,11 @@
   z-index: 50;
   max-width: 260px;
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 1px solid var(--acc);
   background: var(--elev);
   color: var(--tx);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   pointer-events: none;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
@@ -705,7 +707,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   border: 1px solid var(--line2);
   background: var(--side);
   color: var(--tx);
@@ -716,7 +718,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: var(--fs-lg);
   font-weight: 700;
 }
 
@@ -727,7 +729,7 @@
 .kb2-modal-sub {
   margin: 0;
   color: var(--mut);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .kb2-modal-task {
@@ -746,7 +748,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .kb2-modal-box {
@@ -754,7 +756,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--bg);
 }
@@ -784,11 +786,11 @@
   gap: 6px;
   height: 30px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--side);
   color: var(--tx);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   cursor: pointer;
 }
 
@@ -815,7 +817,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--mut);
 }
 
@@ -823,15 +825,16 @@
   grid-column: 1 / -1;
 }
 
-.kb2-fields select {
+.kb2-fields select,
+.kb2-fields .ui-select {
   height: 32px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--side);
   color: var(--tx);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .kb2-places {
@@ -845,7 +848,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line2);
   background: var(--side);
   color: var(--tx);
@@ -860,12 +863,12 @@
 }
 
 .kb2-place b {
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .kb2-place small {
   color: var(--fnt);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .kb2-place[aria-checked="true"] {

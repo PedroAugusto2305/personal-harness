@@ -12,7 +12,7 @@
 
 .af-caps {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--fnt);
@@ -71,7 +71,7 @@
   flex-direction: column;
   gap: 5px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: none;
   text-align: left;
 }
@@ -85,7 +85,7 @@
 }
 
 .af-item-name {
-  font-size: 13px;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--tx);
 }
@@ -106,8 +106,8 @@
 .af-mini-elem {
   padding: 0 3px;
   border: 1px solid var(--line2);
-  border-radius: 3px;
-  font-size: 9.5px;
+  border-radius: var(--r-xs);
+  font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 14px;
   color: var(--mut);
@@ -115,7 +115,7 @@
 
 .af-item-when {
   margin-left: 3px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
   white-space: nowrap;
   overflow: hidden;
@@ -123,7 +123,7 @@
 }
 
 .af-item-meta {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
   display: flex;
   align-items: center;
@@ -166,7 +166,7 @@
 
 .af-list-foot .btn {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-list-foot .small {
@@ -214,11 +214,11 @@
 .af-bar .btn {
   height: 28px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-name {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -247,7 +247,7 @@
 .af-tabs {
   display: inline-flex;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: var(--r-md);
   background: var(--side);
   border: 1px solid var(--line);
 }
@@ -256,10 +256,10 @@
   height: 26px;
   padding: 0 14px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--mut);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -272,7 +272,7 @@
 }
 
 .af-count {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
@@ -284,9 +284,9 @@
   align-items: center;
   gap: 7px;
   border: 1px solid var(--line2);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: none;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--mut);
   white-space: nowrap;
 }
@@ -294,7 +294,7 @@
 .af-switch > span {
   width: 26px;
   height: 16px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--line2);
   position: relative;
   transition: background 140ms;
@@ -435,10 +435,10 @@
   position: absolute;
   transform: translate(-50%, -160%);
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--term);
   color: var(--af-ok);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -459,7 +459,7 @@
   align-items: center;
   justify-content: center;
   border: 1.5px solid var(--line2);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--bg);
   color: var(--mut);
 }
@@ -474,7 +474,7 @@
   position: absolute;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 
 /* --- passos (blocos) ------------------------------------------------------------------------ */
@@ -498,7 +498,7 @@
   align-items: center;
   justify-content: center;
   border: 2px solid var(--line2);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--bg);
   box-shadow:
     inset 0 -3px 0 color-mix(in srgb, var(--k) 70%, transparent),
@@ -589,13 +589,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 11px;
+  border-radius: var(--r-lg);
   background: var(--term);
   border: 1px solid var(--line);
 }
 
 .af-n-avatar .af-cli {
-  font-size: 26px;
+  font-size: var(--fs-3xl);
 }
 
 .af-n-text {
@@ -606,7 +606,7 @@
 }
 
 .af-n-text b {
-  font-size: 13px;
+  font-size: var(--fs-base);
   line-height: 1.25;
   color: var(--tx);
   display: -webkit-box;
@@ -616,7 +616,7 @@
 }
 
 .af-n-text .mono {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
@@ -624,8 +624,8 @@
   align-self: flex-start;
   margin-top: 1px;
   padding: 0 5px;
-  border-radius: 4px;
-  font-size: 9.5px;
+  border-radius: var(--r-xs);
+  font-size: var(--fs-2xs);
   line-height: 15px;
   background: var(--elev);
   color: var(--mut);
@@ -676,7 +676,7 @@
   border-radius: 50%;
   border: 2px solid var(--term);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--onacc);
   background: var(--fnt);
@@ -727,7 +727,7 @@
 .af-port.in {
   left: -7px;
   top: 50%;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   width: 8px;
   height: 14px;
 }
@@ -741,7 +741,7 @@
   position: absolute;
   left: calc(100% + 9px);
   transform: translateY(-125%);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--af-ok);
   pointer-events: none;
 }
@@ -759,7 +759,7 @@
   display: none;
   gap: 2px;
   border: 1px solid var(--line2);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--elev);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
 }
@@ -784,7 +784,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--mut);
 }
@@ -806,7 +806,7 @@
 }
 
 .af-n-label b {
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.3;
   color: var(--tx);
   display: -webkit-box;
@@ -816,7 +816,7 @@
 }
 
 .af-n-label .mono {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--fnt);
   max-width: 100%;
   white-space: nowrap;
@@ -827,8 +827,8 @@
 .af-warn {
   margin-top: 2px;
   padding: 0 5px;
-  border-radius: 4px;
-  font-size: 10px;
+  border-radius: var(--r-xs);
+  font-size: var(--fs-2xs);
   line-height: 16px;
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 14%, transparent);
@@ -849,7 +849,7 @@
   position: absolute;
   width: 80px;
   text-align: center;
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--fnt);
@@ -869,11 +869,11 @@
   border: 1.5px solid var(--line2);
   background: var(--bg);
   color: var(--fnt);
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 
 .af-sub .af-cli {
-  font-size: 17px;
+  font-size: var(--fs-xl);
 }
 
 
@@ -882,7 +882,7 @@
 }
 
 .af-brace {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--acct);
 }
 
@@ -894,7 +894,7 @@
   position: absolute;
   width: 72px;
   text-align: center;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   line-height: 1.35;
   color: var(--fnt);
   pointer-events: none;
@@ -907,7 +907,7 @@
   padding: 10px 12px 12px;
   border: 1px solid color-mix(in srgb, var(--wait) 28%, transparent);
   border-left: 3px solid var(--wait);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--wait) 9%, var(--term));
   cursor: grab;
 }
@@ -918,7 +918,7 @@
 
 .af-sticky p {
   margin: 5px 0 0;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.5;
   color: var(--mut);
 }
@@ -944,7 +944,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--side);
   color: var(--mut);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
@@ -970,7 +970,7 @@
   align-items: center;
   gap: 2px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--r-md);
   background: var(--side);
   cursor: default;
 }
@@ -982,7 +982,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--mut);
 }
@@ -995,7 +995,7 @@
 .af-zoom span {
   min-width: 40px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
@@ -1031,7 +1031,7 @@
   align-items: center;
   gap: 8px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--r-lg);
   background: var(--acc);
   color: var(--onacc);
   font-weight: 600;
@@ -1056,8 +1056,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border-radius: 11px;
-  font-size: 12.5px;
+  border-radius: var(--r-lg);
+  font-size: var(--fs-base);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
@@ -1080,7 +1080,7 @@
 .af-waitcard .btn,
 .af-runcard .btn {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-runbanner {
@@ -1093,7 +1093,7 @@
   align-items: center;
   gap: 10px;
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--side);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   white-space: nowrap;
@@ -1102,7 +1102,7 @@
 
 .af-runbanner .btn {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-empty {
@@ -1126,7 +1126,7 @@
   border: 0;
   background: none;
   color: var(--mut);
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
@@ -1181,7 +1181,7 @@
   gap: 10px;
   align-items: flex-start;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: none;
   text-align: left;
 }
@@ -1202,7 +1202,7 @@
 }
 
 .af-runitem-main b {
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 
 .af-run-note {
@@ -1261,7 +1261,7 @@
 
 .af-drawer-head h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 
 .af-drawer-head .mono {
@@ -1276,7 +1276,7 @@
   align-items: center;
   gap: 8px;
   border: 1px solid var(--line2);
-  border-radius: 9px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--fnt);
 }
@@ -1324,7 +1324,7 @@
   align-items: center;
   gap: 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: none;
   text-align: left;
 }
@@ -1342,12 +1342,12 @@
 }
 
 .af-pick b {
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   font-weight: 600;
 }
 
 .af-pick .small {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 1.35;
 }
 
@@ -1358,10 +1358,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--bg);
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 
 .af-chev {
@@ -1397,7 +1397,7 @@
   align-items: center;
   gap: 3px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--bg);
 }
 
@@ -1414,15 +1414,15 @@
 }
 
 .af-agent-face .af-cli {
-  font-size: 24px;
+  font-size: var(--fs-2xl);
 }
 
 .af-agent-pick b {
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-agent-pick .small {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 
 .af-drawer-foot {
@@ -1440,7 +1440,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line2);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--bg);
   box-shadow:
     0 0 0 100vmax rgba(8, 8, 14, 0.5),
@@ -1462,7 +1462,7 @@
 
 .af-ndv-head .btn {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-ndv-icon {
@@ -1472,7 +1472,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1.5px solid var(--line2);
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--k) 70%, transparent);
   color: var(--k);
@@ -1487,7 +1487,7 @@
 
 .af-ndv-title h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-lg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1559,7 +1559,7 @@
 .af-seg {
   display: inline-flex;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--elev);
 }
 
@@ -1567,10 +1567,10 @@
   height: 22px;
   padding: 0 9px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--mut);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .af-seg button[aria-pressed="true"] {
@@ -1586,7 +1586,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--fnt);
 }
@@ -1604,13 +1604,13 @@
 }
 
 .af-io-from {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
 .af-io-status {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--mut);
 }
 
@@ -1628,7 +1628,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.5;
   color: var(--fnt);
 }
@@ -1639,7 +1639,7 @@
 
 .af-empty-note .btn {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-nested {
@@ -1653,14 +1653,14 @@
   max-width: 100%;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--bg);
 }
 
 .af-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-table th {
@@ -1670,7 +1670,7 @@
   background: var(--elev);
   text-align: left;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--fnt);
@@ -1696,16 +1696,16 @@
 .af-rownum {
   width: 26px;
   color: var(--fnt) !important;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
 }
 
 .af-json {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--bg);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1723,7 +1723,7 @@
 .af-sec h4 {
   margin: 0;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1741,7 +1741,7 @@
   display: grid;
   grid-template-columns: 116px minmax(0, 1fr);
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.4;
 }
 
@@ -1758,9 +1758,9 @@
   margin: 0;
   padding: 9px 11px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--bg);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.5;
 }
 
@@ -1773,10 +1773,10 @@
 .af-code {
   margin: 0;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--term);
   border: 1px solid var(--line);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1785,7 +1785,7 @@
 
 .af-note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--mut);
 }
@@ -1798,7 +1798,7 @@
 
 .af-row .btn {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-waiting {
@@ -1806,7 +1806,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--wait);
   background: color-mix(in srgb, var(--wait) 10%, transparent);
 }
@@ -1814,7 +1814,7 @@
 .af-waiting h4 {
   margin: 0;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--wait);
@@ -1822,7 +1822,7 @@
 
 .af-expr {
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: color-mix(in srgb, var(--af-ok) 16%, transparent);
   color: var(--af-ok);
   font-size: 0.92em;
@@ -1864,7 +1864,7 @@
 
 .af-welcome h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-2xl);
 }
 
 .af-welcome p {
@@ -1891,7 +1891,7 @@
   height: 30px;
   padding: 0 10px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--bg);
   color: var(--tx);
   outline: none;
@@ -1927,10 +1927,10 @@
   padding: 0 6px;
   margin-left: -6px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--tx);
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   outline: none;
   text-overflow: ellipsis;
@@ -1952,7 +1952,7 @@
 
 .af-save {
   min-width: 0;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--fnt);
   white-space: nowrap;
   overflow: hidden;
@@ -1977,14 +1977,14 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--mut);
   white-space: nowrap;
 }
 
 .af-confirm .btn {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* Ligar arrastando da saída de um bloco até outro. */
@@ -2040,7 +2040,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--fnt);
 }
@@ -2061,7 +2061,7 @@
 .af-sticky textarea {
   width: 100%;
   border: 1px solid color-mix(in srgb, var(--wait) 30%, transparent);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--term);
   color: var(--tx);
   font: inherit;
@@ -2073,7 +2073,7 @@
   height: 26px;
   padding: 0 8px;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--wait);
@@ -2082,7 +2082,7 @@
 .af-sticky textarea {
   padding: 6px 8px;
   resize: vertical;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.5;
 }
 
@@ -2103,7 +2103,7 @@
   color: var(--tx);
   border: 1px solid var(--line2);
   font-weight: 500;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
 }
 
@@ -2116,13 +2116,13 @@
   align-items: center;
   gap: 8px;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--side);
   color: var(--af-ok);
 }
 
 .af-dock-note .link-btn {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--fnt);
 }
 
@@ -2146,7 +2146,7 @@
 }
 
 .af-empty .link-btn {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--acct);
 }
 
@@ -2169,10 +2169,10 @@
 .af-run-mode {
   margin-left: 4px;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--elev);
   color: var(--mut);
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   line-height: 15px;
   vertical-align: 1px;
@@ -2222,7 +2222,7 @@
 
 .af-error {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--err);
   white-space: pre-wrap;
@@ -2254,7 +2254,7 @@
 .af-versions .btn {
   height: 26px;
   padding: 0 9px;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .af-info .chip[data-state="ativa"] {
@@ -2266,10 +2266,10 @@
   max-height: 340px;
   overflow: auto;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--term);
   border: 1px solid var(--line);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   white-space: pre;
   color: var(--mut);
@@ -2326,7 +2326,7 @@
 
 .af-readonly {
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--elev);
 }
 
@@ -2342,7 +2342,7 @@
   align-items: baseline;
   gap: 6px;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--fnt);
@@ -2357,33 +2357,34 @@
   margin-left: auto;
   text-transform: none;
   letter-spacing: 0;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   opacity: 0.8;
 }
 
 .af-field-hint {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--fnt);
 }
 
 .af-field-error {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--err);
 }
 
 .af-input,
-.af-ndv select {
+.af-ndv select,
+.af-ndv .ui-select {
   width: 100%;
   min-width: 0;
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--bg);
   color: var(--tx);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   outline: none;
   user-select: text;
 }
@@ -2404,11 +2405,12 @@ textarea.af-input {
 
 .af-input.mono {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .af-input:focus,
-.af-ndv select:focus {
+.af-ndv select:focus,
+.af-ndv .ui-select:focus {
   border-color: var(--acc);
 }
 
@@ -2417,7 +2419,8 @@ textarea.af-input {
 }
 
 .af-fieldset:disabled .af-input,
-.af-fieldset:disabled select {
+.af-fieldset:disabled select,
+.af-fieldset:disabled .ui-select {
   background: var(--term);
   color: var(--mut);
 }
@@ -2431,10 +2434,10 @@ textarea.af-input {
 
 .af-preview {
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--term);
   border: 1px dashed var(--line);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   color: var(--mut);
   white-space: pre-wrap;
@@ -2452,11 +2455,11 @@ textarea.af-input {
   min-width: 40px;
   padding: 0 8px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--mut);
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .af-days button[aria-pressed="true"] {
@@ -2477,10 +2480,10 @@ textarea.af-input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--elev);
   color: var(--tx);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .af-toolchip button {
@@ -2490,7 +2493,7 @@ textarea.af-input {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: none;
   color: var(--fnt);
 }
@@ -2507,7 +2510,8 @@ textarea.af-input {
   align-items: center;
 }
 
-.af-outrow select {
+.af-outrow select,
+.af-outrow .ui-select {
   height: 30px;
 }
 
@@ -2515,14 +2519,14 @@ textarea.af-input {
   align-self: flex-start;
   height: 26px;
   padding: 0 9px;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .af-check {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   color: var(--tx);
 }
 
@@ -2532,10 +2536,10 @@ textarea.af-input {
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--warn) 12%, transparent);
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
 }
 
@@ -2556,11 +2560,11 @@ textarea.af-input {
   padding: 0 6px;
   margin-left: -6px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--tx);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--fs-lg);
   font-weight: 600;
   outline: none;
   user-select: text;
@@ -2596,7 +2600,7 @@ textarea.af-input {
 .af-sub-name i {
   display: block;
   font-style: normal;
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   opacity: 0.8;
 }
 
@@ -2621,7 +2625,7 @@ textarea.af-input {
   gap: 6px;
   padding: 12px 14px;
   border: 1px dashed var(--acc);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--side);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
   z-index: 5;
@@ -2659,7 +2663,7 @@ textarea.af-input {
   min-height: 28px;
   padding: 4px 10px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--bg);
   color: var(--tx);
   font: inherit;
@@ -2683,7 +2687,7 @@ textarea.af-input {
   max-height: calc(100% - 60px);
   overflow-y: auto;
   border: 1px solid var(--line2);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   background: var(--side);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
 }
@@ -2733,12 +2737,12 @@ textarea.af-input {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--mut);
   margin: 6px 0;
 }
 .af-code {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   white-space: pre;
   tab-size: 4;

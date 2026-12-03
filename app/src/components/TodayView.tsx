@@ -24,11 +24,13 @@ import type {
 import { AgentSprite } from "./AgentSprite";
 import { deskOf } from "./AgentsRoom";
 import { BrandIcon, brandFor } from "./BrandIcon";
-import { ApprovalCard } from "./ConnectorsView";
+import { ApprovalCard } from "./ApprovalCard";
 import { ProjectGraph } from "./ProjectGraph";
 import { useTodaySpend } from "./StatusBar";
 import { SuggestionCard } from "./SuggestionCard";
 import "./today.css";
+import { Select } from "../ui/Select";
+import { Modal } from "../ui/Modal";
 
 interface Props {
   client: CoreClient | null;
@@ -109,7 +111,7 @@ function RoutineEditor(props: {
   };
 
   return (
-    <div className="routine-editor td-modal" role="dialog" aria-label={routine ? routine.name : "Nova rotina"}>
+    <div className="routine-editor td-modal">
       <div className="routine-editor-head">
         <strong>{routine ? routine.name : "Nova rotina"}</strong>
         <button type="button" className="link-btn" onClick={props.onClose}>
@@ -122,22 +124,22 @@ function RoutineEditor(props: {
       </label>
       <label>
         <span className="small">Agente</span>
-        <select value={draft.agent} onChange={(e) => set("agent", e.target.value)}>
+        <Select value={draft.agent} onChange={(choice) => set("agent", choice)}>
           <option value="">Nenhum (Claude ou Codex puro)</option>
           {props.agents.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name} · {a.description}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {!agent && (
         <label>
           <span className="small">CLI</span>
-          <select value={draft.cli} onChange={(e) => set("cli", e.target.value as RoutineDraft["cli"])}>
+          <Select value={draft.cli} onChange={(choice) => set("cli", choice as RoutineDraft["cli"])}>
             <option value="claude">Claude Code</option>
             <option value="codex">Codex</option>
-          </select>
+          </Select>
         </label>
       )}
       <div>
@@ -600,7 +602,7 @@ export function TodayView(props: Props) {
       </div>
 
       {editing && (
-        <div className="td-modal-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setEditing(null)}>
+        <Modal label={editing === "nova" ? "Nova rotina" : editing.name} className="td-modal-box" onClose={() => setEditing(null)}>
           <RoutineEditor
             key={editing === "nova" ? "nova" : editing.id}
             client={client}
@@ -609,7 +611,7 @@ export function TodayView(props: Props) {
             onClose={() => setEditing(null)}
             onToast={props.onToast}
           />
-        </div>
+        </Modal>
       )}
     </div>
   );

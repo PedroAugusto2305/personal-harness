@@ -14,6 +14,7 @@ import {
 } from "../lib/appearance";
 import { ICON, Icon } from "../icons";
 import type { AppTheme, AppThemeSource, BrowserProfile, CookieSource, ThemeName } from "../types";
+import { Select } from "../ui/Select";
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
@@ -187,7 +188,7 @@ export function AppearanceSection({ client, theme, onTheme, themes, appearance, 
             </button>
           ) : (
             <div className="theme-import">
-              <select value={source} onChange={(event) => setSource(event.target.value)} aria-label="Tema para importar">
+              <Select value={source} onChange={(choice) => setSource(choice)} aria-label="Tema para importar">
                 {(["vscode", "obsidian"] as const).map((origin) =>
                   grouped(origin).length ? (
                     <optgroup key={origin} label={origin === "vscode" ? "VS Code" : "Obsidian"}>
@@ -200,7 +201,7 @@ export function AppearanceSection({ client, theme, onTheme, themes, appearance, 
                     </optgroup>
                   ) : null,
                 )}
-              </select>
+              </Select>
               <button type="button" className="btn" disabled={!source || importing} onClick={() => void importOne()}>
                 {importing ? "Importando…" : "Importar"}
               </button>
@@ -222,26 +223,26 @@ export function AppearanceSection({ client, theme, onTheme, themes, appearance, 
             Fonte da interface
             <span className="small">Só aparecem as instaladas neste Mac.</span>
           </span>
-          <select value={appearance.ui} onChange={(event) => set({ ui: event.target.value })} aria-label="Fonte da interface">
+          <Select value={appearance.ui} onChange={(choice) => set({ ui: choice })} aria-label="Fonte da interface">
             {fonts.ui.map((f) => (
               <option key={f.valor} value={f.valor}>
                 {f.nome}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="setting-row">
           <span className="setting-label">
             Fonte do terminal e do código
             <span className="small">Terminais, editores e diffs.</span>
           </span>
-          <select value={appearance.mono} onChange={(event) => set({ mono: event.target.value })} aria-label="Fonte mono" style={{ fontFamily: `"${appearance.mono}"` }}>
+          <Select value={appearance.mono} onChange={(choice) => set({ mono: choice })} aria-label="Fonte mono" style={{ fontFamily: `"${appearance.mono}"` }}>
             {fonts.mono.map((f) => (
               <option key={f.valor} value={f.valor}>
                 {f.nome}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="setting-row">
           <span className="setting-label">Tamanho da letra do terminal</span>
@@ -521,23 +522,23 @@ export function BrowserSection(props: BrowserProps) {
           <div className="cookie-import">
             <label>
               <span className="small">De</span>
-              <select value={source} onChange={(event) => setSource(event.target.value)}>
+              <Select value={source} onChange={(choice) => setSource(choice)}>
                 {sources.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.navegador} · {item.perfil}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span className="small">Para o perfil</span>
-              <select value={target} onChange={(event) => setTarget(event.target.value)}>
+              <Select value={target} onChange={(choice) => setTarget(choice)}>
                 {profiles.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nome}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="grow">
               <span className="small">Só destes sites (opcional)</span>

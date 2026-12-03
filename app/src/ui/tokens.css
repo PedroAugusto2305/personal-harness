@@ -1,0 +1,96 @@
+/* Escalas do padrão visual da MÊTIS (v1.9.0, docs/INTERFACE.md, seção Padrão visual).
+   As cores continuam nos temas (styles.css e os temas por prompt); aqui fica o que não muda
+   com o tema: tamanho de letra, raio, espaço, camadas, movimento, sombra e foco.
+   Todas as telas usam estas escalas: um tamanho fora delas é um erro a corrigir. */
+
+:root {
+  /* Letra: nove degraus. A interface é densa (13 px no corpo); títulos de conteúdo sobem. */
+  --fs-2xs: 10px; /* contadores, selos, rótulos minúsculos em mono */
+  --fs-xs: 11px; /* metadados, rótulos de seção em caixa alta, dicas */
+  --fs-sm: 12px; /* linhas de lista, botões pequenos, chips */
+  --fs-base: 13px; /* corpo da interface */
+  --fs-md: 14px; /* texto de leitura, títulos de cartão */
+  --fs-lg: 16px; /* títulos de diálogo e de painel */
+  --fs-xl: 18px; /* títulos de seção de tela */
+  --fs-2xl: 22px; /* título de tela */
+  --fs-3xl: 26px; /* números grandes e títulos de destaque (Hoje, Estudo) */
+
+  /* Raio: cinco degraus e a pílula. */
+  --r-xs: 4px; /* selos, kbd, barras finas */
+  --r-sm: 6px; /* botões, campos, itens de lista */
+  --r-md: 8px; /* cartões pequenos, menus, popovers */
+  --r-lg: 12px; /* cartões, painéis, diálogos */
+  --r-xl: 16px; /* folhas grandes */
+  --r-pill: 999px; /* chips, interruptores, botões em pílula */
+
+  /* Espaço: base de 4 px. */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Camadas, de baixo para cima. Um z-index novo usa uma destas. */
+  --z-raised: 5; /* alças, contornos e selos sobre o conteúdo */
+  --z-sticky: 20; /* cabeçalhos presos */
+  --z-dropdown: 60; /* menus presos a um botão dentro da tela */
+  --z-overlay: 100; /* fundo dos diálogos e o salto rápido */
+  --z-toast: 120; /* avisos */
+  --z-popover: 1100; /* listas de seleção e popovers da base (acima dos diálogos) */
+  --z-tooltip: 1200; /* dicas: acima de tudo */
+
+  /* Movimento: rápido e sem enfeite. 140 ms é o do Orca. */
+  --dur-1: 90ms; /* hover, cor */
+  --dur-2: 140ms; /* abrir e fechar, deslizar */
+  --dur-3: 200ms; /* entrada de diálogo */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Sombra: só no que flutua. */
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 24px 70px rgba(0, 0, 0, 0.5);
+
+  /* Foco pelo teclado: anel no acento. */
+  --focus-ring: 2px solid var(--acc);
+  --focus-offset: 2px;
+
+  /* Fundo dos diálogos. */
+  --scrim: rgba(8, 8, 14, 0.45);
+}
+
+/* Controles nativos (marcadores, datas, barras de rolagem e os selects que ficam nativos)
+   no tom do tema. Os temas por prompt herdam a base. */
+:root,
+[data-theme="dracula"],
+[data-theme="grafite"] {
+  color-scheme: dark;
+}
+
+[data-theme="claro"] {
+  color-scheme: light;
+}
+
+/* Marcador e rádio no acento em todas as telas (antes, só em algumas). */
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--acc);
+}
+
+/* Anel de foco do teclado em tudo o que é clicável. :where() deixa a regra sem peso, então
+   um foco próprio de um componente continua valendo. */
+:where(button, a, summary, [role="button"], [role="tab"], [role="switch"], [role="option"], [role="menuitem"]):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* Quem pede menos movimento no macOS recebe as transições quase instantâneas. As animações
+   contínuas (sprites, carregando) ficam: elas dizem o estado. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+  }
+}

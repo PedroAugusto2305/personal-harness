@@ -3,6 +3,7 @@ import type { CoreClient } from "../lib/core";
 import type { Agent, AutoSettings } from "../types";
 import { AgentSprite } from "./AgentSprite";
 import { KindIcon } from "./KindIcon";
+import { Select } from "../ui/Select";
 
 /**
  * Quem roda a tarefa e como (v0.9.9, no "Rodar sozinha" do raio). Na v1.1 o mesmo painel
@@ -111,33 +112,33 @@ export function RunSettingsPanel(props: {
       <div className="kb2-fields">
         <label>
           <span>Modelo</span>
-          <select value={s.modelo} onChange={(e) => set("modelo", e.target.value)}>
+          <Select value={s.modelo} onChange={(choice) => set("modelo", choice)}>
             {MODELS[cli].map(([value, label]) => (
               <option key={value} value={value}>
                 {agent && !value && agent.model ? `o do agente (${agent.model})` : label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           <span>Raciocínio</span>
-          <select value={s.esforco} onChange={(e) => set("esforco", e.target.value as AutoSettings["esforco"])}>
+          <Select value={s.esforco} onChange={(choice) => set("esforco", choice as AutoSettings["esforco"])}>
             {EFFORTS.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="wide">
           <span>Permissões</span>
-          <select value={s.permissao} onChange={(e) => set("permissao", e.target.value as AutoSettings["permissao"])}>
+          <Select value={s.permissao} onChange={(choice) => set("permissao", choice as AutoSettings["permissao"])}>
             {PERMISSIONS.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       <div className="kb2-places" role="radiogroup" aria-label="Onde roda">

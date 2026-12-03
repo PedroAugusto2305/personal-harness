@@ -8,6 +8,10 @@ import type { Accounts, Agent, AgentDraft, AgentEvent, ConnectorAccount, Session
 import { AgentSprite, GreekBust } from "./AgentSprite";
 import { AgentsRoom } from "./AgentsRoom";
 import { SpriteChat } from "./SpriteChat";
+import { Select } from "../ui/Select";
+import { toDraft } from "../lib/agentDraft";
+
+export { toDraft };
 
 const SWATCHES = ["#82a0ff", "#007AFF", "#5AC8FA", "#8be9fd", "#bd93f9", "#AF52DE", "#FF2D55", "#FF3B30", "#d97757", "#a9aec9"];
 const EMPTY: AgentDraft = { name: "", description: "", pain: "", cli: "claude", model: "", account: "", folder: "", color: "#82a0ff", connectors: "", prompt: "", args: "", env: "", command: "", tipo: "trabalho" };
@@ -159,22 +163,6 @@ interface EditorProps extends Props {
   onDeleted: () => void;
 }
 
-export const toDraft = (agent: Agent): AgentDraft => ({
-  name: agent.name,
-  description: agent.description,
-  pain: agent.pain ?? "",
-  cli: agent.cli,
-  model: agent.model,
-  account: agent.account,
-  folder: agent.folder,
-  connectors: agent.connectors ?? "",
-  color: agent.color,
-  prompt: agent.prompt,
-  args: agent.args ?? "",
-  env: agent.env ?? "",
-  command: agent.command ?? "",
-  tipo: tipoOf(agent),
-});
 
 /** Qualquer imagem vira PNG de até 256 px, para servir de sprite. */
 async function toPng(file: File): Promise<Blob> {
@@ -429,14 +417,14 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
               {draft.cli !== "outra" && (
               <label>
                 <span className="setting-label">Conta</span>
-                <select value={draft.account} onChange={(e) => set("account", e.target.value)}>
+                <Select value={draft.account} onChange={(choice) => set("account", choice)}>
                   <option value="">a conta em uso</option>
                   {accountOptions.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               )}
               <label>

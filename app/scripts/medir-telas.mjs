@@ -95,7 +95,7 @@ try {
     // As telas que existem na faixa (as "chega na…" ficam apagadas).
     const labels = await evaluate(`[...document.querySelectorAll('.ribbon button:not(:disabled)')].map((b) => b.getAttribute('aria-label'))`);
     // Dá um tempo para o carregamento antecipado das telas (quando houver) terminar, como no uso.
-    await sleep(1500);
+    await sleep(Number(process.env.ESPERA_MS ?? 1500));
     for (const label of labels) {
       await evaluate(`document.querySelector('.ribbon button[aria-label="${label}"]').click()`);
       await sleep(400);

@@ -32,6 +32,7 @@ import {
   EVENT_LABEL,
 } from "./model";
 import { type DataMode, DataView, ElemMark, Expr, Field, Glyph, Segment, hasExpr } from "./parts";
+import { Select } from "../../ui/Select";
 
 interface Props {
   flow: AutoFlow;
@@ -185,25 +186,25 @@ function ArgField({ name, prop, required, value, onChange }: { name: string; pro
   if (prop.enum?.length) {
     return (
       <Field label={label} hint={hint}>
-        <select value={text} onChange={(event) => onChange(event.target.value || undefined)}>
+        <Select value={text} onChange={(choice) => onChange(choice || undefined)}>
           <option value="">—</option>
           {prop.enum.map((v) => (
             <option key={String(v)} value={String(v)}>
               {String(v)}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
     );
   }
   if (type === "boolean") {
     return (
       <Field label={label} hint={hint}>
-        <select value={typeof value === "boolean" ? String(value) : ""} onChange={(event) => onChange(event.target.value ? event.target.value === "true" : undefined)}>
+        <Select value={typeof value === "boolean" ? String(value) : ""} onChange={(choice) => onChange(choice ? choice === "true" : undefined)}>
           <option value="">—</option>
           <option value="true">sim</option>
           <option value="false">não</option>
-        </select>
+        </Select>
       </Field>
     );
   }
@@ -254,7 +255,7 @@ function ToolSelect({ catalog, value, exclude, placeholder, onChange }: { catalo
   }
   const known = !value || tools.some((t) => t.nome === value);
   return (
-    <select value={value} onChange={(event) => event.target.value && onChange(event.target.value)}>
+    <Select value={value} onChange={(choice) => choice && onChange(choice)}>
       <option value="">{catalog ? placeholder : "carregando o catálogo…"}</option>
       {!known && <option value={value}>{value} (não encontrada)</option>}
       {[...groups.entries()].map(([key, g]) => (
@@ -267,7 +268,7 @@ function ToolSelect({ catalog, value, exclude, placeholder, onChange }: { catalo
           ))}
         </optgroup>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -385,13 +386,13 @@ export function StepPanel(props: Props) {
         {t.tipo === "evento" ? (
           <>
             <Field label="Qual evento">
-              <select value={t.evento ?? "agente.terminou"} disabled={!editing} onChange={(event) => patchTrigger({ evento: event.target.value as AutoTrigger["evento"] })}>
+              <Select value={t.evento ?? "agente.terminou"} disabled={!editing} onChange={(choice) => patchTrigger({ evento: choice as AutoTrigger["evento"] })}>
                 {Object.entries(EVENT_LABEL).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Só quando (opcional)" hint={EVENT_FIELDS[t.evento ?? "agente.terminou"]}>
               <FilterEditor value={t.filtro} disabled={!editing} onChange={(filtro) => patchTrigger({ filtro })} />
@@ -506,10 +507,10 @@ export function StepPanel(props: Props) {
     return (
       <>
         <Field label="Quem">
-          <select
+          <Select
             value={who}
-            onChange={(event) => {
-              const [type, id] = event.target.value.split(":");
+            onChange={(choice) => {
+              const [type, id] = choice.split(":");
               if (type === "cli") patch({ agente: undefined, cli: id as "claude" | "codex" });
               else patch({ agente: id, cli: gallery.find((a) => a.id === id)?.cli ?? "claude" });
             }}
@@ -526,7 +527,7 @@ export function StepPanel(props: Props) {
                 ))}
               </optgroup>
             )}
-          </select>
+          </Select>
         </Field>
         <Field label="Pedido" hint="O que o agente faz com o que chega. Traga dados de outros passos com {{Passo.campo}}.">
           <textarea className="af-input" rows={6} value={s.pedido ?? ""} placeholder="Com {{Tarefas do dia}}, escreva um resumo de 5 linhas…" onChange={(event) => patch({ pedido: event.target.value })} />
@@ -576,13 +577,13 @@ export function StepPanel(props: Props) {
                 aria-label="Nome do campo"
                 onChange={(event) => setSaida(rows.map((x, j) => (j === i ? { ...x, k: event.target.value.replace(/\s+/g, "_") } : x)))}
               />
-              <select value={r.t} aria-label="Tipo do campo" onChange={(event) => setSaida(rows.map((x, j) => (j === i ? { ...x, t: event.target.value as AutoOutputType } : x)))}>
+              <Select value={r.t} aria-label="Tipo do campo" onChange={(choice) => setSaida(rows.map((x, j) => (j === i ? { ...x, t: choice as AutoOutputType } : x)))}>
                 {OUTPUT_TYPES.map(([v, label]) => (
                   <option key={v} value={v}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
               {editing && (
                 <button type="button" className="icon-btn" aria-label="Tirar o campo" onClick={() => setSaida(rows.filter((_, j) => j !== i))}>
                   <Icon d={ICON.close} size={11} strokeWidth={2} />
@@ -721,13 +722,13 @@ export function StepPanel(props: Props) {
     return (
       <>
         <Field label="Ação">
-          <select value={s.acao ?? "buscar"} onChange={(event) => patch({ acao: event.target.value as AutoStep["acao"] })}>
+          <Select value={s.acao ?? "buscar"} onChange={(choice) => patch({ acao: choice as AutoStep["acao"] })}>
             {Object.entries(BRAIN_LABEL).map(([v, label]) => (
               <option key={v} value={v}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         {(s.acao ?? "buscar") === "buscar" && (
           <>

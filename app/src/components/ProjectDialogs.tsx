@@ -6,6 +6,7 @@ import { ago, shortPath } from "../lib/format";
 import type { Agent, Project, RefBranch, RefCommit, WorktreeMode } from "../types";
 import { AgentSprite } from "./AgentSprite";
 import "./projects.css";
+import { Modal } from "../ui/Modal";
 
 /**
  * Projetos (v0.9.9, pedido do Pedro): o cabeçalho de Projetos tem "Adicionar
@@ -104,159 +105,157 @@ export function AddProjectDialog({ client, onClose, onAddPath, onAdded, onError 
   }, [found, filter]);
 
   return (
-    <div className="overlay center" onMouseDown={onClose}>
-      <div className="pd" role="dialog" aria-label="Adicionar um projeto" onMouseDown={(event) => event.stopPropagation()}>
-        <header className="pd-head">
-          {step !== "inicio" && (
-            <button type="button" className="pd-back" aria-label="Voltar" onClick={() => (setStep("inicio"), setError(null))}>
-              ‹
-            </button>
-          )}
-          <span className="pd-title">
-            {step === "inicio" ? "Adicionar um projeto" : step === "clonar" ? "Clonar de uma URL" : step === "criar" ? "Criar um projeto novo" : "Digitar o caminho"}
-          </span>
-          <button type="button" className="pd-x" aria-label="Fechar" onClick={onClose}>
-            ×
+    <Modal label="Adicionar um projeto" className="pd" onClose={onClose}>
+      <header className="pd-head">
+        {step !== "inicio" && (
+          <button type="button" className="pd-back" aria-label="Voltar" onClick={() => (setStep("inicio"), setError(null))}>
+            ‹
           </button>
-        </header>
+        )}
+        <span className="pd-title">
+          {step === "inicio" ? "Adicionar um projeto" : step === "clonar" ? "Clonar de uma URL" : step === "criar" ? "Criar um projeto novo" : "Digitar o caminho"}
+        </span>
+        <button type="button" className="pd-x" aria-label="Fechar" onClick={onClose}>
+          ×
+        </button>
+      </header>
 
-        {step === "inicio" && (
-          <div className="pd-body">
-            <button type="button" className="pd-primary" onClick={() => void browse()} disabled={!!busy} autoFocus>
-              <span className="pd-primary-icon">
-                <Icon d={ICON.folder} size={18} />
-              </span>
-              <span className="pd-primary-text">
-                <span className="pd-primary-title">{busy === "abrindo" ? "Abrindo…" : "Abrir pasta"}</span>
-                <span className="small">Um repositório git que já está no Mac</span>
-              </span>
-              <span className="pd-kbd">↵</span>
-            </button>
+      {step === "inicio" && (
+        <div className="pd-body">
+          <button type="button" className="pd-primary" onClick={() => void browse()} disabled={!!busy} autoFocus>
+            <span className="pd-primary-icon">
+              <Icon d={ICON.folder} size={18} />
+            </span>
+            <span className="pd-primary-text">
+              <span className="pd-primary-title">{busy === "abrindo" ? "Abrindo…" : "Abrir pasta"}</span>
+              <span className="small">Um repositório git que já está no Mac</span>
+            </span>
+            <span className="pd-kbd">↵</span>
+          </button>
 
-            <div className="pd-section">
-              <div className="pd-section-head">
-                <span className="pd-label">Repositórios no seu Mac</span>
-                {found && found.length > 6 && (
-                  <input className="pd-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar" spellCheck={false} />
-                )}
-              </div>
-              {!found && <span className="small pd-muted">procurando nas pastas de projetos…</span>}
-              {found && found.length === 0 && <span className="small pd-muted">Nenhum repositório novo nas pastas de costume. Use Abrir pasta.</span>}
-              <div className="pd-repos">
-                {shown.slice(0, 30).map((repo) => (
-                  <button key={repo.path} type="button" className="pd-repo" disabled={!!busy} onClick={() => void run(repo.path, () => onAddPath(repo.path))} title={repo.path}>
-                    <Icon d={ICON.folder} size={13} />
-                    <span className="pd-repo-name">{repo.name}</span>
-                    <span className="small pd-repo-path">{shortPath(repo.path.replace(/\/[^/]+$/, ""))}</span>
-                    <span className="small pd-repo-age">{busy === repo.path ? "adicionando…" : ago(repo.atualizado * 1000)}</span>
-                  </button>
-                ))}
-              </div>
+          <div className="pd-section">
+            <div className="pd-section-head">
+              <span className="pd-label">Repositórios no seu Mac</span>
+              {found && found.length > 6 && (
+                <input className="pd-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar" spellCheck={false} />
+              )}
             </div>
-
-            <div className="pd-section">
-              <span className="pd-label">Outros jeitos</span>
-              <div className="pd-others">
-                <button type="button" className="pd-other" onClick={() => setStep("clonar")}>
-                  <Icon d={ICON.download} size={14} />
-                  <span>
-                    <span className="pd-other-title">Clonar de uma URL</span>
-                    <span className="small">Um repositório do GitHub ou de outro lugar</span>
-                  </span>
-                  <span className="pd-chev">›</span>
+            {!found && <span className="small pd-muted">procurando nas pastas de projetos…</span>}
+            {found && found.length === 0 && <span className="small pd-muted">Nenhum repositório novo nas pastas de costume. Use Abrir pasta.</span>}
+            <div className="pd-repos">
+              {shown.slice(0, 30).map((repo) => (
+                <button key={repo.path} type="button" className="pd-repo" disabled={!!busy} onClick={() => void run(repo.path, () => onAddPath(repo.path))} title={repo.path}>
+                  <Icon d={ICON.folder} size={13} />
+                  <span className="pd-repo-name">{repo.name}</span>
+                  <span className="small pd-repo-path">{shortPath(repo.path.replace(/\/[^/]+$/, ""))}</span>
+                  <span className="small pd-repo-age">{busy === repo.path ? "adicionando…" : ago(repo.atualizado * 1000)}</span>
                 </button>
-                <button type="button" className="pd-other" onClick={() => setStep("criar")}>
-                  <Icon d={ICON.plus} size={14} />
-                  <span>
-                    <span className="pd-other-title">Criar um projeto novo</span>
-                    <span className="small">Pasta nova com git e o primeiro commit</span>
-                  </span>
-                  <span className="pd-chev">›</span>
-                </button>
-                <button type="button" className="pd-other" onClick={() => setStep("caminho")}>
-                  <Icon d={ICON.terminal} size={14} />
-                  <span>
-                    <span className="pd-other-title">Digitar o caminho</span>
-                    <span className="small">Quando você já sabe onde está</span>
-                  </span>
-                  <span className="pd-chev">›</span>
-                </button>
-              </div>
+              ))}
             </div>
           </div>
-        )}
 
-        {step === "clonar" && (
-          <form
-            className="pd-body"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!client || !url.trim()) return;
-              void run("clonando", () => client.cloneProject(url.trim(), parent.trim()));
-            }}
-          >
-            <label className="pd-field">
-              <span className="pd-label">Endereço do repositório</span>
-              <input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/dono/repositorio.git" spellCheck={false} />
-            </label>
-            <ParentField value={parent} onChange={setParent} />
-            {error && <p className="pd-error small">{error}</p>}
-            <div className="pd-foot">
-              <span className="small pd-muted">{url.trim() ? `Vai para ${shortPath(parent)}/${url.trim().replace(/\/$/, "").split(/[/:]/).pop()?.replace(/\.git$/, "")}` : ""}</span>
-              <button type="submit" className="btn primary" disabled={!url.trim() || !!busy}>
-                {busy === "clonando" ? "Clonando…" : "Clonar e adicionar"}
+          <div className="pd-section">
+            <span className="pd-label">Outros jeitos</span>
+            <div className="pd-others">
+              <button type="button" className="pd-other" onClick={() => setStep("clonar")}>
+                <Icon d={ICON.download} size={14} />
+                <span>
+                  <span className="pd-other-title">Clonar de uma URL</span>
+                  <span className="small">Um repositório do GitHub ou de outro lugar</span>
+                </span>
+                <span className="pd-chev">›</span>
+              </button>
+              <button type="button" className="pd-other" onClick={() => setStep("criar")}>
+                <Icon d={ICON.plus} size={14} />
+                <span>
+                  <span className="pd-other-title">Criar um projeto novo</span>
+                  <span className="small">Pasta nova com git e o primeiro commit</span>
+                </span>
+                <span className="pd-chev">›</span>
+              </button>
+              <button type="button" className="pd-other" onClick={() => setStep("caminho")}>
+                <Icon d={ICON.terminal} size={14} />
+                <span>
+                  <span className="pd-other-title">Digitar o caminho</span>
+                  <span className="small">Quando você já sabe onde está</span>
+                </span>
+                <span className="pd-chev">›</span>
               </button>
             </div>
-          </form>
-        )}
+          </div>
+        </div>
+      )}
 
-        {step === "criar" && (
-          <form
-            className="pd-body"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!client || !name.trim()) return;
-              void run("criando", () => client.createProject(name.trim(), parent.trim()));
-            }}
-          >
-            <label className="pd-field">
-              <span className="pd-label">Nome do projeto</span>
-              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="meu-projeto" spellCheck={false} />
-            </label>
-            <ParentField value={parent} onChange={setParent} />
-            {error && <p className="pd-error small">{error}</p>}
-            <div className="pd-foot">
-              <span className="small pd-muted">Cria a pasta com git, um README e o primeiro commit.</span>
-              <button type="submit" className="btn primary" disabled={!name.trim() || !!busy}>
-                {busy === "criando" ? "Criando…" : "Criar projeto"}
-              </button>
-            </div>
-          </form>
-        )}
+      {step === "clonar" && (
+        <form
+          className="pd-body"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!client || !url.trim()) return;
+            void run("clonando", () => client.cloneProject(url.trim(), parent.trim()));
+          }}
+        >
+          <label className="pd-field">
+            <span className="pd-label">Endereço do repositório</span>
+            <input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/dono/repositorio.git" spellCheck={false} />
+          </label>
+          <ParentField value={parent} onChange={setParent} />
+          {error && <p className="pd-error small">{error}</p>}
+          <div className="pd-foot">
+            <span className="small pd-muted">{url.trim() ? `Vai para ${shortPath(parent)}/${url.trim().replace(/\/$/, "").split(/[/:]/).pop()?.replace(/\.git$/, "")}` : ""}</span>
+            <button type="submit" className="btn primary" disabled={!url.trim() || !!busy}>
+              {busy === "clonando" ? "Clonando…" : "Clonar e adicionar"}
+            </button>
+          </div>
+        </form>
+      )}
 
-        {step === "caminho" && (
-          <form
-            className="pd-body"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (typed.trim()) void run("caminho", () => onAddPath(typed.trim()));
-            }}
-          >
-            <label className="pd-field">
-              <span className="pd-label">Pasta do repositório</span>
-              <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="~/Documents/projetos/meu-repositorio" spellCheck={false} />
-            </label>
-            {error && <p className="pd-error small">{error}</p>}
-            <div className="pd-foot">
-              <span className="small pd-muted">Dentro de uma worktree, entra o repositório principal.</span>
-              <button type="submit" className="btn primary" disabled={!typed.trim() || !!busy}>
-                {busy ? "Adicionando…" : "Adicionar"}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
+      {step === "criar" && (
+        <form
+          className="pd-body"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!client || !name.trim()) return;
+            void run("criando", () => client.createProject(name.trim(), parent.trim()));
+          }}
+        >
+          <label className="pd-field">
+            <span className="pd-label">Nome do projeto</span>
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="meu-projeto" spellCheck={false} />
+          </label>
+          <ParentField value={parent} onChange={setParent} />
+          {error && <p className="pd-error small">{error}</p>}
+          <div className="pd-foot">
+            <span className="small pd-muted">Cria a pasta com git, um README e o primeiro commit.</span>
+            <button type="submit" className="btn primary" disabled={!name.trim() || !!busy}>
+              {busy === "criando" ? "Criando…" : "Criar projeto"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {step === "caminho" && (
+        <form
+          className="pd-body"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (typed.trim()) void run("caminho", () => onAddPath(typed.trim()));
+          }}
+        >
+          <label className="pd-field">
+            <span className="pd-label">Pasta do repositório</span>
+            <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="~/Documents/projetos/meu-repositorio" spellCheck={false} />
+          </label>
+          {error && <p className="pd-error small">{error}</p>}
+          <div className="pd-foot">
+            <span className="small pd-muted">Dentro de uma worktree, entra o repositório principal.</span>
+            <button type="submit" className="btn primary" disabled={!typed.trim() || !!busy}>
+              {busy ? "Adicionando…" : "Adicionar"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }
 
@@ -410,35 +409,30 @@ export function NewWorkspaceDialog({ client, projects, colors, agents, initialPr
 
   if (!projects.length) {
     return (
-      <div className="overlay center" onMouseDown={onClose}>
-        <div className="pd" role="dialog" aria-label="Novo workspace" onMouseDown={(event) => event.stopPropagation()}>
-          <header className="pd-head">
-            <span className="pd-title">Novo workspace</span>
-            <button type="button" className="pd-x" aria-label="Fechar" onClick={onClose}>
-              ×
+      <Modal label="Novo workspace" className="pd" onClose={onClose}>
+        <header className="pd-head">
+          <span className="pd-title">Novo workspace</span>
+          <button type="button" className="pd-x" aria-label="Fechar" onClick={onClose}>
+            ×
+          </button>
+        </header>
+        <div className="pd-body">
+          <p className="small pd-muted">Adicione um projeto antes de criar um workspace.</p>
+          <div className="pd-foot">
+            <span />
+            <button type="button" className="btn primary" onClick={onAddProject}>
+              Adicionar projeto
             </button>
-          </header>
-          <div className="pd-body">
-            <p className="small pd-muted">Adicione um projeto antes de criar um workspace.</p>
-            <div className="pd-foot">
-              <span />
-              <button type="button" className="btn primary" onClick={onAddProject}>
-                Adicionar projeto
-              </button>
-            </div>
           </div>
         </div>
-      </div>
+      </Modal>
     );
   }
 
   return (
-    <div className="overlay center" onMouseDown={onClose}>
+    <Modal label="Novo workspace" className="pd pd-wide" onClose={onClose}>
       <form
-        className="pd pd-wide"
-        role="dialog"
-        aria-label="Novo workspace"
-        onMouseDown={(event) => event.stopPropagation()}
+        className="pd-form"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
@@ -611,6 +605,6 @@ export function NewWorkspaceDialog({ client, projects, colors, agents, initialPr
           </button>
         </footer>
       </form>
-    </div>
+    </Modal>
   );
 }

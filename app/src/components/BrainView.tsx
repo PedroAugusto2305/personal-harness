@@ -11,6 +11,7 @@ import { SessionPeek } from "./SessionPeek";
 import { SuggestionCard } from "./SuggestionCard";
 import { VaultTree } from "./VaultTree";
 import "./brain.css";
+import { Select } from "../ui/Select";
 
 /** Pedido vindo de fora da tela (kanban, painel da worktree, ⌘K): abrir uma nota ou buscar. */
 export interface BrainRequest {
@@ -345,14 +346,14 @@ export function BrainView({ client, tick, request, projects, onOpenTasks, onErro
                   </button>
                 ))}
               </div>
-              <select className="brain-project" value={project} onChange={(event) => setProject(event.target.value)} aria-label="Projeto">
+              <Select className="brain-project" value={project} onChange={(choice) => setProject(choice)} aria-label="Projeto">
                 <option value="">Todos os projetos</option>
                 {projects.map((name) => (
                   <option key={name} value={name}>
                     {name}
                   </option>
                 ))}
-              </select>
+              </Select>
               <div className="section-title brain-count">{`${hits.length} resultado${hits.length === 1 ? "" : "s"}`}</div>
               <div className="brain-hits">
                 {hits.map((hit) => (
