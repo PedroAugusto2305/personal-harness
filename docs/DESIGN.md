@@ -126,30 +126,32 @@ Também dá para importar temas do Obsidian, do VS Code e do Ghostty. Como toda 
 8. **Kanban.** Colunas de estágio para projetos; Pendente, Em andamento, Em teste e Concluído para tarefas. Cartões com rótulos, contadores e a bolinha do agente que está trabalhando neles.
 9. **Cartão interativo.** Pergunta com opções e barra de confiança (do LearnHarness), usado no Estudo e nas aprovações de conector.
 
-## 4. Sprites dos agentes (pixel art)
+## 4. Sprites dos agentes (arte pintada)
 
-Cada agente tem um personagem em pixel art. É o único lugar do app onde a cor e a brincadeira entram de propósito, e isso contrasta bem com a interface sóbria.
+Cada agente tem um personagem em arte pintada no estilo de League of Legends (desde a próxima versão depois da v1.10.0, pedido do Pedro em 2026-12-03; até a v1.10.0 era pixel art). É o único lugar do app onde a cor e a brincadeira entram de propósito, e isso contrasta bem com a interface sóbria.
 
 | Regra | Valor |
 |---|---|
 | Estilo | **Greco-romano, sempre** (pedido do Pedro, 2026-11-07): quíton, peplo ou toga, clâmide com fíbula, sandálias; louros, elmo coríntio ou ático, diadema, lança, escudo, pergaminho ou lira; detalhes de mármore, bronze e ouro |
-| Grade | 48 × 48 pixels, corpo inteiro, de frente (a sprite padrão é um busto 16 × 16) |
-| Paleta | Até 24 cores, tiradas do próprio personagem, com a cor do agente no manto ou na faixa da toga; contorno escuro de 1 px |
-| Fundo | Transparente |
-| Exibição | Só em múltiplos inteiros (2×, 3×, 4×), com `image-rendering: pixelated`, para o pixel não borrar |
+| Traço | Pintura 2D de jogo, como as artes de campeão do League of Legends: pinceladas suaves, sombra mesclada, cores saturadas, luz de recorte quente, brilho no ouro e no metal, sem contorno preto e sem grade de pixel. Proporções estilizadas (cabeça grande, umas 3 cabeças de altura), corpo inteiro, em pé e parado, de três-quartos, luz vindo da frente-esquerda, segurando o objeto do papel |
+| Modelo | `core/src/harness_core/assets/sprite-modelo.png` (1024 × 1024, a imagem que o Pedro mandou), anexada a todo pedido; vale o estilo, não o personagem (nem o fundo escuro dela) |
+| Tamanho | Quadrado de 640 × 640, o personagem inteiro centrado e apoiado no chão, com 3% de folga no alto para a respiração (a sprite padrão continua um busto 16 × 16 em pixel art) |
+| Fundo | Transparente. O GPT costuma entregar com transparência; se não der, pede-se um fundo magenta liso (`#FF00FF`) que a MÊTIS tira com borda suave |
+| Exibição | Reduzida suave (`image-rendering: auto`), em qualquer tamanho; o palco da criação ocupa o espaço todo. Pixel marcado só para a pixel art antiga (até 160 px) e o busto |
 | Onde aparece | Barra lateral, cabeçalho do terminal (com um selinho pequeno da CLI: Claude ou Codex), cartões do kanban (quem está trabalhando), Hoje |
 
 **Como nasce** (feito na `v0.4.0`):
-1. Na tela de Agentes, inclusive em "Novo agente", há um **chat da sprite**. Você descreve o personagem e a MÊTIS pede ao Codex (`codex exec` com a ferramenta de imagem) um desenho, sempre com a regra de estilo acima no pedido.
-2. A MÊTIS pega a imagem original em alta (em `$CODEX_HOME/generated_images`, se o Codex tiver reduzido a cópia) e **pixeliza**: tira o fundo, recorta, monta a paleta só com as cores do personagem, reduz para 48 × 48 pela cor mais frequente de cada bloco (a média deixa tudo marrom) e redesenha o contorno. Modelo de imagem faz "pixel art falsa"; esse passo deixa todas as sprites do mesmo jogo.
-3. A sprite aparece no chat com "Usar esta". A próxima mensagem ajusta a última sprite (a imagem anterior vai junto para o Codex), até você pedir outra do zero. Os rascunhos ficam em `~/.harness/agentes/sprites/rascunhos/`, com o pedido.
-4. Sem sprite escolhida, o agente ganha um **busto greco-romano padrão**, desenhado a partir do nome: elmo coríntio com crista, coroa de louros, diadema, véu ou só o cabelo, com pele, cabelo e barba variando e a clâmide na cor do agente. Também dá para enviar um PNG pronto.
+1. Na tela de Agentes, inclusive em "Novo agente", há um **chat da sprite**. Você descreve o personagem e a MÊTIS pede ao Codex (`codex exec` com a ferramenta de imagem) um desenho, sempre com o modelo anexado e a regra de estilo acima no pedido, um personagem só.
+2. A MÊTIS pega a imagem original em alta (em `$CODEX_HOME/generated_images`, se o Codex tiver reduzido a cópia) e **recorta** (`cutout`, em `sprites.py`): usa a transparência do gerador ou tira o fundo liso (a cor da borda do personagem vem do miolo vizinho, o alfa sai de quanto o pixel anda do fundo até ela, e a cor do fundo sai do contorno), corta no personagem e o põe no quadrado de 640 px. Não há mais pixelização.
+3. Para os agentes que já tinham sprite em pixel art, `metis sprites repintar [ids]` pede ao GPT o mesmo personagem no estilo novo (a sprite antiga vai aumentada como referência) e já aplica; a antiga fica em `~/.harness/agentes/sprites/pixel-art/`.
+4. A sprite aparece no chat com "Usar esta". A próxima mensagem ajusta a última sprite (a imagem anterior vai junto para o Codex), até você pedir outra do zero. Os rascunhos ficam em `~/.harness/agentes/sprites/rascunhos/`, com o pedido.
+5. Sem sprite escolhida, o agente ganha um **busto greco-romano padrão**, desenhado a partir do nome: elmo coríntio com crista, coroa de louros, diadema, véu ou só o cabelo, com pele, cabelo e barba variando e a clâmide na cor do agente. Também dá para enviar um PNG pronto.
 
 **Estados animados** (feitos por código em cima do sprite parado, então o personagem nunca muda de cara):
 
 | Estado do agente | Animação |
 |---|---|
-| Parado | Respira: sobe e desce 1 pixel |
+| Parado | Respira: cresce 1,6% na altura a partir dos pés, em 3,6 s (a pixel art antiga e o busto sobem e descem 1 pixel). A folha de quadros desenhados (2 × 2, até a v1.10.0) saiu: quatro quadros pintados pelo GPT nunca saem iguais e a figura tremeria |
 | Trabalhando | Balança mais rápido, com faíscas de digitação |
 | Esperando você | Balão com "!" piscando em `atencao` |
 | Dormindo (hibernado) | "zzz" subindo |

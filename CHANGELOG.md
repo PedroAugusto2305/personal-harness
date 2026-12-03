@@ -2,6 +2,16 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## Próxima versão (ainda sem número) · sprites dos agentes em arte pintada no estilo de League of Legends
+
+A tarefa do kanban (id 92d52ce6) trocou o estilo das sprites dos agentes de pixel art para arte pintada no estilo de League of Legends, pela imagem de referência que o Pedro mandou, mantendo a composição: corpo inteiro, em pé, parado, greco-romano e com o objeto do papel.
+
+- **Modelo novo:** `core/src/harness_core/assets/sprite-modelo.png` é a imagem do Pedro (1024 × 1024). O pedido ao GPT descreve o estilo pintado (pinceladas suaves, luz de recorte, sem grade de pixel nem contorno preto), um personagem só, e o fundo transparente (ou magenta liso, se o gerador não conseguir).
+- **Sem pixelização:** a MÊTIS só recorta (`cutout`): usa a transparência do gerador ou tira o fundo liso com borda suave e sem halo, e põe o personagem num quadrado de 640 × 640, centrado e apoiado no chão. A folha 2 × 2 do movimento parado saiu (quadros pintados nunca saem iguais); a respiração agora é da tela, suave, a partir dos pés.
+- **Telas:** a sprite pintada reduz suave em todo lugar (sala, Hoje, listas, conversas); o palco da criação e da edição a mostra no espaço todo, respirando; o avatar recortado aproxima mais para pegar cabeça e ombros. A pixel art antiga (até 160 px) e o busto padrão continuam com o pixel marcado.
+- **Agentes atuais:** `metis sprites repintar [ids]` repinta cada agente com sprite no estilo novo a partir da sprite antiga (o mesmo personagem) e já aplica; a antiga vai para `~/.harness/agentes/sprites/pixel-art/`.
+- **Erro do Codex legível:** quando o Codex não entrega a imagem, a mensagem mostra a linha `ERROR:` dele (ex.: o limite de uso da conta e a hora em que volta), e não a última linha da saída (que era ruído, como o tempo de um hook). Vale também para as imagens do Estudo.
+
 ## v1.10.0 · a aba Projetos, com roadmap e projeto novo, e a sprite inteira na criação de agentes
 
 A 1.10.0 junta duas tarefas do kanban feitas em paralelo pelo lote 17f40f84, cada uma na sua worktree a partir da 1.9.0.
