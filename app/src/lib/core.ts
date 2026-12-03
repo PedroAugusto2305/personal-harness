@@ -7,6 +7,13 @@ import type {
   SessionModels,
   Approval,
   BoardProject,
+  NovoProjeto,
+  ProjetoAgente,
+  ProjetoCriado,
+  ProjetoItem,
+  ProjetoPapel,
+  Roadmap,
+  RoadmapKey,
   ConnectorAccount,
   ConnectorCatalog,
   AgentDraftSuggestion,
@@ -890,6 +897,37 @@ export class CoreClient {
 
   boardProjects(): Promise<BoardProject[]> {
     return this.request("GET", "/brain/projects");
+  }
+
+  // --- v1.10.0: aba Projetos ---------------------------------------------------------------
+
+  projetos(): Promise<ProjetoItem[]> {
+    return this.request("GET", "/projetos");
+  }
+
+  createBrainProject(body: NovoProjeto): Promise<ProjetoCriado> {
+    return this.request("POST", "/projetos", body);
+  }
+
+  roadmap(project: string): Promise<Roadmap> {
+    return this.request("GET", `/projetos/${encodeURIComponent(project)}/roadmap`);
+  }
+
+  ensureRoadmap(project: string): Promise<Roadmap> {
+    return this.request("POST", `/projetos/${encodeURIComponent(project)}/roadmap`);
+  }
+
+  saveRoadmapSection(project: string, section: RoadmapKey, texto: string): Promise<Roadmap> {
+    return this.request("PUT", `/projetos/${encodeURIComponent(project)}/roadmap/${section}`, { texto });
+  }
+
+  projetoAgentes(): Promise<ProjetoAgente[]> {
+    return this.request("GET", "/projetos/agentes");
+  }
+
+  /** O pedido do agente de um papel e a pasta onde ele abre (cria o roadmap, se faltar). */
+  projetoPedido(project: string, papel: ProjetoPapel): Promise<{ texto: string; pasta: string }> {
+    return this.request("GET", `/projetos/${encodeURIComponent(project)}/pedido?${new URLSearchParams({ papel })}`);
   }
 
   setStage(project: string, stage: Stage): Promise<BoardProject> {

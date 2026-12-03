@@ -45,9 +45,11 @@ interface AddProps {
   onAddPath: (path: string) => Promise<Project | null>;
   onAdded: (project: Project) => void;
   onError: (message: string) => void;
+  /** v1.10.0: criar projeto parte da aba Projetos (nota no Brain, roadmap, kanban e o repositório). */
+  onBrainProject?: () => void;
 }
 
-export function AddProjectDialog({ client, onClose, onAddPath, onAdded, onError }: AddProps) {
+export function AddProjectDialog({ client, onClose, onAddPath, onAdded, onError, onBrainProject }: AddProps) {
   const [step, setStep] = useState<AddStep>("inicio");
   const [found, setFound] = useState<{ path: string; name: string; atualizado: number }[] | null>(null);
   const [parent, setParent] = useState("");
@@ -165,11 +167,21 @@ export function AddProjectDialog({ client, onClose, onAddPath, onAdded, onError 
                 </span>
                 <span className="pd-chev">›</span>
               </button>
+              {onBrainProject && (
+                <button type="button" className="pd-other" onClick={onBrainProject}>
+                  <Icon d={ICON.map} size={14} />
+                  <span>
+                    <span className="pd-other-title">Criar um projeto novo</span>
+                    <span className="small">Na aba Projetos: nota no Brain, roadmap, kanban e, se quiser, o repositório</span>
+                  </span>
+                  <span className="pd-chev">›</span>
+                </button>
+              )}
               <button type="button" className="pd-other" onClick={() => setStep("criar")}>
                 <Icon d={ICON.plus} size={14} />
                 <span>
-                  <span className="pd-other-title">Criar um projeto novo</span>
-                  <span className="small">Pasta nova com git e o primeiro commit</span>
+                  <span className="pd-other-title">{onBrainProject ? "Só uma pasta com git" : "Criar um projeto novo"}</span>
+                  <span className="small">Pasta nova com git e o primeiro commit{onBrainProject ? ", sem nota no Brain" : ""}</span>
                 </span>
                 <span className="pd-chev">›</span>
               </button>
