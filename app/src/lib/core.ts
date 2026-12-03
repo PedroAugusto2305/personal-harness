@@ -609,8 +609,29 @@ export class CoreClient {
 
   // --- sprites por prompt
 
-  startSprite(request: { prompt: string; name: string; description: string; color: string; base?: string | null }): Promise<SpriteJob> {
+  /** v1.12.0: `agent` põe o rascunho na galeria dele; `from_agent` ajusta a sprite atual do
+   * agente; `references` são imagens anexadas (data URL), até 3. */
+  startSprite(request: {
+    prompt: string;
+    name: string;
+    description: string;
+    color: string;
+    base?: string | null;
+    agent?: string | null;
+    from_agent?: boolean;
+    references?: string[];
+  }): Promise<SpriteJob> {
     return this.request("POST", "/sprites/jobs", request);
+  }
+
+  /** v1.12.0: os rascunhos de um agente, do mais novo ao mais velho (guardados no disco). */
+  spriteHistory(agent: string, name: string): Promise<SpriteJob[]> {
+    return this.request("GET", `/sprites/jobs?${new URLSearchParams({ agent, name })}`);
+  }
+
+  /** v1.12.0: para um desenho em andamento ou na fila. */
+  cancelSprite(id: string): Promise<void> {
+    return this.request("DELETE", `/sprites/jobs/${encodeURIComponent(id)}`);
   }
 
   spriteJob(id: string): Promise<SpriteJob> {
@@ -628,6 +649,31 @@ export class CoreClient {
 
   useSpriteJob(agentId: string, job: string): Promise<void> {
     return this.request("POST", `/agents/${encodeURIComponent(agentId)}/sprite/from-job`, { job });
+  }
+
+  // --- poses dos estados (v1.12.0)
+
+  /** A pose pintada de um estado do agente (trabalhando, esperando, dormindo, concluiu, erro). */
+  poseUrl(id: string, state: string, version: number): string {
+    const query = new URLSearchParams({ token: this.info.token, v: String(version) });
+    return `${this.info.url}/agents/${encodeURIComponent(id)}/pose/${encodeURIComponent(state)}?${query}`;
+  }
+
+  /** O GPT pinta as poses dos estados a partir da sprite atual do agente (um desenho). */
+  startPoses(agentId: string, request = ""): Promise<SpriteJob> {
+    return this.request("POST", `/agents/${encodeURIComponent(agentId)}/poses/jobs`, { request });
+  }
+
+  spriteJobPoseUrl(id: string, state: string): string {
+    return `${this.info.url}/sprites/jobs/${encodeURIComponent(id)}/pose/${encodeURIComponent(state)}?${new URLSearchParams({ token: this.info.token })}`;
+  }
+
+  usePoses(agentId: string, job: string): Promise<void> {
+    return this.request("POST", `/agents/${encodeURIComponent(agentId)}/poses`, { job });
+  }
+
+  clearPoses(agentId: string): Promise<void> {
+    return this.request("DELETE", `/agents/${encodeURIComponent(agentId)}/poses`);
   }
 
   // --- Brain e kanban ---------------------------------------------------------

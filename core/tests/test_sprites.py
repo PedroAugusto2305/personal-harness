@@ -13,7 +13,21 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFilter
 
 from harness_core.app import create_app
-from harness_core.sprites import MODEL, SIZE, build_prompt, codex_error, cutout, model_image, old_sprite_reference, pick_generated, repaint
+from harness_core.agents import POSES
+from harness_core.sprites import (
+    MODEL,
+    SIZE,
+    build_pose_prompt,
+    build_prompt,
+    codex_error,
+    cutout,
+    model_image,
+    old_sprite_reference,
+    paint_poses,
+    pick_generated,
+    pose_cells,
+    repaint,
+)
 
 from .conftest import TOKEN
 
@@ -52,7 +66,8 @@ def test_prompt_follows_the_painted_model_uses_gpt_and_keeps_the_request():
     assert "fully transparent" in prompt and "#FF00FF" in prompt
     assert "$imagegen" in prompt and "Never draw the image with code" in prompt
     assert "Do NOT copy the reference character" in prompt and "dark painted background" in prompt
-    assert "stand at its desk in the MÊTIS office scene" in prompt and "both feet visible" in prompt
+    assert "stand at its station in the Temple of Metis" in prompt and "both feet visible" in prompt
+    assert "office" not in prompt
     # Um quadro só: a folha 2 × 2 do estilo antigo saiu.
     assert "One single character only" in prompt and "sprite sheet, no extra poses" in prompt
     assert "2x2" not in prompt and "pixelization" not in prompt
@@ -365,3 +380,248 @@ def test_repaint_announces_the_new_sprites_to_the_running_core(tmp_path):
     # Sem núcleo rodando, o comando segue sem erro.
     (tmp_path / "runtime.json").unlink()
     _announce_sprites(tmp_path, ["aurora"])
+
+
+def _png(color=(200, 40, 40), size=(64, 64), fmt="PNG") -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, color).save(out, format=fmt)
+    return out.getvalue()
+
+
+def _with_fake_codex(tmp_path, monkeypatch):
+    fixture = tmp_path / "gerada.png"
+    fixture.write_bytes(fake_painting())
+    record = tmp_path / "codex-args.txt"
+    fake_codex(tmp_path / "bin", record, fixture, tmp_path / "codex-home")
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))
+    return record
+
+
+def test_studio_adjusts_the_agents_current_sprite_with_the_users_references(settings, accounts, tmp_path, monkeypatch):
+    """v1.12.0: no editor de um agente com sprite, o pedido parte da sprite atual dele, e as
+    imagens que o Pedro anexou vão junto como referência, depois do modelo e da atual."""
+    import base64
+
+    record = _with_fake_codex(tmp_path, monkeypatch)
+    with TestClient(create_app(settings, accounts=accounts, poll_codex=False, poll_ports=False)) as client:
+        agent = client.post("/agents", json={"name": "Hermes", "color": "#5AC8FA"}, headers=AUTH).json()
+        # Sem sprite ainda: não há o que ajustar.
+        assert client.post("/sprites/jobs", json={"prompt": "x", "agent": agent["id"], "from_agent": True}, headers=AUTH).status_code == 400
+        first = wait_job(client, client.post("/sprites/jobs", json={"prompt": "mensageiro", "agent": agent["id"]}, headers=AUTH).json()["id"])
+        client.post(f"/agents/{agent['id']}/sprite/from-job", json={"job": first["id"]}, headers=AUTH)
+
+        refs = [base64.b64encode(_png()).decode(), "data:image/jpeg;base64," + base64.b64encode(_png(fmt="JPEG")).decode()]
+        body = {"prompt": "asas de dragão", "name": "Hermes", "agent": agent["id"], "from_agent": True, "references": refs}
+        job = wait_job(client, client.post("/sprites/jobs", json=body, headers=AUTH).json()["id"])
+        assert job["status"] == "done" and job["from_agent"] and job["refs"] == 2 and job["agent"] == agent["id"]
+        args = record.read_text(encoding="utf-8").splitlines()
+        images = [args[i + 1] for i, a in enumerate(args) if a == "-i"]
+        folder = settings.home / "agentes" / "sprites" / "rascunhos" / job["id"]
+        assert images == [str(MODEL), str(folder / "atual.png"), str(folder / "referencia-1.png"), str(folder / "referencia-2.png")]
+        # A atual vai suave num fundo neutro; as referências viram PNG.
+        assert Image.open(folder / "atual.png").size == (1024, 1024)
+        assert Image.open(folder / "referencia-2.png").format == "PNG"
+        prompt = record.read_text(encoding="utf-8")
+        assert "current sprite" in prompt and "images 3 to 4 are references sent by the user" in prompt
+
+        assert client.post("/sprites/jobs", json={**body, "references": ["bm9wZQ=="]}, headers=AUTH).status_code == 400
+        assert client.post("/sprites/jobs", json={**body, "references": refs * 2}, headers=AUTH).status_code == 422
+
+
+def test_studio_drafts_survive_a_restart_in_the_agents_gallery(settings, accounts, tmp_path, monkeypatch):
+    _with_fake_codex(tmp_path, monkeypatch)
+    with TestClient(create_app(settings, accounts=accounts, poll_codex=False, poll_ports=False)) as client:
+        agent = client.post("/agents", json={"name": "Aurora"}, headers=AUTH).json()
+        mine = wait_job(client, client.post("/sprites/jobs", json={"prompt": "coach", "name": "Aurora", "agent": agent["id"]}, headers=AUTH).json()["id"])
+        other = wait_job(client, client.post("/sprites/jobs", json={"prompt": "outro", "name": "Platão"}, headers=AUTH).json()["id"])
+    # Um rascunho de antes da v1.12.0: sem o id do agente, só o nome.
+    legacy = settings.home / "agentes" / "sprites" / "rascunhos" / other["id"]
+    (legacy / "pedido.json").write_text('{"prompt": "antigo", "name": "Aurora"}', encoding="utf-8")
+
+    with TestClient(create_app(settings, accounts=accounts, poll_codex=False, poll_ports=False)) as client:
+        listed = client.get("/sprites/jobs", params={"agent": agent["id"], "name": "Aurora"}, headers=AUTH).json()
+        assert [job["id"] for job in listed] == [other["id"], mine["id"]]
+        assert all(job["status"] == "done" for job in listed) and listed[1]["prompt"] == "coach"
+        assert client.get(f"/sprites/jobs/{mine['id']}/image", params={"token": TOKEN}).status_code == 200
+        assert client.post(f"/agents/{agent['id']}/sprite/from-job", json={"job": mine["id"]}, headers=AUTH).status_code == 204
+        assert client.get("/sprites/jobs", params={"agent": "ninguem"}, headers=AUTH).json() == []
+
+
+def test_studio_cancels_a_drawing_and_stops_the_codex(settings, accounts, tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    marker = tmp_path / "terminou.txt"
+    (bin_dir / "codex").write_text(f'#!/bin/sh\nsleep 30\ntouch "{marker}"\n', encoding="utf-8")
+    (bin_dir / "codex").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))
+    with TestClient(create_app(settings, accounts=accounts, poll_codex=False, poll_ports=False)) as client:
+        drawing = client.post("/sprites/jobs", json={"prompt": "um"}, headers=AUTH).json()
+        queued = client.post("/sprites/jobs", json={"prompt": "dois"}, headers=AUTH).json()
+        deadline = time.time() + 5
+        while client.get(f"/sprites/jobs/{drawing['id']}", headers=AUTH).json()["started_at"] is None and time.time() < deadline:
+            time.sleep(0.05)
+        # O segundo espera a vez: ainda não começou.
+        assert client.get(f"/sprites/jobs/{queued['id']}", headers=AUTH).json()["started_at"] is None
+        started = time.time()
+        assert client.delete(f"/sprites/jobs/{queued['id']}", headers=AUTH).status_code == 204
+        assert client.delete(f"/sprites/jobs/{drawing['id']}", headers=AUTH).status_code == 204
+        for job_id in (drawing["id"], queued["id"]):
+            job = wait_job(client, job_id, timeout=10)
+            assert job["status"] == "error" and job["error"] == "cancelado"
+        assert time.time() - started < 8 and not marker.exists()
+        assert client.delete("/sprites/jobs/naoexiste", headers=AUTH).status_code == 404
+
+
+# --- poses dos estados (v1.12.0) ---------------------------------------------------------------
+
+#: Altura de cada pose na folha falsa (parado, trabalhando, esperando, dormindo, comemorando, erro).
+SHEET_HEIGHTS = (400, 380, 410, 250, 470, 400)
+
+
+def _figure(draw, cx: int, feet: int, height: int, color) -> None:
+    """Um boneco pintado: cabeça, corpo e pernas, de `height` px com os pés em `feet`."""
+    head = height // 4
+    draw.ellipse([cx - head // 2, feet - height, cx + head // 2, feet - height + head], fill=(232, 190, 150, 255))
+    draw.rectangle([cx - head // 2 - 10, feet - height + head, cx + head // 2 + 10, feet - height // 3], fill=color)
+    draw.rectangle([cx - 22, feet - height // 3, cx - 6, feet], fill=(200, 160, 120, 255))
+    draw.rectangle([cx + 6, feet - height // 3, cx + 22, feet], fill=(200, 160, 120, 255))
+
+
+def fake_pose_sheet(shift: int = 0, transparent: bool = False) -> bytes:
+    """O que o GPT devolve: a folha 3 × 2 de 1536 × 1024 em fundo magenta (ou transparente), uma
+    pose por casa. Com `shift`, cada pose sai deslocada na casa (o GPT nunca centra certinho)."""
+    img = Image.new("RGBA", (1536, 1024), (0, 0, 0, 0) if transparent else MAGENTA + (255,))
+    draw = ImageDraw.Draw(img)
+    for index, height in enumerate(SHEET_HEIGHTS):
+        row, col = divmod(index, 3)
+        _figure(draw, col * 512 + 256 + shift * (index % 2 * 2 - 1), row * 512 + 470, height, (40, 120 + index * 20, 60, 255))
+    # Poeira solta no canto de uma casa.
+    draw.rectangle([600, 30, 602, 32], fill=(10, 10, 10, 255))
+    img = img.filter(ImageFilter.GaussianBlur(1.5))
+    out = io.BytesIO()
+    img.save(out, format="PNG")
+    return out.getvalue()
+
+
+def current_sprite(height: int = 600, feet_x: int = 330) -> bytes:
+    """A sprite atual do agente: 640 × 640, transparente, a figura com `height` px e os pés em `feet_x`."""
+    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    _figure(ImageDraw.Draw(img), feet_x, SIZE - 1, height, (40, 140, 60, 255))
+    out = io.BytesIO()
+    img.save(out, format="PNG")
+    return out.getvalue()
+
+
+def _box(png: bytes):
+    alpha = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))[..., 3]
+    ys, xs = np.nonzero(alpha > 24)
+    feet = alpha[ys.max() - 20 : ys.max() + 1].astype(float).sum(axis=0)
+    return ys.min(), ys.max(), (feet * np.arange(len(feet))).sum() / feet.sum()
+
+
+def test_pose_sheet_becomes_one_pose_per_state_at_the_scale_of_the_current_sprite():
+    """Cada pose sai recortada num quadro do tamanho da sprite, na escala dela (a pose parada da
+    folha mede: aqui 400 px viram 600), com os pés no chão e no mesmo lugar dos da sprite atual."""
+    poses = pose_cells(fake_pose_sheet(shift=20), current_sprite(600, 330))
+    assert list(poses) == list(POSES)
+    scale = 600 / 400
+    for state, height in zip(POSES, SHEET_HEIGHTS[1:]):
+        img = Image.open(io.BytesIO(poses[state]))
+        assert img.size == (SIZE, SIZE) and img.mode == "RGBA"
+        top, bottom, feet = _box(poses[state])
+        expected = min(height * scale, SIZE * 0.97)
+        assert bottom >= SIZE - 3, state  # apoiada no chão
+        assert abs((bottom - top) - expected) <= 12, (state, bottom - top, expected)
+        assert abs(feet - 330) <= 4, (state, feet)  # não escorrega ao trocar de pose
+    # Comemorando (470 px na folha) passaria do quadro: só ela é reduzida, sem cortar a cabeça.
+    assert _box(poses["done"])[0] >= 0
+
+
+def test_pose_sheet_without_six_poses_is_refused():
+    img = Image.new("RGBA", (1536, 1024), (0, 0, 0, 0))
+    _figure(ImageDraw.Draw(img), 256, 470, 400, (40, 120, 60, 255))
+    out = io.BytesIO()
+    img.save(out, format="PNG")
+    with pytest.raises(ValueError, match="seis poses"):
+        pose_cells(out.getvalue(), current_sprite())
+
+
+def test_pose_prompt_asks_for_the_same_character_in_six_cells_in_order():
+    prompt = build_pose_prompt("Hermes", "Concierge da captura", "#5AC8FA", "dormindo sentado no escudo")
+    assert "POSE SHEET" in prompt and "3 columns by 2 rows" in prompt and "#FF00FF" in prompt
+    assert prompt.index("1. standing relaxed") < prompt.index("2. working") < prompt.index("6. something went wrong")
+    assert "Hermes (Concierge da captura)" in prompt and "#5AC8FA" in prompt
+    assert "dormindo sentado no escudo" in prompt and "poses.png" in prompt
+
+
+def _with_fake_pose_codex(tmp_path, monkeypatch, transparent: bool = False):
+    fixture = tmp_path / "folha.png"
+    fixture.write_bytes(fake_pose_sheet(transparent=transparent))
+    record = tmp_path / "codex-args.txt"
+    fake_codex(tmp_path / "bin", record, fixture, tmp_path / "codex-home")
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))
+    return record
+
+
+def test_agent_poses_are_painted_from_its_sprite_reviewed_and_follow_the_sprite(settings, accounts, tmp_path, monkeypatch):
+    """O GPT pinta a folha a partir da sprite atual (só ela vai anexada); o Pedro confere e usa;
+    as poses viram as do agente e saem quando a sprite muda (a mesma imagem de novo as mantém)."""
+    record = _with_fake_pose_codex(tmp_path, monkeypatch, transparent=True)
+    sprite = current_sprite()
+    with TestClient(create_app(settings, accounts=accounts, poll_codex=False, poll_ports=False)) as client:
+        agent = client.post("/agents", json={"name": "Hermes", "color": "#5AC8FA"}, headers=AUTH).json()
+        # Sem sprite não há de onde pintar as poses.
+        assert client.post(f"/agents/{agent['id']}/poses/jobs", json={}, headers=AUTH).status_code == 400
+        client.post(f"/agents/{agent['id']}/sprite", content=sprite, headers={**AUTH, "Content-Type": "image/png"})
+
+        job = wait_job(client, client.post(f"/agents/{agent['id']}/poses/jobs", json={"request": "sentado no escudo"}, headers=AUTH).json()["id"])
+        assert job["status"] == "done" and job["kind"] == "poses" and job["agent"] == agent["id"]
+        args = record.read_text(encoding="utf-8").splitlines()
+        folder = settings.home / "agentes" / "sprites" / "rascunhos" / job["id"]
+        assert [args[i + 1] for i, a in enumerate(args) if a == "-i"] == [str(folder / "atual.png")]
+        assert "POSE SHEET" in record.read_text(encoding="utf-8") and "sentado no escudo" in record.read_text(encoding="utf-8")
+        for state in POSES:
+            assert client.get(f"/sprites/jobs/{job['id']}/pose/{state}", params={"token": TOKEN}).status_code == 200
+        # A folha de poses não é rascunho de sprite: fica fora da galeria.
+        assert client.get("/sprites/jobs", params={"agent": agent["id"]}, headers=AUTH).json() == []
+
+        assert client.post(f"/agents/{agent['id']}/poses", json={"job": job["id"]}, headers=AUTH).status_code == 204
+        listed = next(a for a in client.get("/agents", headers=AUTH).json() if a["id"] == agent["id"])
+        assert listed["poses"] == list(POSES)
+        assert client.get(f"/agents/{agent['id']}/pose/working", params={"token": TOKEN}).status_code == 200
+        assert client.get(f"/agents/{agent['id']}/pose/idle", params={"token": TOKEN}).status_code == 404
+
+        # O aviso do `metis sprites` reenvia a mesma imagem: as poses ficam.
+        client.post(f"/agents/{agent['id']}/sprite", content=sprite, headers={**AUTH, "Content-Type": "image/png"})
+        assert next(a for a in client.get("/agents", headers=AUTH).json() if a["id"] == agent["id"])["poses"] == list(POSES)
+        # Outra sprite: as poses eram da anterior e saem; as da folha velha não valem mais.
+        client.post(f"/agents/{agent['id']}/sprite", content=current_sprite(560, 320), headers={**AUTH, "Content-Type": "image/png"})
+        assert next(a for a in client.get("/agents", headers=AUTH).json() if a["id"] == agent["id"])["poses"] == []
+        assert client.post(f"/agents/{agent['id']}/poses", json={"job": job["id"]}, headers=AUTH).status_code == 409
+
+        # Tirar as poses volta à sprite parada em todos os estados.
+        job = wait_job(client, client.post(f"/agents/{agent['id']}/poses/jobs", json={}, headers=AUTH).json()["id"])
+        client.post(f"/agents/{agent['id']}/poses", json={"job": job["id"]}, headers=AUTH)
+        assert client.delete(f"/agents/{agent['id']}/poses", headers=AUTH).status_code == 204
+        assert next(a for a in client.get("/agents", headers=AUTH).json() if a["id"] == agent["id"])["poses"] == []
+
+
+def test_paint_poses_paints_and_applies_the_poses_of_every_agent_with_a_sprite(settings, tmp_path, monkeypatch):
+    """`metis sprites poses`: um desenho por agente com sprite, e as poses já viram as dele."""
+    import shutil
+
+    from harness_core.agents import AgentStore
+
+    _with_fake_pose_codex(tmp_path, monkeypatch, transparent=True)
+    store = AgentStore(settings.home)
+    hermes = store.save({"name": "Hermes"})
+    store.save({"name": "Sem Sprite"})
+    store.set_sprite(hermes.id, current_sprite())
+    lines: list[str] = []
+    results = asyncio.run(paint_poses(settings.home, lambda: (shutil.which("codex"), dict(os.environ)), log=lines.append))
+    assert results == {hermes.id: "ok"}
+    assert store.get(hermes.id).poses == list(POSES)
+    assert any("poses prontas" in line for line in lines)

@@ -471,24 +471,31 @@ def _announce_sprites(home, agent_ids: list[str]) -> None:
 def _sprites_command(home, args) -> int:
     """`metis sprites repintar`: o GPT repinta, pelo Codex da conta ativa, a sprite de cada agente
     no estilo atual (o mesmo personagem, a partir da sprite antiga) e ela já vira a do agente. A
-    antiga fica guardada em agentes/sprites/pixel-art/. Um agente por vez (até 6 min cada)."""
+    antiga fica guardada em agentes/sprites/pixel-art/. Um agente por vez (até 6 min cada).
+    `metis sprites poses` (v1.12.0): o GPT pinta as poses dos estados de cada agente a partir da
+    sprite atual dele, e elas já viram as do agente (um desenho por agente)."""
     import asyncio
     import shutil
 
     from .sessions import clean_env
-    from .sprites import repaint
+    from .sprites import paint_poses, repaint
 
     def codex_env() -> tuple[str | None, dict[str, str]]:
         store = AccountStore(home)
         return shutil.which("codex"), {**clean_env(), **store.env("codex", store.active("codex"))}
 
-    results = asyncio.run(repaint(home, codex_env, args.agentes or None))
+    if args.acao == "poses":
+        results = asyncio.run(paint_poses(home, codex_env, args.agentes or None, args.pedido))
+        done, empty = "com poses novas", "nenhum agente com sprite para pintar as poses."
+    else:
+        results = asyncio.run(repaint(home, codex_env, args.agentes or None))
+        done, empty = "repintada(s)", "nenhum agente com sprite para repintar."
     if not results:
-        print("nenhum agente com sprite para repintar.")
+        print(empty)
         return 0
     failed = [agent for agent, status in results.items() if status != "ok"]
     _announce_sprites(home, [agent for agent, status in results.items() if status == "ok"])
-    print(f"{len(results) - len(failed)} de {len(results)} repintada(s)." + (f" Sem sucesso: {', '.join(failed)}." if failed else ""))
+    print(f"{len(results) - len(failed)} de {len(results)} {done}." + (f" Sem sucesso: {', '.join(failed)}." if failed else ""))
     return 1 if failed else 0
 
 
@@ -561,9 +568,10 @@ def main(argv: list[str] | None = None) -> int:
     agent.add_argument("--modelo", default="", help="modelo só desta sessão")
     agent.add_argument("--esforco", default="", choices=("", "low", "medium", "high", "xhigh"), help="esforço (só no Codex)")
     agent.add_argument("--titulo", default="", help="título da aba")
-    sprites = sub.add_parser("sprites", help="repinta as sprites dos agentes no estilo atual (arte pintada)")
-    sprites.add_argument("acao", choices=("repintar",))
+    sprites = sub.add_parser("sprites", help="repinta as sprites dos agentes no estilo atual ou pinta as poses dos estados")
+    sprites.add_argument("acao", choices=("repintar", "poses"))
     sprites.add_argument("agentes", nargs="*", help="ids dos agentes (padrão: todos que têm sprite)")
+    sprites.add_argument("--pedido", default="", help="poses: o que pedir a mais ao GPT nas poses")
     sub.add_parser("versao", help="a versão em uso e se há uma nova")
     upgrade = sub.add_parser("atualizar", help="instala a versão nova da MÊTIS neste terminal")
     upgrade.add_argument("versao", nargs="?", default="", help="ex.: v0.9.5 (padrão: a mais nova)")

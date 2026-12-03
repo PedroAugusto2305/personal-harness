@@ -143,7 +143,7 @@ export function spriteState(session: { status: string; exit_code: number | null 
 }
 
 export function AgentSprite({ agent, client, size = 32, state }: { agent: Agent; client: CoreClient | null; size?: number; state?: SpriteState }) {
-  const figure = <AgentFigure agent={agent} client={client} size={size} />;
+  const figure = <AgentFigure agent={agent} client={client} size={size} state={state} />;
   if (!state) return figure;
   return (
     <span className="sprite-anim" data-state={state} style={{ ["--s" as string]: `${size}px`, ["--d" as string]: breathOffset(agent.id) }} title={STATE_TITLE[state]}>
@@ -198,7 +198,28 @@ export function SpriteStrip({ url, frames, size, seconds = 1.6, crisp }: { url: 
   );
 }
 
-function AgentFigure({ agent, client, size }: { agent: Agent; client: CoreClient | null; size: number }) {
+/** v1.12.0: a pose pintada do estado, se o agente tem (parado é a própria sprite). */
+export function poseOf(agent: Agent, state?: SpriteState | null): SpriteState | null {
+  return state && state !== "idle" && agent.poses?.includes(state) ? state : null;
+}
+
+/** As poses já baixadas (a troca de estado não pisca em branco enquanto a imagem chega). */
+const preloaded = new Set<string>();
+
+function AgentFigure({ agent, client, size, state }: { agent: Agent; client: CoreClient | null; size: number; state?: SpriteState }) {
+  const poses = agent.sprite && client && state ? (agent.poses ?? []) : [];
+  const posesKey = poses.join(",");
+  useEffect(() => {
+    if (!client) return;
+    for (const pose of poses) {
+      const url = client.poseUrl(agent.id, pose, agent.updated_at);
+      if (preloaded.has(url)) continue;
+      preloaded.add(url);
+      new Image().src = url;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, agent.id, agent.updated_at, posesKey]);
+  const pose = poseOf(agent, state);
   if (agent.sprite && client && (agent.sprite_frames ?? 0) > 1) {
     return <SpriteStrip url={client.spriteUrl(agent.id, agent.updated_at, true)} frames={agent.sprite_frames!} size={size} />;
   }
@@ -206,7 +227,7 @@ function AgentFigure({ agent, client, size }: { agent: Agent; client: CoreClient
     return (
       <img
         className="sprite-img sprite-paint"
-        src={client.spriteUrl(agent.id, agent.updated_at)}
+        src={pose ? client.poseUrl(agent.id, pose, agent.updated_at) : client.spriteUrl(agent.id, agent.updated_at)}
         width={size}
         height={size}
         alt=""
@@ -271,7 +292,7 @@ const BUST_SHARE = 0.6;
  * palco todo, reduzida suave, e respira; a pixel art antiga e o busto usam a escala inteira. Mede o palco e a sprite e refaz a
  * conta quando a janela muda de tamanho ou de tela (outra densidade de pixels).
  */
-export function SpriteStage({ source, label, className }: { source: StageSource; label?: string; className?: string }) {
+export function SpriteStage({ source, label, className, state }: { source: StageSource; label?: string; className?: string; state?: SpriteState }) {
   const box = useRef<HTMLSpanElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0, dpr: typeof window === "undefined" ? 1 : window.devicePixelRatio || 1 });
   const still = source.kind === "image" ? source.still : null;
@@ -329,13 +350,21 @@ export function SpriteStage({ source, label, className }: { source: StageSource;
     } else {
       figure = (
         <img
-          className={painted ? "sprite-img sprite-paint breathing" : "pixel sprite-img"}
+          className={painted ? (state ? "sprite-img sprite-paint" : "sprite-img sprite-paint breathing") : "pixel sprite-img"}
           src={source.still}
           alt=""
           draggable={false}
           style={{ width: fit.size, height: fit.size, imageRendering: fit.pixelated ? "pixelated" : "auto" }}
         />
       );
+      // v1.12.0: o palco do estúdio mostra a pose com o movimento do estado, como na Casa.
+      if (painted && state) {
+        figure = (
+          <span className="sprite-anim" data-state={state} style={{ ["--s" as string]: `${Math.min(fit.size, 110)}px`, ["--d" as string]: "0s" }}>
+            {figure}
+          </span>
+        );
+      }
     }
   }
 

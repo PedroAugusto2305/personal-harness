@@ -17,6 +17,11 @@ Fluxo (docs/DESIGN.md, seção 4; estilo pintado na v1.11.0, pedido do Pedro):
    feita pela MÊTIS na tela.
 4. Os rascunhos ficam em ~/.harness/agentes/sprites/rascunhos/<trabalho>/ até alguém
    escolher um ("Usar esta").
+5. Poses dos estados (v1.12.0, pedido do Pedro): a partir da sprite atual do agente, o GPT pinta
+   numa imagem só uma folha 3 × 2 com o mesmo personagem parado, trabalhando, esperando você,
+   dormindo, comemorando e com erro (`build_pose_prompt`). A MÊTIS separa as seis casas, recorta
+   cada pose e a põe na escala da sprite atual, com os pés no mesmo lugar (`pose_cells`); a
+   pose parada só mede a escala. A Casa troca a pose conforme o estado.
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ from collections import deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from .agents import POSES
 from .codex_usage import end_codex
 
 #: Lado do quadrado da sprite final: nítida no palco da criação (até ~320 px de CSS em tela 2×)
@@ -59,8 +65,9 @@ STYLE = (
     f"Background: fully transparent; if the image tool cannot make it transparent, use one perfectly flat solid "
     f"{KEY_COLOR} magenta background, with no gradient, texture, vignette, floor, glow or shadow, and no magenta "
     "anywhere on the character. No text, no frame, no scenery, no shadow on the ground. "
-    "The character will stand at its desk in the MÊTIS office scene (a cozy Greco-Roman library: wood, marble, "
-    "gold, candlelight, seen from a slightly high three-quarter angle), so it must fit there: light coming from "
+    "The character will stand at its station in the Temple of Metis, the MÊTIS home scene (white and cream marble, "
+    "gold and bronze, Ionic columns, warm sunlight by day and braziers by night, seen from a slightly high "
+    "three-quarter angle), so it must fit there: light coming from "
     "the front-left, both feet visible and planted on the ground in a relaxed idle standing pose (still, not "
     "walking or attacking), nothing touching the ground besides the feet, and the held object close to the body."
 )
@@ -80,10 +87,11 @@ def model_image(home: Path | None = None) -> Path:
     return MODEL
 
 
-def build_prompt(request: str, name: str, description: str, color: str, editing: bool, restyle: bool = False) -> str:
+def build_prompt(request: str, name: str, description: str, color: str, editing: bool, restyle: bool = False, references: int = 0) -> str:
     """Instrução completa para o `codex exec`. O pedido do usuário vai no fim, como está.
     `editing`: a segunda imagem é a sprite atual (já pintada) e o pedido diz o que mudar.
-    `restyle`: a segunda imagem é a sprite antiga em pixel art, a ser repintada no estilo novo."""
+    `restyle`: a segunda imagem é a sprite antiga em pixel art, a ser repintada no estilo novo.
+    `references`: quantas imagens que o usuário anexou vêm depois dessas (v1.12.0)."""
     who = name.strip() or "a new agent"
     role = f", whose role is: {description.strip()}" if description.strip() else ""
     if restyle:
@@ -101,6 +109,15 @@ def build_prompt(request: str, name: str, description: str, color: str, editing:
         )
     else:
         task = "Create one new character sprite in the model's style for the character described below."
+    if references:
+        first = 3 if (editing or restyle) else 2
+        which = f"image {first}" if references == 1 else f"images {first} to {first + references - 1}"
+        task += (
+            f" The attached {which} {'is a reference' if references == 1 else 'are references'} sent by the user: "
+            f"take from {'it' if references == 1 else 'them'} only what the request asks (an outfit, a weapon, a hairstyle, "
+            "a color, a creature...), repainted in the model's style; never copy "
+            f"{'its' if references == 1 else 'their'} art style, background or framing."
+        )
     return "\n".join(
         [
             "Use the built-in image generation tool ($imagegen, GPT image generation) exactly once. "
@@ -219,6 +236,16 @@ def _matte(rgb, bg, fill: int = 96, band: int = 4):
     return color.astype("uint8"), (alpha * 255).round().astype("uint8")
 
 
+def _alpha(rgba):
+    """Cor e alfa do que o gerador pintou: a transparência dele ou, sem ela, o recorte do fundo liso."""
+    if rgba[..., 3].min() < 200:  # o gerador já deu a transparência
+        return rgba[..., :3], rgba[..., 3]
+    bg = _flat_background(rgba[..., :3])
+    if bg is None:
+        raise ValueError("o GPT pintou um cenário no fundo e não dá para recortar o personagem; tente de novo")
+    return _matte(rgba[..., :3], bg)
+
+
 def cutout(data: bytes, size: int = SIZE) -> bytes:
     """Imagem do gerador → PNG quadrado de `size` px com o personagem pintado, fundo
     transparente, centrado e apoiado no chão, sem perder a suavidade da pintura."""
@@ -227,15 +254,7 @@ def cutout(data: bytes, size: int = SIZE) -> bytes:
     import numpy as np
     from PIL import Image
 
-    src = _open(data)
-    rgba = np.asarray(src)
-    if rgba[..., 3].min() < 200:  # o gerador já deu a transparência
-        color, alpha = rgba[..., :3], rgba[..., 3]
-    else:
-        bg = _flat_background(rgba[..., :3])
-        if bg is None:
-            raise ValueError("o GPT pintou um cenário no fundo e não dá para recortar o personagem; tente de novo")
-        color, alpha = _matte(rgba[..., :3], bg)
+    color, alpha = _alpha(np.asarray(_open(data)))
     # Restos soltos de quase nada (poeira da borda) não contam para o recorte.
     solid = alpha > 24
     if not solid.any():
@@ -258,18 +277,51 @@ def cutout(data: bytes, size: int = SIZE) -> bytes:
     return out.getvalue()
 
 
-def old_sprite_reference(png: bytes, side: int = 768) -> bytes:
+def old_sprite_reference(png: bytes, side: int = 768, smooth: bool = False) -> bytes:
     """A sprite antiga (pixel art pequena) aumentada sem borrar, num fundo neutro, para o GPT ver
-    o personagem que vai repintar."""
+    o personagem que vai repintar. `smooth`: uma sprite já pintada (a atual de um agente, para
+    ajustar), aumentada suave."""
     import io
 
     from PIL import Image
 
     src = _open(png)
-    k = max(1, side // max(src.size))
-    big = src.resize((src.size[0] * k, src.size[1] * k), Image.Resampling.NEAREST)
+    if smooth:
+        k = side / max(src.size)
+        big = src.resize((max(1, round(src.size[0] * k)), max(1, round(src.size[1] * k))), Image.Resampling.LANCZOS)
+    else:
+        k = max(1, side // max(src.size))
+        big = src.resize((src.size[0] * k, src.size[1] * k), Image.Resampling.NEAREST)
     canvas = Image.new("RGBA", (max(side, big.size[0]), max(side, big.size[1])), (236, 232, 224, 255))
     canvas.alpha_composite(big, ((canvas.size[0] - big.size[0]) // 2, (canvas.size[1] - big.size[1]) // 2))
+    out = io.BytesIO()
+    canvas.convert("RGB").save(out, format="PNG")
+    return out.getvalue()
+
+
+#: Imagens de referência que o usuário pode anexar a um pedido, e o lado máximo de cada uma.
+MAX_REFERENCES = 3
+REFERENCE_SIDE = 1536
+
+
+def user_reference(data: bytes) -> bytes:
+    """Uma imagem que o usuário anexou como referência: vira PNG RGB, no máximo REFERENCE_SIDE px
+    de lado (fundo transparente vira o neutro das referências). ValueError se não for imagem."""
+    import io
+
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        src = Image.open(io.BytesIO(data))
+        src.load()
+    except (UnidentifiedImageError, OSError) as exc:
+        raise ValueError("a referência precisa ser uma imagem (PNG, JPEG, WebP…)") from exc
+    src = src.convert("RGBA")
+    k = min(1.0, REFERENCE_SIDE / max(src.size))
+    if k < 1:
+        src = src.resize((max(1, round(src.size[0] * k)), max(1, round(src.size[1] * k))), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", src.size, (236, 232, 224, 255))
+    canvas.alpha_composite(src)
     out = io.BytesIO()
     canvas.convert("RGB").save(out, format="PNG")
     return out.getvalue()
@@ -314,6 +366,173 @@ def pick_generated(candidates: list[Path], copy: Path | None, claimed: set[str])
     return free[-1] if free else None
 
 
+# --- poses dos estados (v1.12.0) ---------------------------------------------
+
+#: A folha de poses, 3 colunas × 2 linhas, nesta ordem (de cima, da esquerda para a direita). A
+#: primeira, parado, é a sprite de novo: só serve para medir a escala das outras.
+POSE_SHEET = ("idle", *POSES)
+POSE_COLS, POSE_ROWS = 3, 2
+POSE_FILE = "pose-{}.png"
+
+POSE_TEXT = {
+    "idle": "standing relaxed, exactly like the attached sprite (this pose only fixes the size)",
+    "working": "working hard and focused, busy with their object or craft (writing, calculating, forging, studying...), standing",
+    "waiting": "waiting for the user: looking at the viewer, one hand raised as if calling or asking a question, attentive face",
+    "sleeping": "asleep: sitting on the floor or leaning on their object, eyes closed, head tilted, peaceful",
+    "done": "celebrating a finished task: arms (or the object) raised high in victory, a big happy smile",
+    "error": "something went wrong: worried and frustrated, a hand on the forehead, the object lowered",
+}
+
+
+def build_pose_prompt(name: str, description: str, color: str, request: str = "") -> str:
+    """O pedido da folha de poses: o mesmo personagem da sprite anexada em seis poses, numa
+    grade 3 × 2 de casas iguais, cada pose dentro da sua casa, num fundo magenta liso."""
+    who = name.strip() or "the character"
+    about = f" ({description.strip()})" if description.strip() else ""
+    order = "\n".join(f"{index}. {POSE_TEXT[state]}" for index, state in enumerate(POSE_SHEET, start=1))
+    extra = f"\n\nWhat the user asked for the poses (follow it, without changing the layout above): {request.strip()}" if request.strip() else ""
+    return (
+        "Use the $imagegen skill (the GPT image generator) to paint ONE image. Do not write code to draw it. "
+        "Save the result as poses.png in the current folder.\n\n"
+        f"The attached image is the sprite of {who}{about}, a Greco-Roman character of MÊTIS, hand-painted 2D game art "
+        "in the style of League of Legends. Paint a POSE SHEET of this SAME character: one landscape 3:2 image (1536x1024) "
+        "divided in a grid of 3 columns by 2 rows, six cells of the same size, one full-body pose per cell, in this order "
+        "(top row from left to right, then bottom row from left to right):\n"
+        f"{order}\n\n"
+        "In every cell: the very same character as the attached sprite (same face, hair, body, outfit, armor, colors, "
+        f"object and proportions; the {color} accents stay), the same painterly style, the same three-quarter view and the "
+        "same size as in cell 1 (smaller only when sitting); the whole body from head to feet, never cut; centered in its "
+        "cell with a clear empty margin, never touching or crossing into another cell; feet on the same ground line near "
+        "the bottom of the cell.\n\n"
+        "Background: one flat, solid magenta (#FF00FF) for the whole sheet. No grid lines, no borders, no floor, no "
+        "shadows on the ground, no effects or particles, no text, no numbers, no letters, no labels, no watermark." + extra
+    )
+
+
+def _cuts(profile, parts: int) -> list[int]:
+    """Onde cortar a folha em `parts` faixas iguais: perto de cada divisão, a linha com menos
+    personagem (o vão entre duas poses). Uma pose que passou um pouco da casa não sai cortada."""
+    import numpy as np
+
+    n = len(profile)
+    reach = max(1, n // (parts * 4))
+    cuts = [0]
+    for k in range(1, parts):
+        mid = n * k // parts
+        lo, hi = max(1, mid - reach), min(n - 1, mid + reach)
+        # Empate entre linhas vazias: a mais perto da divisão.
+        score = profile[lo:hi].astype(float) + np.abs(np.arange(lo, hi) - mid) / reach * 0.5
+        cuts.append(lo + int(np.argmin(score)))
+    cuts.append(n)
+    return cuts
+
+
+def _main_figure(solid):
+    """Só o personagem da casa: tira o que entra pela borda dela (um pedaço da pose vizinha) e a
+    poeira. As partes soltas do próprio personagem (um objeto que ele segura afastado) ficam."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    h, w = solid.shape
+    f = 4  # os componentes são achados numa versão 4× menor (rápido e liga o que quase encosta)
+    ph, pw = -(-h // f) * f, -(-w // f) * f
+    padded = np.zeros((ph, pw), bool)
+    padded[:h, :w] = solid
+    small = padded.reshape(ph // f, f, pw // f, f).any(axis=(1, 3))
+    # .copy(): a imagem feita do array divide a memória com ele, e o preenchimento não escreve nela.
+    marks = Image.fromarray(np.where(small, 255, 0).astype("uint8"), "L").copy()
+    count = 0
+    while count < 250:
+        free = np.argwhere(np.asarray(marks) == 255)
+        if not len(free):
+            break
+        count += 1
+        ImageDraw.floodfill(marks, (int(free[0][1]), int(free[0][0])), count)
+    labels = np.asarray(marks).astype(int)
+    labels[labels == 255] = 0  # passou de 250 pedaços: o resto é poeira
+    if not count:
+        return solid
+    sizes = np.bincount(labels.ravel(), minlength=count + 1)
+    sizes[0] = 0
+    main = int(np.argmax(sizes))
+    edge = set(np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]).tolist())) - {0}
+    keep = np.zeros(count + 1, bool)
+    for label in range(1, count + 1):
+        keep[label] = label == main or (sizes[label] >= sizes[main] * 0.015 and label not in edge)
+    big = np.repeat(np.repeat(keep[labels], f, axis=0), f, axis=1)[:h, :w]
+    return solid & big
+
+
+def _feet_x(alpha) -> float:
+    """O meio dos pés: a média horizontal do alfa no décimo de baixo da figura."""
+    import numpy as np
+
+    rows = max(1, alpha.shape[0] // 10)
+    foot = alpha[-rows:].astype(float).sum(axis=0)
+    total = foot.sum()
+    return float((foot * np.arange(len(foot))).sum() / total) if total else alpha.shape[1] / 2
+
+
+def _sprite_metrics(png: bytes, size: int) -> tuple[float, float]:
+    """A altura da figura e o meio dos pés na sprite atual, em px de um quadro de `size`."""
+    import numpy as np
+
+    img = _open(png)
+    alpha = np.asarray(img)[..., 3]
+    scale = size / max(img.size)
+    ys, xs = np.nonzero(alpha > 24)
+    if not len(ys):
+        return size * (1 - HEADROOM), size / 2
+    top, bottom, left, right = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    return (bottom - top) * scale, (left + _feet_x(alpha[top:bottom, left:right])) * scale
+
+
+def pose_cells(sheet: bytes, current: bytes, size: int = SIZE) -> dict[str, bytes]:
+    """Folha de poses do gerador → um PNG de `size` px por estado (sem o parado). Cada pose sai
+    recortada, na escala da sprite atual (a pose parada da folha mede quanto aumentar ou reduzir)
+    e com o meio dos pés onde estão os da sprite atual: trocar de pose não faz o personagem
+    crescer nem escorregar. Uma pose maior que o quadro (os braços para cima) é reduzida só ela."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    color, alpha = _alpha(np.asarray(_open(sheet)))
+    solid = alpha > 24
+    rows = _cuts(solid.sum(axis=1), POSE_ROWS)
+    figures = []
+    for r in range(POSE_ROWS):
+        y0, y1 = rows[r], rows[r + 1]
+        cols = _cuts(solid[y0:y1].sum(axis=0), POSE_COLS)
+        for c in range(POSE_COLS):
+            x0, x1 = cols[c], cols[c + 1]
+            mask = _main_figure(solid[y0:y1, x0:x1])
+            if mask.sum() < (y1 - y0) * (x1 - x0) * 0.01:
+                raise ValueError("o GPT não pintou as seis poses separadas; tente de novo")
+            ys, xs = np.nonzero(mask)
+            top, bottom, left, right = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+            cell_alpha = np.where(mask, alpha[y0:y1, x0:x1], 0)[top:bottom, left:right]
+            figures.append((color[y0:y1, x0:x1][top:bottom, left:right], cell_alpha))
+    height, feet = _sprite_metrics(current, size)
+    scale = height / figures[0][1].shape[0]
+    out: dict[str, bytes] = {}
+    for state, (rgb, a) in zip(POSE_SHEET, figures):
+        if state == "idle":
+            continue
+        fh, fw = a.shape
+        s = min(scale, size * (1 - HEADROOM) / fh, size / fw)
+        nw, nh = max(1, round(fw * s)), max(1, round(fh * s))
+        figure = Image.fromarray(np.dstack([rgb, a]).astype("uint8"), "RGBA")
+        figure = figure.convert("RGBa").resize((nw, nh), Image.Resampling.LANCZOS).convert("RGBA")
+        x = min(max(round(feet - _feet_x(a) * s), 0), size - nw)
+        canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        canvas.paste(figure, (x, size - nh))
+        buffer = io.BytesIO()
+        canvas.save(buffer, format="PNG", optimize=True)
+        out[state] = buffer.getvalue()
+    return out
+
+
 # --- trabalhos ---------------------------------------------------------------
 
 
@@ -332,6 +551,18 @@ class SpriteJob:
     note: str = ""
     created_at: float = field(default_factory=time.time)
     finished_at: float | None = None
+    #: v1.12.0: o agente do rascunho (para a galeria dele), se o pedido saiu do editor de um agente.
+    agent: str | None = None
+    #: O nome do personagem no pedido (os rascunhos de antes da v1.12.0 só têm o nome).
+    name: str = ""
+    #: Ajuste da sprite atual do agente (a imagem dele foi junto como a anterior).
+    from_agent: bool = False
+    #: Quantas imagens de referência o usuário anexou.
+    refs: int = 0
+    #: Quando o GPT começou de fato (os pedidos esperam a vez, um de cada vez); None = na fila.
+    started_at: float | None = None
+    #: "sprite" (um rascunho de sprite) ou "poses" (a folha de poses dos estados de um agente).
+    kind: str = "sprite"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -349,6 +580,65 @@ class SpriteStudio:
         # Um pedido de cada vez: a pasta de imagens do Codex é uma só, e dois juntos trocariam as imagens.
         self._turn: asyncio.Lock | None = None
         self._claimed: set[str] = set()
+        self._running: dict[str, asyncio.Task] = {}
+        self._load()
+
+    def _load(self) -> None:
+        """v1.12.0: os rascunhos prontos de antes (o núcleo reiniciou) voltam para a galeria: cada
+        pasta com o pedido e a sprite pintada vira um trabalho pronto, do mais velho ao mais novo."""
+        if not self.dir.is_dir():
+            return
+        found: list[SpriteJob] = []
+        for folder in self.dir.iterdir():
+            sprite, asked = folder / SPRITE_FILE, folder / "pedido.json"
+            if not (folder.name.isalnum() and sprite.is_file() and asked.is_file()):
+                continue
+            try:
+                data = json.loads(asked.read_text(encoding="utf-8"))
+                reply = folder / "resposta.txt"
+                done = sprite.stat().st_mtime
+                found.append(
+                    SpriteJob(
+                        id=folder.name,
+                        prompt=str(data.get("prompt") or ""),
+                        base=data.get("base") or None,
+                        status="done",
+                        restyle=bool(data.get("restyle")),
+                        note=reply.read_text(encoding="utf-8").strip()[:300] if reply.is_file() else "",
+                        created_at=float(data.get("created_at") or asked.stat().st_mtime),
+                        finished_at=done,
+                        agent=data.get("agent") or None,
+                        name=str(data.get("name") or ""),
+                        from_agent=bool(data.get("from_agent")),
+                        refs=int(data.get("refs") or 0),
+                        started_at=float(data.get("created_at") or asked.stat().st_mtime),
+                    )
+                )
+            except (OSError, ValueError, TypeError):
+                continue
+        for job in sorted(found, key=lambda j: j.created_at)[-(self._order.maxlen or 200) :]:
+            self.jobs[job.id] = job
+            self._order.append(job.id)
+
+    def history(self, agent: str | None = None, name: str = "") -> list[SpriteJob]:
+        """Os rascunhos de um agente, do mais novo ao mais velho: os que levam o id dele e os de
+        antes da v1.12.0 (sem id) com o mesmo nome."""
+        name = name.strip().casefold()
+        out = []
+        for job in self.jobs.values():
+            if job.status == "error" or job.kind != "sprite":
+                continue
+            if (agent and job.agent == agent) or (name and not job.agent and job.name.strip().casefold() == name):
+                out.append(job)
+        return sorted(out, key=lambda j: j.created_at, reverse=True)
+
+    def cancel(self, job_id: str) -> bool:
+        """Para um pedido em andamento ou na fila (o Codex sai junto). False se já tinha acabado."""
+        task = self._running.get(job_id)
+        if task is None or task.done():
+            return False
+        task.cancel()
+        return True
 
     def job_dir(self, job_id: str) -> Path:
         if not job_id or not job_id.isalnum():
@@ -364,36 +654,116 @@ class SpriteStudio:
         path = self.job_dir(job_id) / SPRITE_FILE
         return path if job and job.status == "done" and path.is_file() else None
 
-    def start(self, prompt: str, name: str, description: str, color: str, base: str | None, on_change, old_sprite: bytes | None = None) -> SpriteJob:
-        """Um pedido de sprite. `base`: o rascunho a ajustar. `old_sprite`: a sprite antiga (pixel
-        art) de um agente, para repintar o mesmo personagem no estilo novo."""
-        if base and not self.image(base):
-            raise KeyError(base)
-        job = SpriteJob(id=uuid.uuid4().hex[:12], prompt=prompt.strip(), base=base, restyle=old_sprite is not None)
+    def pose_image(self, job_id: str, state: str) -> Path | None:
+        """Uma pose de uma folha de poses pronta (v1.12.0)."""
+        job = self.jobs.get(job_id)
+        if job is None or job.kind != "poses" or job.status != "done" or state not in POSES:
+            return None
+        path = self.job_dir(job_id) / POSE_FILE.format(state)
+        return path if path.is_file() else None
+
+    def start_poses(self, agent: str, name: str, description: str, color: str, current: bytes, on_change, request: str = "") -> SpriteJob:
+        """v1.12.0: as poses dos estados de um agente, pintadas a partir da sprite atual dele (um
+        desenho só: a folha 3 × 2). `request`: o que o Pedro quiser a mais nas poses."""
+        job = SpriteJob(id=uuid.uuid4().hex[:12], prompt=request.strip(), base=None, agent=agent, name=name.strip(), kind="poses")
         self.jobs[job.id] = job
         self._order.append(job.id)
-        if old_sprite is not None:
-            folder = self.job_dir(job.id)
+        folder = self.job_dir(job.id)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "atual.png").write_bytes(old_sprite_reference(current, side=1024, smooth=True))
+        # A sprite de que as poses saíram: mede a escala e diz se elas ainda valem para o agente.
+        (folder / "sprite-atual.png").write_bytes(current)
+        self._launch(job, name, description, color, on_change)
+        return job
+
+    def poses_source(self, job_id: str) -> bytes | None:
+        path = self.job_dir(job_id) / "sprite-atual.png"
+        return path.read_bytes() if path.is_file() else None
+
+    def start(
+        self,
+        prompt: str,
+        name: str,
+        description: str,
+        color: str,
+        base: str | None,
+        on_change,
+        old_sprite: bytes | None = None,
+        *,
+        agent: str | None = None,
+        current: bytes | None = None,
+        references: list[bytes] | tuple[bytes, ...] = (),
+    ) -> SpriteJob:
+        """Um pedido de sprite. `base`: o rascunho a ajustar. `old_sprite`: a sprite antiga (pixel
+        art) de um agente, para repintar o mesmo personagem no estilo novo. `current`: a sprite
+        atual do agente (já pintada), para ajustá-la. `references`: imagens que o usuário anexou
+        (já convertidas por `user_reference`). `agent`: de quem é o rascunho, para a galeria."""
+        if base and not self.image(base):
+            raise KeyError(base)
+        if len(references) > MAX_REFERENCES:
+            raise ValueError(f"no máximo {MAX_REFERENCES} imagens de referência")
+        job = SpriteJob(
+            id=uuid.uuid4().hex[:12],
+            prompt=prompt.strip(),
+            base=base,
+            restyle=old_sprite is not None,
+            agent=agent,
+            name=name.strip(),
+            from_agent=current is not None and not base and old_sprite is None,
+            refs=len(references),
+        )
+        self.jobs[job.id] = job
+        self._order.append(job.id)
+        folder = self.job_dir(job.id)
+        if old_sprite is not None or job.from_agent or references:
             folder.mkdir(parents=True, exist_ok=True)
+        if old_sprite is not None:
             (folder / "antiga.png").write_bytes(old_sprite_reference(old_sprite))
+        elif job.from_agent:
+            (folder / "atual.png").write_bytes(old_sprite_reference(current, side=1024, smooth=True))
+        for index, data in enumerate(references, start=1):
+            (folder / f"referencia-{index}.png").write_bytes(data)
+        self._launch(job, name, description, color, on_change)
+        return job
+
+    def _launch(self, job: SpriteJob, name: str, description: str, color: str, on_change) -> None:
         task = asyncio.create_task(self._run(job, name, description, color, on_change))
         self._tasks.add(task)
+        self._running[job.id] = task
         task.add_done_callback(self._tasks.discard)
-        return job
+        task.add_done_callback(lambda _t, key=job.id: self._running.pop(key, None))
 
     async def _run(self, job: SpriteJob, name: str, description: str, color: str, on_change) -> None:
         folder = self.job_dir(job.id)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "pedido.json").write_text(
-            json.dumps({"prompt": job.prompt, "base": job.base, "restyle": job.restyle, "name": name, "color": color}, ensure_ascii=False),
+            json.dumps(
+                {
+                    "prompt": job.prompt,
+                    "base": job.base,
+                    "restyle": job.restyle,
+                    "name": name,
+                    "color": color,
+                    "agent": job.agent,
+                    "from_agent": job.from_agent,
+                    "refs": job.refs,
+                    "kind": job.kind,
+                    "created_at": job.created_at,
+                },
+                ensure_ascii=False,
+            ),
             encoding="utf-8",
         )
         if self._turn is None:
             self._turn = asyncio.Lock()
         try:
             async with self._turn:
+                job.started_at = time.time()
+                on_change(job)
                 await self._draw(job, folder, name, description, color)
             job.status = "done"
+        except asyncio.CancelledError:
+            job.status, job.error = "error", "cancelado"
         except Exception as exc:  # qualquer falha vira mensagem no chat
             job.status, job.error = "error", str(exc)
         finally:
@@ -419,15 +789,28 @@ class SpriteStudio:
             "-o",
             str(folder / "resposta.txt"),
         ]
-        # O modelo vai sempre; no ajuste, a sprite anterior vai em segundo (a recortada, com o
-        # personagem inteiro); na repintura, a sprite antiga aumentada.
-        args += ["-i", str(model_image(self.home))]
-        if job.restyle:
-            args += ["-i", str(folder / "antiga.png")]
-        elif job.base:
-            args += ["-i", str(self.job_dir(job.base) / "original.png")]
+        if job.kind == "poses":
+            # As poses: só a sprite atual vai, e ela mesma dá o estilo.
+            args += ["-i", str(folder / "atual.png")]
+            prompt = build_pose_prompt(name, description, color, job.prompt)
+            drawn = folder / "poses.png"
+        else:
+            # O modelo vai sempre; no ajuste, a sprite anterior vai em segundo (a recortada, com o
+            # personagem inteiro); na repintura, a sprite antiga aumentada.
+            args += ["-i", str(model_image(self.home))]
+            if job.restyle:
+                args += ["-i", str(folder / "antiga.png")]
+            elif job.base:
+                args += ["-i", str(self.job_dir(job.base) / "original.png")]
+            elif job.from_agent:
+                args += ["-i", str(folder / "atual.png")]
+            for index in range(1, job.refs + 1):
+                args += ["-i", str(folder / f"referencia-{index}.png")]
+            editing = bool(job.base) or job.from_agent
+            prompt = build_prompt(job.prompt, name, description, color, editing=editing, restyle=job.restyle, references=job.refs)
+            drawn = folder / "sprite.png"
         # "--": as imagens aceitam vários valores, e o pedido não pode virar mais uma.
-        args += ["--", build_prompt(job.prompt, name, description, color, editing=bool(job.base), restyle=job.restyle)]
+        args += ["--", prompt]
         proc = await asyncio.create_subprocess_exec(
             *args,
             stdin=asyncio.subprocess.DEVNULL,
@@ -441,11 +824,15 @@ class SpriteStudio:
         except TimeoutError:
             await end_codex(proc, grace=0)
             raise RuntimeError("o Codex demorou mais de 6 minutos") from None
+        except asyncio.CancelledError:
+            # Cancelado na tela: o Codex sai junto, e a imagem dele (se saiu) não vira rascunho.
+            await end_codex(proc, grace=0)
+            raise
         # Só vale a imagem que saiu do gerador do GPT (a original em alta, guardada pelo Codex):
         # um sprite.png sem ela foi desenhado por código e não segue o modelo.
         codex_home = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
-        produced = pick_generated(generated_since(codex_home, started - 1), folder / "sprite.png", self._claimed) or folder / "nao-gerada.png"
-        if not produced.is_file() and (folder / "sprite.png").is_file():
+        produced = pick_generated(generated_since(codex_home, started - 1), drawn, self._claimed) or folder / "nao-gerada.png"
+        if not produced.is_file() and drawn.is_file():
             raise RuntimeError("o Codex não usou o gerador de imagens do GPT (a imagem foi feita de outro jeito); tente de novo")
         if not produced.is_file():
             reply = folder / "resposta.txt"
@@ -456,8 +843,13 @@ class SpriteStudio:
         self._claimed.add(str(produced))
         raw = produced.read_bytes()
         (folder / "original.png").write_bytes(raw)
-        # Sem pixelização: só tira o fundo e enquadra o personagem pintado.
-        (folder / SPRITE_FILE).write_bytes(await asyncio.to_thread(cutout, raw))
+        if job.kind == "poses":
+            cells = await asyncio.to_thread(pose_cells, raw, (folder / "sprite-atual.png").read_bytes())
+            for state, data in cells.items():
+                (folder / POSE_FILE.format(state)).write_bytes(data)
+        else:
+            # Sem pixelização: só tira o fundo e enquadra o personagem pintado.
+            (folder / SPRITE_FILE).write_bytes(await asyncio.to_thread(cutout, raw))
         reply = folder / "resposta.txt"
         job.note = reply.read_text(encoding="utf-8").strip()[:300] if reply.is_file() else ""
 
@@ -488,8 +880,9 @@ async def repaint(home: Path, codex_env, agent_ids: list[str] | None = None, log
             agent.description,
             agent.color,
             None,
-            lambda _job: done.set(),
+            lambda job: done.set() if job.status != "running" else None,
             old_sprite=old.read_bytes(),
+            agent=agent.id,
         )
         await done.wait()
         if job.status != "done":
@@ -505,4 +898,35 @@ async def repaint(home: Path, codex_env, agent_ids: list[str] | None = None, log
         store.set_sprite(agent.id, (studio.job_dir(job.id) / SPRITE_FILE).read_bytes())
         results[agent.id] = "ok"
         log(f"{agent.name}: pronta (rascunho {job.id})")
+    return results
+
+
+async def paint_poses(home: Path, codex_env, agent_ids: list[str] | None = None, request: str = "", log=print) -> dict[str, str]:
+    """v1.12.0: pinta e aplica as poses dos estados dos agentes (todos com sprite, ou só
+    `agent_ids`), a partir da sprite atual de cada um. Um desenho por agente, um por vez."""
+    from .agents import AgentStore
+
+    store = AgentStore(home)
+    studio = SpriteStudio(home, codex_env)
+    results: dict[str, str] = {}
+    for agent in (store.get(item["id"]) for item in store.list()):
+        if agent_ids and agent.id not in agent_ids:
+            continue
+        current = store.sprite_path(agent.id)
+        if current is None:
+            continue
+        log(f"{agent.name}: pintando as poses…")
+        done = asyncio.Event()
+        job = studio.start_poses(
+            agent.id, agent.name, agent.description, agent.color, current.read_bytes(),
+            lambda job: done.set() if job.status != "running" else None, request,
+        )
+        await done.wait()
+        if job.status != "done":
+            results[agent.id] = job.error or "falhou"
+            log(f"{agent.name}: não deu ({results[agent.id]})")
+            continue
+        store.set_poses(agent.id, {state: studio.pose_image(job.id, state).read_bytes() for state in POSES})
+        results[agent.id] = "ok"
+        log(f"{agent.name}: poses prontas (folha {job.id})")
     return results

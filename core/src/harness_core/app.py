@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import os
 import json
@@ -60,7 +61,8 @@ from .roadmap import ROLES, RoadmapError, Roadmaps, agent_prompt, objective_of
 from .task_log import TaskLog, TaskLogError
 from .clickup_rest import ClickupBoard, ClickupError
 from .vault import Vault, VaultError, link_target, split_frontmatter, write_atomic
-from .sprites import SpriteStudio, model_image
+from .agents import POSES
+from .sprites import MAX_REFERENCES, SpriteStudio, model_image, user_reference
 from .attachments import MAX_ATTACHMENT_BYTES, save_attachment
 from . import attachments as anexos, modelos  # v1.7.0: a barra com modelo, força e prévia dos anexos
 from .config import DEFAULT_PORT as metis_profiles_port, Settings, load_settings
@@ -260,10 +262,22 @@ class SpriteRequest(BaseModel):
     description: str = ""
     color: str = "#82a0ff"
     base: str | None = None
+    #: v1.12.0: o agente do editor (a galeria de rascunhos dele) e, com `from_agent`, ajustar a
+    #: sprite atual dele em vez de desenhar do zero.
+    agent: str | None = Field(default=None, pattern="^[a-z0-9-]{1,64}$")
+    from_agent: bool = False
+    #: Imagens de referência anexadas (base64, com ou sem o prefixo data:), até 3, 8 MB cada.
+    references: list[str] = Field(default_factory=list, max_length=MAX_REFERENCES)
 
 
 class SpriteChoice(BaseModel):
     job: str = Field(pattern="^[a-z0-9]{1,32}$")
+
+
+class PosesRequest(BaseModel):
+    """v1.12.0: o que o Pedro quiser a mais nas poses ("dormindo sentado no escudo")."""
+
+    request: str = Field(default="", max_length=600)
 
 
 class OpenTarget(BaseModel):
@@ -4653,11 +4667,49 @@ def create_app(
 
     @app.post("/sprites/jobs", dependencies=[Depends(require_token)], status_code=202)
     async def start_sprite(body: SpriteRequest) -> dict:
+        current = None
+        if body.from_agent and not body.base:
+            try:
+                path = agents.sprite_path(body.agent or "")
+            except AgentError as exc:
+                raise fail(exc, 404) from exc
+            if path is None:
+                raise HTTPException(status_code=400, detail="o agente ainda não tem sprite para ajustar")
+            current = path.read_bytes()
+        references = []
+        for raw in body.references:
+            try:
+                data = base64.b64decode(raw.split(",", 1)[1] if raw.startswith("data:") else raw, validate=True)
+            except (ValueError, IndexError) as exc:
+                raise HTTPException(status_code=400, detail="referência ilegível") from exc
+            if len(data) > 8 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="referência grande demais (máximo 8 MB)")
+            try:
+                references.append(await asyncio.to_thread(user_reference, data))
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         try:
-            job = studio.start(body.prompt, body.name, body.description, body.color, body.base, sprite_changed)
+            job = studio.start(
+                body.prompt, body.name, body.description, body.color, body.base, sprite_changed,
+                agent=body.agent, current=current, references=references,
+            )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="rascunho anterior não encontrado") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         return job.to_dict()
+
+    @app.get("/sprites/jobs", dependencies=[Depends(require_token)])
+    def sprite_history(agent: str | None = None, name: str = "") -> list[dict]:
+        """v1.12.0: os rascunhos de um agente (pelo id ou, nos de antes, pelo nome), do mais novo ao mais velho."""
+        return [job.to_dict() for job in studio.history(agent, name)][:60]
+
+    @app.delete("/sprites/jobs/{job_id}", dependencies=[Depends(require_token)], status_code=204)
+    def cancel_sprite(job_id: str) -> None:
+        """v1.12.0: para um pedido em andamento ou na fila."""
+        if job_id not in studio.jobs:
+            raise HTTPException(status_code=404, detail="trabalho desconhecido")
+        studio.cancel(job_id)
 
     @app.get("/sprites/jobs/{job_id}", dependencies=[Depends(require_token)])
     def sprite_job(job_id: str) -> dict:
@@ -4692,6 +4744,67 @@ def create_app(
         except AgentError as exc:
             raise fail(exc, 404) from exc
         agents_changed()
+
+    # --- poses dos estados (v1.12.0) ------------------------------------------------------
+
+    @app.post("/agents/{agent_id}/poses/jobs", dependencies=[Depends(require_token)], status_code=202)
+    async def start_poses(agent_id: str, body: PosesRequest) -> dict:
+        """O GPT pinta as poses dos estados a partir da sprite atual do agente (um desenho)."""
+        try:
+            agent = agents.get(agent_id)
+            path = agents.sprite_path(agent_id)
+        except AgentError as exc:
+            raise fail(exc, 404) from exc
+        if path is None:
+            raise HTTPException(status_code=400, detail="o agente ainda não tem sprite: as poses saem dela")
+        job = studio.start_poses(agent.id, agent.name, agent.description, agent.color, path.read_bytes(), sprite_changed, body.request)
+        return job.to_dict()
+
+    @app.get("/sprites/jobs/{job_id}/pose/{state}", dependencies=[Depends(require_token_or_query)])
+    def sprite_job_pose(job_id: str, state: str) -> FileResponse:
+        try:
+            path = studio.pose_image(job_id, state)
+        except KeyError:
+            path = None
+        if path is None:
+            raise HTTPException(status_code=404, detail="pose ainda não pronta")
+        return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    @app.post("/agents/{agent_id}/poses", dependencies=[Depends(require_token)], status_code=204)
+    def use_poses(agent_id: str, body: SpriteChoice) -> None:
+        """As poses de uma folha pronta viram as do agente, se ainda são da sprite dele."""
+        files = {state: studio.pose_image(body.job, state) for state in POSES}
+        if any(path is None for path in files.values()):
+            raise HTTPException(status_code=404, detail="poses ainda não prontas")
+        try:
+            current = agents.sprite_path(agent_id)
+        except AgentError as exc:
+            raise fail(exc, 404) from exc
+        if current is None or current.read_bytes() != studio.poses_source(body.job):
+            raise HTTPException(status_code=409, detail="a sprite do agente mudou depois dessas poses: pinte de novo")
+        try:
+            agents.set_poses(agent_id, {state: path.read_bytes() for state, path in files.items()})
+        except AgentError as exc:
+            raise fail(exc) from exc
+        agents_changed()
+
+    @app.delete("/agents/{agent_id}/poses", dependencies=[Depends(require_token)], status_code=204)
+    def clear_poses(agent_id: str) -> None:
+        try:
+            agents.clear_poses(agent_id)
+        except AgentError as exc:
+            raise fail(exc, 404) from exc
+        agents_changed()
+
+    @app.get("/agents/{agent_id}/pose/{state}", dependencies=[Depends(require_token_or_query)])
+    def get_pose(agent_id: str, state: str) -> FileResponse:
+        try:
+            path = agents.pose_path(agent_id, state)
+        except AgentError as exc:
+            raise fail(exc, 404) from exc
+        if path is None:
+            raise HTTPException(status_code=404, detail="agente sem essa pose")
+        return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     # --- hooks do Claude Code ----------------------------------------------
 

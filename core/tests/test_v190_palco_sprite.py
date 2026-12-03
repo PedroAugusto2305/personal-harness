@@ -16,10 +16,12 @@ def read(rel: str) -> str:
 def test_editor_and_chat_use_the_stage():
     agents = read("components/Agents.tsx")
     chat = read("components/SpriteChat.tsx")
-    assert '<SpriteStage className="ae-hero-figure"' in agents
+    # v1.12.0: o palco grande mora no estúdio da sprite (SpriteChat), ao lado do formulário.
+    assert '<SpriteStage className="ae-hero-figure"' in chat
+    assert "<SpriteChat" in agents and "current={stage}" in agents
     # Nada de tamanho fixo no palco: a figura sai da medida do palco.
-    assert "size={120}" not in agents
-    assert '<SpriteStage\n                    className="sprite-preview"' in chat
+    assert "size={120}" not in agents and "size={120}" not in chat
+    assert '<SpriteStage className="sprite-preview"' in chat
     # A sprite escolhida guarda o trabalho inteiro, para o palco animar os quadros dela.
     assert "useState<SpriteJob | null>" in agents
     assert "chosenSprite.id" in agents

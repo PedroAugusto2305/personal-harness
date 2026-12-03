@@ -5,7 +5,7 @@ import type { CoreClient } from "../lib/core";
 import { shortPath } from "../lib/format";
 import { TIPO_LABEL, tipoOf } from "../lib/agentType";
 import type { Accounts, Agent, AgentDraft, AgentEvent, ConnectorAccount, Session, SpriteJob } from "../types";
-import { SpriteStage, agentStageSource, type StageSource } from "./AgentSprite";
+import { agentStageSource, type StageSource } from "./AgentSprite";
 import { AgentsRoom } from "./AgentsRoom";
 import { SpriteChat } from "./SpriteChat";
 import { Select } from "../ui/Select";
@@ -536,58 +536,53 @@ function AgentEditor({ client, agents, accounts, run, onLaunch, onTest, connecto
         )}
       </div>
 
-      <aside className="ae-side" aria-label="Sprite do agente">
-        <span className="ae-label">Sprite</span>
-        <div className="ae-hero" style={{ ["--glow" as string]: draft.color }}>
-          <span className="ae-hero-glow" aria-hidden="true" />
-          <span className="ae-hero-floor" aria-hidden="true" />
-          <SpriteStage className="ae-hero-figure" source={stage} label={`Sprite de ${draft.name.trim() || "o agente novo"}`} />
-        </div>
-        {!current && (
-          <p className="small ae-note">
-            {chosenSprite ? "Sprite escolhida: entra quando você criar o agente." : "Sem sprite escolhida, fica o busto padrão na cor do agente."}
-          </p>
-        )}
-        {current && (
-          <div className="form-buttons">
-            <button type="button" className="pill" onClick={() => spriteInput.current?.click()}>
-              <Icon d={ICON.download} size={13} />
-              Enviar PNG
-            </button>
-            {current.sprite && (
-              <button type="button" className="pill ghost" onClick={() => run((c) => c.clearSprite(current.id))}>
-                Usar a padrão
+      <SpriteChat
+        key={selectedId}
+        client={client}
+        agent={current}
+        name={draft.name}
+        description={draft.description}
+        color={draft.color}
+        current={stage}
+        chosen={chosenSprite?.id ?? null}
+        onUse={(job) => void applySprite(job)}
+        tools={
+          current ? (
+            <span className="form-buttons">
+              <button type="button" className="pill" onClick={() => spriteInput.current?.click()}>
+                <Icon d={ICON.download} size={13} />
+                Enviar PNG
               </button>
-            )}
-            <input
-              ref={spriteInput}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (!file) return;
-                try {
-                  const png = await toPng(file);
-                  await run((c) => c.setSprite(current.id, png));
-                } catch (cause) {
-                  setNotice(cause instanceof Error ? cause.message : String(cause));
-                }
-              }}
-            />
-          </div>
-        )}
-        <SpriteChat
-          key={selectedId}
-          client={client}
-          name={draft.name}
-          description={draft.description}
-          color={draft.color}
-          chosen={chosenSprite?.id ?? null}
-          onUse={(job) => void applySprite(job)}
-        />
-      </aside>
+              {current.sprite && (
+                <button type="button" className="pill ghost" onClick={() => run((c) => c.clearSprite(current.id))}>
+                  Usar a padrão
+                </button>
+              )}
+              <input
+                ref={spriteInput}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  try {
+                    const png = await toPng(file);
+                    await run((c) => c.setSprite(current.id, png));
+                  } catch (cause) {
+                    setNotice(cause instanceof Error ? cause.message : String(cause));
+                  }
+                }}
+              />
+            </span>
+          ) : (
+            <p className="small ae-note">
+              {chosenSprite ? "Sprite escolhida: entra quando você criar o agente." : "Sem sprite escolhida, fica o busto padrão na cor do agente."}
+            </p>
+          )
+        }
+      />
     </div>
   );
 }

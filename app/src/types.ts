@@ -163,6 +163,8 @@ export interface Agent {
   sprite: boolean;
   /** v0.9.9: quadros do movimento parado (0 = só a sprite parada). */
   sprite_frames?: number;
+  /** v1.12.0: os estados com pose pintada própria (working, waiting, sleeping, done, error). */
+  poses?: string[];
   updated_at: number;
   /** Contas de conector liberadas pela central: "" = todas; "nenhum" = nenhuma; senão ids separados por vírgula. */
   connectors: string;
@@ -184,6 +186,15 @@ export interface SpriteJob {
   note: string;
   created_at: number;
   finished_at: number | null;
+  /** v1.12.0: o agente do rascunho, o ajuste da sprite atual dele, as referências anexadas e
+   * quando o GPT começou (null = na fila, esperando a vez). */
+  agent?: string | null;
+  name?: string;
+  from_agent?: boolean;
+  refs?: number;
+  started_at?: number | null;
+  /** "sprite" (rascunho de sprite) ou "poses" (a folha das poses dos estados de um agente). */
+  kind?: "sprite" | "poses";
 }
 
 export type AgentDraft = Pick<Agent, "name" | "description" | "pain" | "cli" | "model" | "account" | "folder" | "color" | "connectors" | "prompt" | "args" | "env" | "command" | "tipo">;
