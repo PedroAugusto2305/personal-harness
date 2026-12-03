@@ -287,6 +287,7 @@ export function AppSidebar(props: Props) {
             aria-current={view === "settings" ? "page" : undefined}
             onClick={() => props.onView(view === "settings" ? "today" : "settings")}
             aria-label="Ajustes (⌘,)"
+            data-view="settings"
             title="Ajustes (⌘,)"
           >
             <Icon d={view === "settings" ? ICON_FILL.gear! : ICON.gear} size={18} />

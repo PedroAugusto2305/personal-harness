@@ -2,8 +2,8 @@
 // Uso: com o build servido (`npx vite preview --port 4310`), `npm run medir:telas`
 // ou `node scripts/medir-telas.mjs [url] [rodadas]`.
 //
-// Cada rodada abre a página do zero (sem cache), espera a primeira tela e passa por cada módulo
-// da faixa de ícones, voltando aos Terminais entre um e outro. Os números vêm da régua do app
+// Cada rodada abre a página do zero (sem cache), espera a primeira tela e passa por cada tela
+// da barra lateral (data-view), voltando aos Terminais entre uma e outra. Os números vêm da régua do app
 // (src/lib/perf.ts, `window.metisPerf()`); o resultado é a mediana das rodadas.
 //
 // Sem o núcleo rodando, as telas abrem vazias (com o aviso de núcleo fora): mede o custo da
@@ -96,6 +96,9 @@ try {
     const labels = await evaluate(`[...document.querySelectorAll('.app-sidebar [data-view]')].map((b) => b.getAttribute('data-view'))`);
     // Dá um tempo para o carregamento antecipado das telas (quando houver) terminar, como no uso.
     await sleep(Number(process.env.ESPERA_MS ?? 1500));
+    // O app abre no Início: parte dos Terminais para a troca para o Início também contar.
+    await evaluate(`document.querySelector('.app-sidebar [data-view="term"]').click()`);
+    await sleep(300);
     for (const label of labels) {
       await evaluate(`document.querySelector('.app-sidebar [data-view="${label}"]').click()`);
       await sleep(400);
