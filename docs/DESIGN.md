@@ -7,12 +7,23 @@
 - **Nome:** MÊTIS, em caixa alta e com acento; `metis` no terminal e no código. Assinatura: **Inteligência em ação.** Descrição curta: **O ambiente pessoal onde agentes, projetos e memória trabalham juntos.**
 - **Símbolo (variante C, Partes):** um M em meandro numa grade de 7 × 7 em que o traço e o vão têm a mesma largura (1 unidade). Dois arcos na cor do texto e o vale do meio suspenso em `acento`, separados por um corte de 0,35 unidade. Cantos retos, sem curva, diagonal ou gradiente. Arquivos: `docs/marca/metis-simbolo.svg` e `docs/marca/metis-icone.svg` (fonte dos ícones de `app/src-tauri/icons`, gerados com `npx tauri icon`). No app: `MetisMark` em `app/src/icons.tsx`.
 - **Ícone do app:** escuro (`#1e1f29`) nos três temas, símbolo a 58% do quadrado. Na barra de menu, uma cor só.
-- **Logotipo:** as letras desenhadas na mesma grade do símbolo; o acento do Ê é um pedaço de meandro em `acento`. Na interface, o nome vai em texto (Inter 600, espaço de 0,06 em entre as letras).
+- **Logotipo:** as letras desenhadas na mesma grade do símbolo; o acento do Ê é um pedaço de meandro em `acento`. Na interface, o nome vai em texto (Geist 600, espaço de 0,06 em entre as letras).
 - **Fica de fora:** colunas, templos, bustos, elmos, louros, corujas, cérebro com circuitos, robô, infinito, estrela de quatro pontas, órbitas e gradiente neon.
 
 > **Estado:** proposta, a validar com o Pedro. **Atualizado em:** 2026-11-07.
 > Construída a partir das referências em [`../refs.md`](../refs.md) e do visual que o Pedro já usa no Orca.
 > **Mockups:** cinco direções (A Cabine, B Foco, C Hoje, D Quadro livre, E Sala dos agentes) em https://claude.ai/artifact/LAFQ8F9HdM9XGpMpfA5KaG. O acento de cada uma muda no painel Tweaks (âmbar, índigo, verde).
+
+## Direção atual (2026-12-03, v1.9.0): o protótipo aprovado
+
+Esta seção vale por cima das de baixo. O Pedro aprovou em 2026-12-03 as 22 pranchas do protótipo (https://claude.ai/artifact/RqWtdNFCsyUkZ9DNL2KCPP), e a v1.9.0 aplicou todas no app sem tirar função. O detalhe (levantamento, base, biblioteca, migração e medição) está em [`INTERFACE.md`](INTERFACE.md).
+
+- **Estrutura:** barra lateral larga com rótulos (Início, Kanban, Quadros, Brain, Agentes, Estudo, Automações, Conectores), Equipe com as sprites e Projetos; sem barra de título nem faixa de ícones. O Início é a caixa de entrada: a ágora com os agentes de pé no chão de meandro, a Entrada e o item aberto ao lado. A Casa dos agentes é o escritório de ponta a ponta com a câmera e a ficha.
+- **Cores:** os tokens do tema Drácula azul continuam (tabela abaixo); o palco das telas é o `painel`, cartões e campos o `fundo`, e o verde (`--ok`) é só ponto e texto de concluído.
+- **Tipografia:** Geist na interface, Geist Mono em terminal, caminhos, números e rótulos em caixa alta, Bricolage Grotesque nos títulos de tela, Pixelify Sans só nos balões das sprites. Inter e Fira Code continuam escolhíveis.
+- **Ícones:** Phosphor, regular e cheio na tela aberta.
+- **Componentes:** a base própria sobre React Aria em `app/src/ui/` (só comportamento e acessibilidade; o visual é CSS com os tokens).
+- **Agentes:** sprite real ou busto em todo lugar onde um agente aparece.
 
 ## 0. Direção atual (2026-11-07, segunda rodada)
 
@@ -40,7 +51,7 @@ O Pedro pediu uma mistura de **Alethe + Orca + Obsidian**, em **tons de cinza e 
 | `esperando você` | `#bd93f9` | Status que pede atenção |
 | `alerta` / `erro` | `#ff79c6` / `#ff5555` | Cota alta, falha, gravando |
 
-- **Tipografia:** Inter na interface, Fira Code nos terminais, caminhos, modelos e números. Sem serifa.
+- **Tipografia:** Inter na interface, Fira Code nos terminais, caminhos, modelos e números. Sem serifa. (Na v1.9.0, Geist, Geist Mono e Bricolage Grotesque nos títulos: veja a direção de 2026-12-03 acima.)
 - **Sprites:** camisas e acessórios na paleta Drácula (roxo, ciano, rosa, azul).
 - **Temas prontos:** Drácula azul (padrão), Grafite (neutro, como o Orca) e Claro.
 

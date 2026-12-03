@@ -2,9 +2,21 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## v1.9.0 · a MÊTIS sem o Orca e o Maestri, e o lote na coluna Auto
+## v1.9.0 · a interface nova, a MÊTIS sem o Orca e o Maestri, e o lote na coluna Auto
 
-A 1.9.0 junta tarefas do kanban feitas em paralelo, cada uma na sua worktree, num lançamento só.
+A 1.9.0 junta três tarefas do kanban feitas em paralelo, cada uma na sua worktree a partir da 1.8.0, num lançamento só.
+
+### A interface nova
+
+A tarefa do kanban (id c884a2b1) pediu a interface inteira mais rápida e num padrão só, com uma biblioteca de componentes e sem perder nenhuma função. O Pedro aprovou o protótipo em 2026-12-03 e todas as telas foram refeitas nele. Levantamento, comparação, padrão e medição em [`docs/INTERFACE.md`](docs/INTERFACE.md).
+
+- **Base e biblioteca:** continua Tauri + React; os componentes ganharam uma base própria sobre React Aria (só comportamento e acessibilidade, o visual é dos tokens do tema), ícones Phosphor e as fontes Geist, Geist Mono e Bricolage Grotesque, todas dentro do app.
+- **Mais rápida para abrir:** as telas carregam sob demanda, com pré-carga depois da primeira. O JS do pacote inicial caiu de 2.115 KB para 1.062 KB e a abertura, de 281 ms para 236 ms na régua com a CPU 4× mais lenta.
+- **Barra lateral nova** no lugar da barra de título e da faixa de ícones: as telas com nome, a Equipe com o busto de quem trabalha, os Projetos, o uso do plano, o sino, o Pomodoro, o tema e o perfil. Recolhe com um clique.
+- **Início** (era Hoje): a ágora com os agentes em ação e o balão do que cada um faz, a Entrada com tudo o que pede você (aprovações, perguntas, entregas, erros, rotinas, precedentes) e o item aberto ao lado, onde dá para aprovar, ver o fim da conversa e responder. O que o Hoje mostrava continua no Panorama, embaixo.
+- **Casa dos agentes** (era Sala): o escritório de ponta a ponta, a fila de todos, a placa com nome e estado, a câmera que aproxima em quem você clica, a ficha flutuante, a vista Lista e dia ou noite à mão. Novo agente e Editar com a sprite e o chat do GPT ao lado.
+- **Kanban, cartão da tarefa e ⌘K**, **Brain e Quadros**, **Estudo**, **Automações**, **Conectores**, **Ajustes** e **Terminais** no mesmo padrão, cada um com o que mudou de lugar listado em [`docs/INTERFACE.md`](docs/INTERFACE.md#4-migração-o-que-cada-tela-virou).
+- **Quem usava Inter e Fira Code no padrão** passa para Geist e Geist Mono uma vez; as duas antigas continuam em Ajustes → Aparência.
 
 ### A MÊTIS sem o Orca e o Maestri
 
@@ -15,6 +27,7 @@ A tarefa do kanban (id 19ce8b79) pediu a MÊTIS independente do Orca e do Maestr
 - **Sem perda de dados.** Sem `--aplicar`, o comando só mostra o plano. Com ele, nada é apagado nem sobrescrito: destino que já existe deixa o projeto onde está, e se algo falha no meio de um projeto o que já tinha mudado dele volta. Ele não roda com a MÊTIS ligada (os terminais têm as pastas abertas) nem com outro programa usando uma das pastas (lista quem é). No fim, avisa os ambientes Python (`.venv`) que precisam de `uv sync --reinstall`, porque os scripts deles guardam o caminho antigo.
 - **Worktree sem o Orca.** A MÊTIS cria, abre e apaga worktree só com o `git`, sem abrir o Orca nem depender dele. O aviso de "Orca fechado" vinha do `scripts/andar.sh` da Plataforma Seller Pro, que cria a worktree pelo `orca worktree create`; na MÊTIS, o caminho é o Novo workspace (ou `metis worktree nova`) com o script de setup do projeto (`scripts/andar.sh preparar`, que não usa o Orca).
 - **Referências que saíram:** os textos com o Orca (o tema do terminal, o caminho no Novo workspace e na proposta de automação), o "Migrado do Maestri" no cartão do agente e os comentários de origem. **O que fica, de propósito, como isolamento:** as variáveis `ORCA_*` não passam para os terminais (os ganchos que o Orca deixou no `~/.claude/settings.json` saem na hora sem elas), as skills do Maestri ficam desligadas nas sessões da MÊTIS, o agente importado e não migrado continua fora e a pasta `.maestri` do Brain não entra no índice.
+- **O migrar leva junto os lotes.** O lote da coluna Auto (abaixo) guarda no `kanban-lotes.json` o repositório, a worktree dele e a de cada tarefa; o `metis projetos migrar` troca esses caminhos também, para um lote que espera você não apontar para pastas que mudaram de lugar.
 
 ### Lote na coluna Auto, com um orquestrador que integra no main
 
@@ -29,6 +42,7 @@ A tarefa do kanban (id 19ce8b79) pediu a MÊTIS independente do Orca e do Maestr
 - **Um lote por projeto de cada vez**, para dois orquestradores não levarem ao mesmo main. Se o núcleo reiniciar no meio, o lote fica em "esperando você" (o orquestrador e as tarefas que rodavam fecharam junto).
 - **Comando `metis lote`:** `ver [id]`, `marcar <lote> <tarefa> integrada|conflito --nota "…"` e `concluir <lote>`, usados pelo orquestrador. O orquestrador não hiberna.
 - **O que continua igual:** a tarefa única no Auto (arrastar para a coluna ou o ⚡), a criação de cada worktree, o limite "N por vez" da fila comum.
+- **No Kanban novo:** o botão de lote fica no cabeçalho da coluna Auto, ao lado do "N por vez"; na escolha, a caixa de marcar aparece antes do ponto do projeto; e o estado da tarefa no lote ("lote · integrada", "com conflito"…) vai na linha de andamento do pé do cartão, que abre o terminal dela.
 
 ## v1.8.0 · terminal estável, menu de contexto e planos de estudo com o agente
 
