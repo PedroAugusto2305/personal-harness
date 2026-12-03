@@ -329,3 +329,39 @@ def test_codex_error_shows_the_real_reason():
     assert codex_error(stderr) == "You've hit your usage limit. Try again at 1:57 PM."
     assert codex_error("só uma linha\n") == "só uma linha"
     assert codex_error("") == ""
+
+
+def test_repaint_announces_the_new_sprites_to_the_running_core(tmp_path):
+    """A janela aberta só sabe da sprite nova pelo aviso do núcleo: o comando reenvia cada uma."""
+    import http.server
+    import json
+    import threading
+
+    from harness_core.cli import _announce_sprites
+
+    got: list[tuple[str, bytes, str]] = []
+
+    class Core(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            got.append((self.path, body, self.headers["X-Harness-Token"]))
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Core)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        sprites = tmp_path / "agentes" / "sprites"
+        sprites.mkdir(parents=True)
+        (sprites / "aurora.png").write_bytes(b"\x89PNG aurora")
+        (tmp_path / "runtime.json").write_text(json.dumps({"url": f"http://127.0.0.1:{server.server_port}", "token": "t"}))
+        _announce_sprites(tmp_path, ["aurora"])
+    finally:
+        server.shutdown()
+    assert got == [("/agents/aurora/sprite", b"\x89PNG aurora", "t")]
+    # Sem núcleo rodando, o comando segue sem erro.
+    (tmp_path / "runtime.json").unlink()
+    _announce_sprites(tmp_path, ["aurora"])

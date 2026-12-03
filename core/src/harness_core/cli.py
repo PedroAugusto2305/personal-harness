@@ -446,6 +446,28 @@ def _print_accounts(store: AccountStore) -> None:
             print(f"  {mark} {account['name']:<16} {account['id']:<16} {where}")
 
 
+def _announce_sprites(home, agent_ids: list[str]) -> None:
+    """A repintura grava direto no disco; a janela aberta só sabe pelo aviso do núcleo. Reenviar a
+    mesma sprite pela rota do núcleo (qualquer versão) não muda o arquivo e avisa a janela, que
+    senão segue pedindo a tira de quadros que saiu e mostra o agente em branco."""
+    try:
+        info = json.loads((home / "runtime.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    for agent_id in agent_ids:
+        try:
+            png = (home / "agentes" / "sprites" / f"{agent_id}.png").read_bytes()
+            request = urllib.request.Request(
+                f"{info['url']}/agents/{urllib.parse.quote(agent_id)}/sprite",
+                data=png,
+                method="POST",
+                headers={"X-Harness-Token": info["token"], "Content-Type": "image/png"},
+            )
+            urllib.request.urlopen(request, timeout=5)
+        except (OSError, ValueError, KeyError):
+            return
+
+
 def _sprites_command(home, args) -> int:
     """`metis sprites repintar`: o GPT repinta, pelo Codex da conta ativa, a sprite de cada agente
     no estilo atual (o mesmo personagem, a partir da sprite antiga) e ela já vira a do agente. A
@@ -465,6 +487,7 @@ def _sprites_command(home, args) -> int:
         print("nenhum agente com sprite para repintar.")
         return 0
     failed = [agent for agent, status in results.items() if status != "ok"]
+    _announce_sprites(home, [agent for agent, status in results.items() if status == "ok"])
     print(f"{len(results) - len(failed)} de {len(results)} repintada(s)." + (f" Sem sucesso: {', '.join(failed)}." if failed else ""))
     return 1 if failed else 0
 
