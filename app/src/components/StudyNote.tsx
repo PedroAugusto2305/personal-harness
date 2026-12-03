@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Icon, ph } from "../icons";
 import { renderNote } from "../lib/obsidian";
 import type { BrainNote } from "../types";
 
@@ -71,6 +72,17 @@ export function markAnswer(text: string, index: number, option: string, summary:
   return text;
 }
 
+/** O alvo da pergunta de previsão (Phosphor, target-fill). */
+const TARGET = ph(
+  "M221.87,83.16A104.1,104.1,0,1,1,195.67,49l22.67-22.68a8,8,0,0,1,11.32,11.32L167.6,99.71h0l-37.71,37.71-23.95,23.95a40,40,0,0,0,62-35.67,8,8,0,1,1,16-.9,56,56,0,0,1-95.5,42.79h0a56,56,0,0,1,73.13-84.43L184.3,60.39a87.88,87.88,0,1,0,23.13,29.67,8,8,0,0,1,14.44-6.9Z",
+);
+
+/**
+ * v1.9.0: a confiança em cinco degraus (o protótipo aprovado), um por nível de 1 a 5 que o
+ * núcleo registra (a conta da resposta: nível = arredonda(confiança / 25) + 1).
+ */
+const CONFIDENCE = [10, 30, 50, 70, 90];
+
 /** Campos internos do mapa de estudo: a tela mostra o domínio e a próxima revisão. */
 const HIDDEN_META = new Set(["aliases", "cssclasses", "intervalo_dias", "sequencia", "confianca_media", "calibracao", "criado", "atualizado", "acertos", "erros"]);
 const DOMAIN = ["não vi", "já ouvi falar", "entendo com ajuda", "consigo usar", "consigo ensinar"];
@@ -129,7 +141,7 @@ export function StudyNote({ note, canAnswer, onAnswer, onLink }: Props) {
 function Question({ block, canAnswer, onAnswer }: { block: QuestionBlock; canAnswer: boolean; onAnswer: Props["onAnswer"] }) {
   const answered = block.options.findIndex((o) => o.done);
   const [choice, setChoice] = useState<number>(answered);
-  const [confidence, setConfidence] = useState(60);
+  const [confidence, setConfidence] = useState(50);
   const [reasoning, setReasoning] = useState("");
   const [busy, setBusy] = useState(false);
   const done = answered >= 0;
@@ -149,9 +161,7 @@ function Question({ block, canAnswer, onAnswer }: { block: QuestionBlock; canAns
       }}
     >
       <span className="sq-title">
-        <span className="sq-icon" aria-hidden="true">
-          ?
-        </span>
+        <Icon d={TARGET} size={16} />
         {block.title}
       </span>
       <p className="sq-question">{block.question}</p>
@@ -159,6 +169,7 @@ function Question({ block, canAnswer, onAnswer }: { block: QuestionBlock; canAns
         {block.options.map((option, i) => (
           <label key={i} className="sq-option" data-on={choice === i ? "true" : undefined}>
             <input type="radio" name={`q-${block.index}`} checked={choice === i} disabled={done} onChange={() => setChoice(i)} />
+            <span className="sq-dot" aria-hidden="true" />
             <span>{option.text}</span>
           </label>
         ))}
@@ -167,21 +178,35 @@ function Question({ block, canAnswer, onAnswer }: { block: QuestionBlock; canAns
         <p className="sq-answered">Respondida{block.answer ? ` · ${block.answer}` : ""}</p>
       ) : (
         <>
-          <label className="sq-confidence">
-            <span>Confiança</span>
-            <input type="range" min={0} max={100} step={5} value={confidence} onChange={(e) => setConfidence(Number(e.target.value))} />
-            <span className="mono">{confidence}%</span>
-          </label>
-          <label className="sq-reason">
-            <span>Seu raciocínio</span>
-            <textarea rows={2} value={reasoning} onChange={(e) => setReasoning(e.target.value)} placeholder="Por que essa resposta? Escreva ou fale." />
-          </label>
-          <div className="sq-actions">
-            {!canAnswer && <span className="sq-hint">Abra uma conversa com o agente de estudo (à direita) para a resposta chegar a ele.</span>}
+          <div className="sq-confidence">
+            <span id={`sq-conf-${block.index}`}>Confiança</span>
+            <div className="sq-levels" role="radiogroup" aria-labelledby={`sq-conf-${block.index}`}>
+              {CONFIDENCE.map((value, level) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={confidence === value}
+                  className="mono"
+                  title={`Nível ${level + 1} de 5`}
+                  onClick={() => setConfidence(value)}
+                >
+                  {value}%
+                </button>
+              ))}
+            </div>
+            <span className="grow" />
             <button type="submit" className="sq-send" disabled={choice < 0 || busy || !canAnswer}>
               {busy ? "Mandando…" : "Responder"}
             </button>
           </div>
+          <label className="sq-reason">
+            <span>Seu raciocínio</span>
+            <textarea rows={2} value={reasoning} onChange={(e) => setReasoning(e.target.value)} placeholder="Por que essa resposta? Escreva ou fale." />
+          </label>
+          <p className="sq-hint">
+            {canAnswer ? "Sua resposta vai para o agente de estudo e vira um bloco nesta nota, com a alternativa, a confiança e o raciocínio." : "Abra uma conversa com o agente de estudo (à direita) para a resposta chegar a ele."}
+          </p>
         </>
       )}
     </form>

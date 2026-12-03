@@ -56,6 +56,9 @@ interface Props {
   tutorName: string | null;
   onPlanSession: (session: Session) => void;
   onOpenNote: (title: string) => void;
+  /** v1.9.0: o "Novo plano" do cabeçalho do Estudo pede o formulário aberto. */
+  startNew?: boolean;
+  onStartNewUsed?: () => void;
 }
 
 /**
@@ -66,7 +69,7 @@ interface Props {
  * v1.8.0: o agente de estudo gera (ou reorganiza) o cronograma como proposta, que o Pedro revisa
  * semana a semana no StudyProposalPanel antes de qualquer coisa entrar no plano.
  */
-export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenNote }: Props) {
+export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenNote, startNew, onStartNewUsed }: Props) {
   const [plans, setPlans] = useState<StudyPlanInfo[] | null>(null);
   const [focus, setFocus] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -134,6 +137,13 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
     const start = iso(new Date());
     setForm({ mode: "novo", draft: { nome: "", tema: "", inicio: start, fim: addDays(start, 8 * 7 - 1), objetivo: "", nivel: "", horas_semana: "" }, withAgent: !!tutorName });
   };
+
+  useEffect(() => {
+    if (!startNew) return;
+    openNew();
+    onStartNewUsed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   const openEdit = (plan: StudyPlanInfo) =>
     setForm({
@@ -225,15 +235,18 @@ export function StudyPlansView({ client, tick, tutorName, onPlanSession, onOpenN
   return (
     <div className="study-plan sp">
       <div className="study-map-head">
-        <span>
-          <b>{counts.total}</b> plano{counts.total === 1 ? "" : "s"} de estudo · <b>{counts.active}</b> ativo{counts.active === 1 ? "" : "s"}
-          {focus ? (
-            <>
-              {" "}
-              · em foco: <b>{focus}</b>
-            </>
-          ) : null}
-        </span>
+        <div className="sv-page-title">
+          <h2>Planos</h2>
+          <span className="small">
+            <b>{counts.total}</b> plano{counts.total === 1 ? "" : "s"} de estudo · <b>{counts.active}</b> ativo{counts.active === 1 ? "" : "s"}
+            {focus ? (
+              <>
+                {" "}
+                · em foco: <b>{focus}</b>
+              </>
+            ) : null}
+          </span>
+        </div>
         <button type="button" className="btn primary" onClick={openNew} disabled={form?.mode === "novo"}>
           <Icon d={ICON.plus} size={13} />
           Novo plano
