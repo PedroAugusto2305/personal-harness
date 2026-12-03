@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { CoreClient } from "../lib/core";
 import type { Agent } from "../types";
 
@@ -162,7 +162,7 @@ const STATE_TITLE: Record<SpriteState, string> = {
 };
 
 /** Tira de quadros (movimento parado): um quadro de cada vez, em loop. */
-export function SpriteStrip({ url, frames, size, seconds = 1.6 }: { url: string; frames: number; size: number; seconds?: number }) {
+export function SpriteStrip({ url, frames, size, seconds = 1.6, crisp }: { url: string; frames: number; size: number; seconds?: number; crisp?: boolean }) {
   return (
     <span
       className="pixel sprite-strip"
@@ -177,7 +177,8 @@ export function SpriteStrip({ url, frames, size, seconds = 1.6 }: { url: string;
         animationTimingFunction: `steps(${frames})`,
         ["--strip" as string]: `${-size * frames}px`,
         // Reduzida, fica melhor suave do que com pixels pulados (as sprites têm ~80 px).
-        imageRendering: size < 80 ? "auto" : undefined,
+        // `crisp` vem do palco da criação (SpriteStage), que já decidiu: pixel marcado ou suave.
+        imageRendering: crisp !== undefined ? (crisp ? "pixelated" : "auto") : size < 80 ? "auto" : undefined,
       }}
     />
   );
@@ -205,6 +206,131 @@ function AgentFigure({ agent, client, size }: { agent: Agent; client: CoreClient
     );
   }
   return <GreekBust seed={agent.id + agent.name} color={agent.color} size={size} />;
+}
+
+/**
+ * Escala nítida de pixel art: o maior tamanho em que cada pixel da sprite vira um número inteiro de
+ * pixels da tela (sem pixel mais largo que o vizinho) e que ainda cabe em `box` px de CSS.
+ * Se essa escala inteira deixa a sprite pequena demais (menos de 75% do espaço, o que acontece em
+ * tela 1× ou em espaço apertado), ocupa o espaço todo: com os pixels marcados a partir de 1,5× e
+ * suave abaixo disso (e ao reduzir).
+ */
+export function crispFit(natural: number, box: number, dpr: number): { size: number; crisp: boolean; pixelated: boolean } {
+  if (!(natural > 0) || !(box > 0)) return { size: Math.max(0, box || 0), crisp: false, pixelated: false };
+  const ratio = dpr > 0 ? dpr : 1;
+  const k = Math.floor((box * ratio) / natural + 1e-6);
+  const size = (natural * k) / ratio;
+  if (k >= 1 && size >= box * 0.75) return { size, crisp: true, pixelated: true };
+  return { size: box, crisp: false, pixelated: (box * ratio) / natural >= 1.5 };
+}
+
+/** O que o palco mostra: uma sprite (parada e, se tiver, a tira do movimento) ou o busto padrão. */
+export type StageSource =
+  | { kind: "image"; still: string; strip?: string | null; frames?: number }
+  | { kind: "bust"; seed: string; color: string };
+
+/** A sprite de um agente salvo, no formato do palco. */
+export function agentStageSource(agent: Agent, client: CoreClient | null): StageSource {
+  if (agent.sprite && client) {
+    const frames = agent.sprite_frames ?? 0;
+    return {
+      kind: "image",
+      still: client.spriteUrl(agent.id, agent.updated_at),
+      strip: frames > 1 ? client.spriteUrl(agent.id, agent.updated_at, true) : null,
+      frames,
+    };
+  }
+  return { kind: "bust", seed: agent.id + agent.name, color: agent.color };
+}
+
+/** O busto padrão é desenhado numa grade de 16 × 16 e, grosso assim, ocupa só 60% do palco. */
+const BUST_CELLS = 16;
+const BUST_SHARE = 0.6;
+
+/**
+ * Palco da sprite (padrão da aba de criação de agentes): a sprite inteira, apoiada no chão e
+ * centrada, no maior tamanho nítido que cabe no espaço do palco. Mede o palco e a sprite e refaz a
+ * conta quando a janela muda de tamanho ou de tela (outra densidade de pixels).
+ */
+export function SpriteStage({ source, label, className }: { source: StageSource; label?: string; className?: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [room, setRoom] = useState({ w: 0, h: 0, dpr: typeof window === "undefined" ? 1 : window.devicePixelRatio || 1 });
+  const still = source.kind === "image" ? source.still : null;
+  const [natural, setNatural] = useState<{ url: string | null; px: number }>({ url: null, px: 0 });
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const w = rect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const h = rect.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const dpr = window.devicePixelRatio || 1;
+      setRoom((r) => (Math.abs(r.w - w) < 0.5 && Math.abs(r.h - h) < 0.5 && r.dpr === dpr ? r : { w, h, dpr }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    // A janela foi para outra tela: a densidade muda sem o palco mudar de tamanho.
+    const density = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    density.addEventListener("change", measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      density.removeEventListener("change", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, [room.dpr]);
+
+  useEffect(() => {
+    if (!still) return;
+    let alive = true;
+    const img = new Image();
+    img.onload = () => alive && setNatural({ url: still, px: img.naturalHeight || img.naturalWidth });
+    img.onerror = () => alive && setNatural({ url: still, px: -1 });
+    img.src = still;
+    return () => {
+      alive = false;
+    };
+  }, [still]);
+
+  const side = Math.max(0, Math.min(room.w, room.h)) * (source.kind === "bust" ? BUST_SHARE : 1);
+  const px = source.kind === "bust" ? BUST_CELLS : natural.url === still ? natural.px : 0;
+  // Sem saber o tamanho da sprite (não carregou), ocupa o palco e reduz suave.
+  const fit = px > 0 ? crispFit(px, side, room.dpr) : px < 0 ? { size: side, crisp: false, pixelated: false } : null;
+
+  let figure = null;
+  if (fit && fit.size > 0) {
+    if (source.kind === "bust") {
+      figure = <GreekBust seed={source.seed} color={source.color} size={fit.size} />;
+    } else if (source.strip && (source.frames ?? 0) > 1) {
+      figure = <SpriteStrip url={source.strip} frames={source.frames!} size={fit.size} crisp={fit.pixelated} />;
+    } else {
+      figure = (
+        <img
+          className="pixel sprite-img"
+          src={source.still}
+          alt=""
+          draggable={false}
+          style={{ width: fit.size, height: fit.size, imageRendering: fit.pixelated ? "pixelated" : "auto" }}
+        />
+      );
+    }
+  }
+
+  return (
+    <span
+      ref={box}
+      className={className ? `sprite-stage ${className}` : "sprite-stage"}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      data-crisp={fit?.crisp ? "true" : undefined}
+    >
+      {figure}
+    </span>
+  );
 }
 
 /**

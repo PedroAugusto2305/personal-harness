@@ -1007,9 +1007,14 @@
   color: var(--fnt);
 }
 
+/* Palco da sprite (padrão da criação de agentes): a altura acompanha a janela, a figura fica
+   inteira, centrada e apoiada no chão, no maior tamanho em que cada pixel da sprite vira um número
+   inteiro de pixels da tela (SpriteStage faz a conta). Fundo escuro do terminal com o brilho da cor
+   do agente, para a sprite se destacar em qualquer tema. */
 .ae-hero {
   position: relative;
-  height: 180px;
+  flex: 0 0 auto;
+  height: clamp(200px, 40vh, 320px);
   border-radius: 14px;
   overflow: hidden;
   background: var(--term);
@@ -1018,23 +1023,40 @@
 .ae-hero-glow {
   position: absolute;
   left: 50%;
-  bottom: -30px;
-  width: 240px;
-  height: 140px;
-  margin-left: -120px;
+  bottom: -12%;
+  width: 78%;
+  height: 58%;
+  transform: translateX(-50%);
   border-radius: 50%;
   background: var(--glow);
   opacity: 0.4;
   filter: blur(34px);
 }
 
-.ae-hero-figure {
+.ae-hero-floor {
   position: absolute;
   left: 50%;
-  bottom: 22px;
+  bottom: calc(9% - 5px);
+  width: 42%;
+  height: 10px;
   transform: translateX(-50%);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+/* A área da figura: folga no alto e dos lados, o chão a 9% da base. */
+.ae-hero-figure {
+  position: absolute;
+  inset: 7% 7% 9%;
+}
+
+.sprite-stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   line-height: 0;
-  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
+  min-width: 0;
+  min-height: 0;
 }
 
 .ae-note {
