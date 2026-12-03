@@ -2,7 +2,7 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## Próxima versão (v1.12.0, ainda sem tag) · o estúdio da sprite e as poses dos estados
+## v1.12.0 · o estúdio da sprite e as poses dos estados
 
 Dois pedidos do Pedro depois da 1.11.0: a criação da sprite era uma coluna minúscula no canto da tela de Agentes, com um vão em branco no meio, e os agentes precisavam de animação de verdade.
 
@@ -22,6 +22,7 @@ Dois pedidos do Pedro depois da 1.11.0: a criação da sprite era uma coluna min
   - A Casa, o Início e as listas trocam a pose conforme o estado, e o movimento suave de cada estado continua por cima.
   - Trocar a sprite tira as poses (elas eram da anterior). Reenviar a mesma imagem não tira.
   - `metis sprites poses [ids] [--pedido "..."]` pinta e aplica as poses de vários agentes de uma vez.
+  - **Agentes atuais:** os 9 agentes já saíram com poses, pintadas pelo GPT com `metis sprites poses`. O Hermes foi primeiro, para conferir a folha, e depois os outros 8.
 - **Núcleo:**
   - `GET /sprites/jobs?agent=` lista a galeria e `DELETE /sprites/jobs/{id}` cancela um desenho;
   - `POST /sprites/jobs` aceita `agent`, `from_agent` e `references`;

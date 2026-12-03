@@ -4,9 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.11.0)
+## O que já faz (v1.12.0)
 
-**Na próxima versão (v1.12.0, ainda sem tag):** a criação da sprite ganhou a tela inteira ao lado do formulário. Ela tem um palco grande, que compara com a sprite atual e mostra o Templo de dia ou de noite, a galeria dos rascunhos guardados e o chat em altura cheia. O chat parte da sprite atual, de um rascunho ou do zero, sai em 1 a 3 versões, aceita imagens de referência e sugestões por tema, e cancela no meio. Os agentes ganharam **poses por estado** (trabalhando, esperando você, dormindo, comemorando e com erro), pintadas pelo GPT numa folha só a partir da sprite atual; a Casa troca a pose conforme o estado. `metis sprites poses` pinta as de vários agentes de uma vez.
+**Na 1.12.0:** a criação da sprite ganhou a tela inteira ao lado do formulário. Ela tem um palco grande, que compara com a sprite atual e mostra o Templo de dia ou de noite, a galeria dos rascunhos guardados e o chat em altura cheia. O chat parte da sprite atual, de um rascunho ou do zero, sai em 1 a 3 versões, aceita imagens de referência e sugestões por tema, e cancela no meio. Os agentes ganharam **poses por estado** (trabalhando, esperando você, dormindo, comemorando e com erro), pintadas pelo GPT numa folha só a partir da sprite atual; a Casa troca a pose conforme o estado. `metis sprites poses` pinta as de vários agentes de uma vez.
 
 **Na 1.11.0:** os agentes em arte pintada no estilo de League of Legends, no lugar da pixel art: o GPT pinta pelo Codex a partir do modelo do Pedro, a MÊTIS só recorta (sem pixelizar), cada agente respira no seu tempo e os estados se mexem suave. A Casa dos agentes virou o **Templo de Métis**, pintado no mesmo estilo de dia e de noite, com cada agente de pé no posto do papel dele. `metis sprites repintar` levou os agentes de antes ao estilo novo.
 
