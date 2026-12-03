@@ -2,7 +2,7 @@
 // (text com %%metis), link, nota solta (text puro, em Markdown) e grupo (moldura atrás).
 
 import { KindIcon } from "../KindIcon";
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ICON, Icon } from "../../icons";
 import {
   type CardKind,
@@ -17,13 +17,16 @@ import {
 } from "../../lib/canvas";
 import type { CoreClient } from "../../lib/core";
 import { KIND_COLOR, STATUS_COLOR, STATUS_LABEL, shortPath } from "../../lib/format";
-import { renderInline, renderNote, TYPE_ICON } from "../../lib/obsidian";
+import { renderInline, renderNote } from "../../lib/obsidian";
 import type { Agent, BrainHit, CanvasNode, CanvasSide, KanbanTask, Session, SessionGlance } from "../../types";
 import { AgentSprite, spriteState } from "../AgentSprite";
+import { kindMeta } from "../brainKinds";
 
 /** O que os cartões pedem para a tela (estável entre renders). */
 export interface CardCtx {
   client: CoreClient | null;
+  /** v1.9.0: o projeto do quadro; nota de outro projeto aparece como precedente. */
+  projeto: string | null;
   openNote: (path: string) => void;
   openNoteTitle: (title: string) => void;
   openTasks: (projeto: string) => void;
@@ -79,7 +82,7 @@ function sessionBorder(session: Session | null | undefined): string {
 }
 
 const DEFAULT_BORDER: Record<CardKind, string> = {
-  nota: "var(--acc)",
+  nota: "var(--line2)",
   anexo: "var(--line2)",
   sessao: "var(--line2)",
   tarefa: "var(--line2)",
@@ -91,7 +94,8 @@ const DEFAULT_BORDER: Record<CardKind, string> = {
 export const Card = memo(function Card(props: Props) {
   const { node, kind, ctx, on, selected, editing } = props;
   const tint = colorOf(node.color);
-  const border = tint ?? (kind === "sessao" ? sessionBorder(props.session) : DEFAULT_BORDER[kind]);
+  const precedent = kind === "nota" && isPrecedent(props.hit, ctx.projeto);
+  const border = tint ?? (kind === "sessao" ? sessionBorder(props.session) : precedent ? "var(--acc)" : DEFAULT_BORDER[kind]);
   const missing = (kind === "nota" && props.hit === null) || (kind === "sessao" && !props.session) || (kind === "tarefa" && props.tasksLoaded && !props.task);
   const style = { left: node.x, top: node.y, width: node.width, height: node.height, ["--c" as string]: border };
 
@@ -111,6 +115,7 @@ export const Card = memo(function Card(props: Props) {
         data-card-id={node.id}
         data-selected={selected ? "true" : undefined}
         data-link-target={props.linkTarget ? "true" : undefined}
+        data-tinted={tint ? "true" : undefined}
         style={style}
         onPointerDown={(event) => on.down(event, node)}
       >
@@ -146,6 +151,7 @@ export const Card = memo(function Card(props: Props) {
       data-link-target={props.linkTarget ? "true" : undefined}
       data-missing={missing ? "true" : undefined}
       data-editing={editing ? "true" : undefined}
+      data-tinted={tint ? "true" : undefined}
       style={style}
       onPointerDown={(event) => on.down(event, node)}
     >
@@ -162,12 +168,28 @@ export const Card = memo(function Card(props: Props) {
 
 // --- nota do Brain ---------------------------------------------------------------------------------
 
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "2026-12-02" → "2 dez"; o resto fica como veio. */
+function shortDate(value: string | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1] ?? m[2]}` : (value ?? "");
+}
+
+/** Nota de outro projeto num quadro de projeto: um precedente. */
+function isPrecedent(hit: BrainHit | null | undefined, projeto: string | null): boolean {
+  return !!hit && !!projeto && !!hit.projeto && hit.projeto !== projeto;
+}
+
 function NoteBody({ node, hit, ctx }: { node: CanvasNode; hit: BrainHit | null | undefined; ctx: CardCtx }) {
   const file = node.file ?? "";
   if (!hit) {
     return (
       <div className="bd-note">
-        <span className="bd-note-path">{notePlace(file)}</span>
+        <span className="bd-note-head">
+          <Icon d={ICON.file} size={14} />
+          <span className="bd-note-kind">{notePlace(file)}</span>
+        </span>
         <span className="bd-note-title" data-plain="true">
           {fileName(file)}
         </span>
@@ -175,24 +197,25 @@ function NoteBody({ node, hit, ctx }: { node: CanvasNode; hit: BrainHit | null |
       </div>
     );
   }
+  const kind = kindMeta(hit.tipo);
+  const precedent = isPrecedent(hit, ctx.projeto);
+  const side = precedent ? hit.projeto : hit.status || shortDate(hit.data);
   return (
-    <div className="bd-note">
-      <span className="bd-note-path">
-        <span aria-hidden="true">{TYPE_ICON[hit.tipo] ?? "·"}</span> {notePlace(hit.path, hit.projeto)}
-        {node.subpath ? <span className="mono"> {node.subpath}</span> : null}
+    <div className="bd-note" style={{ "--k": `var(${kind.color})` } as CSSProperties}>
+      <span className="bd-note-head" title={`${kind.label} · ${notePlace(hit.path, hit.projeto)}${hit.status ? ` · ${hit.status}` : ""}`}>
+        <Icon d={kind.icon} size={14} />
+        <span className="bd-note-kind">{precedent ? "precedente" : kind.label.toLowerCase()}</span>
+        {side && (
+          <span className="bd-note-side" data-status={precedent ? undefined : hit.status || undefined}>
+            {side}
+          </span>
+        )}
       </span>
       <button type="button" className="bd-note-title" title="Abrir no Brain" onClick={() => ctx.openNote(hit.path)}>
         {hit.title}
       </button>
       {hit.resumo && <p className="bd-note-sum bd-scroll">{hit.resumo}</p>}
-      <span className="bd-tags">
-        {hit.tipo && <span className="bd-tag">#{hit.tipo}</span>}
-        {hit.status && (
-          <span className="bd-tag" data-status={hit.status}>
-            {hit.status}
-          </span>
-        )}
-      </span>
+      {node.subpath ? <span className="bd-note-sub mono">{node.subpath}</span> : null}
     </div>
   );
 }
@@ -201,8 +224,9 @@ function AttachmentBody({ node }: { node: CanvasNode }) {
   const file = node.file ?? "";
   return (
     <div className="bd-note">
-      <span className="bd-note-path">
-        <Icon d={ICON.file} size={12} /> anexo do vault
+      <span className="bd-note-head">
+        <Icon d={ICON.file} size={14} />
+        <span className="bd-note-kind">anexo do vault</span>
       </span>
       <span className="bd-note-title" data-plain="true">
         {file.split("/").pop()}
@@ -276,17 +300,17 @@ function SessionBody({ node, session, agent, visible, ctx }: { node: CanvasNode;
       <header className="bd-session-head">
         <span className="bd-avatar">
           {agent ? (
-            <AgentSprite agent={agent} client={client} size={28} state={session ? spriteState(session) : "sleeping"} />
+            <AgentSprite agent={agent} client={client} size={40} state={session ? spriteState(session) : "sleeping"} />
           ) : (
             <span className="bd-glyph" style={{ color: KIND_COLOR[meta.kind] }}>
-              <KindIcon kind={meta.kind} size={18} />
+              <KindIcon kind={meta.kind} size={22} />
             </span>
           )}
         </span>
         <span className="bd-session-name">
           <b>{title}</b>
           <span className="mono" style={{ color: STATUS_COLOR[status] }}>
-            <span className="dot" style={{ background: STATUS_COLOR[status] }} />
+            <span className={status === "working" || status === "waiting" ? "dot pulse" : "dot"} style={{ background: STATUS_COLOR[status] }} />
             {session ? STATUS_LABEL[status] : "encerrada"}
             {alive && glance?.context_pct != null && <span className="bd-ctx"> · {Math.round(glance.context_pct)}% do contexto</span>}
           </span>
@@ -332,7 +356,7 @@ function SessionBody({ node, session, agent, visible, ctx }: { node: CanvasNode;
               onKeyDown={onKey}
             />
             <button type="button" className="bd-say-send" title="Mandar (Enter)" aria-label="Mandar" disabled={!text.trim() || sending} onClick={() => void send()}>
-              <Icon d={ICON.send} size={13} strokeWidth={2} />
+              <Icon d={ICON.up} size={14} />
             </button>
           </div>
         ) : (
@@ -358,6 +382,7 @@ function TaskBody({ node, task, loaded, ctx }: { node: CanvasNode; task: KanbanT
     <div className="bd-task" onClick={(event) => linkClick(event, ctx)}>
       <span className="bd-task-head">
         <button type="button" className="bd-open" title="Abrir no kanban" onClick={() => ctx.openTasks(projeto)}>
+          <Icon d={ICON.kanban} size={14} />
           Tarefa · Kanban ↗
         </button>
         {state && (
@@ -374,9 +399,20 @@ function TaskBody({ node, task, loaded, ctx }: { node: CanvasNode; task: KanbanT
           {fallback || "Tarefa"}
         </span>
       )}
+      {task && task.subtasks_total > 0 && (
+        <span className="bd-task-progress">
+          <span className="bd-task-segs" aria-hidden="true">
+            {Array.from({ length: Math.min(12, task.subtasks_total) }, (_, i) => (
+              <span key={i} data-done={i < Math.round((task.subtasks_done / task.subtasks_total) * Math.min(12, task.subtasks_total)) ? "true" : undefined} />
+            ))}
+          </span>
+          <span className="mono">
+            {task.subtasks_done}/{task.subtasks_total} subtarefas
+          </span>
+        </span>
+      )}
       <span className="bd-task-meta mono">
         {projeto}
-        {task && task.subtasks_total > 0 ? ` · ${task.subtasks_done}/${task.subtasks_total} subtarefas` : ""}
         {!task && (loaded ? " · não está mais no kanban" : " · lendo o kanban…")}
       </span>
     </div>
@@ -398,12 +434,12 @@ function LinkBody({ url, ctx }: { url: string; ctx: CardCtx }) {
         {info.path}
       </span>
       <span className="bd-link-actions">
-        <button type="button" className="btn" onClick={() => ctx.openWeb(url)}>
+        <button type="button" className="bd-link-btn" onClick={() => ctx.openWeb(url)}>
           Abrir na MÊTIS
         </button>
         {info.local && (
-          <button type="button" className="btn" onClick={() => ctx.openWeb(url, true)}>
-            Modo de design
+          <button type="button" className="bd-link-btn" title="Abrir no modo de design" onClick={() => ctx.openWeb(url, true)}>
+            Design
           </button>
         )}
       </span>
@@ -417,8 +453,7 @@ function StickyBody({ node, editing, ctx }: { node: CanvasNode; editing: boolean
   const text = node.text ?? "";
   const html = useMemo(() => (editing ? "" : renderNote(text)), [text, editing]);
   return (
-    <div className="bd-sticky">
-      <span className="bd-caps">Nota sua</span>
+    <div className="bd-sticky" aria-label="Nota sua">
       {editing ? (
         <textarea
           autoFocus

@@ -31,11 +31,13 @@ import {
   taskText,
 } from "../lib/canvas";
 import { CoreError, type CoreClient } from "../lib/core";
-import { KIND_COLOR, KIND_GLYPH, KIND_LABEL, STATUS_COLOR } from "../lib/format";
+import { KIND_COLOR, KIND_LABEL, STATUS_COLOR } from "../lib/format";
 import type { Agent, BoardFile, BoardProject, BoardSummary, BrainHit, CanvasDoc, CanvasEdge, CanvasNode, CanvasSide, KanbanTask, Session, SessionKind } from "../types";
 import { AddMenu } from "./boards/AddMenu";
 import { Board, type BoardApi, type Selection } from "./boards/Board";
 import type { CardCtx } from "./boards/Cards";
+import { BD } from "./boards/icons";
+import { KindIcon } from "./KindIcon";
 import "./boards.css";
 import { Select } from "../ui/Select";
 
@@ -79,15 +81,20 @@ function rememberPath(path: string) {
   }
 }
 
-const HERE: { kind: CardKind; label: string }[] = [
-  { kind: "sessao", label: "Sessões" },
-  { kind: "nota", label: "Notas do Brain" },
-  { kind: "tarefa", label: "Tarefas" },
-  { kind: "link", label: "Links" },
-  { kind: "sticky", label: "Notas suas" },
-  { kind: "anexo", label: "Anexos" },
-  { kind: "grupo", label: "Grupos" },
+// v1.9.0: "Neste quadro" é uma linha por tipo (ícone, nome e quantos); clicar abre a lista dos
+// cartões daquele tipo, e clicar num cartão leva o quadro até ele.
+const HERE: { kind: CardKind; label: string; icon: string; color: string }[] = [
+  { kind: "sessao", label: "Sessões", icon: ICON.term, color: "var(--run)" },
+  { kind: "nota", label: "Notas do Brain", icon: ICON.brain, color: "var(--acc)" },
+  { kind: "tarefa", label: "Tarefas", icon: ICON.kanban, color: "var(--mut)" },
+  { kind: "link", label: "Links", icon: ICON.globe, color: "var(--mut)" },
+  { kind: "sticky", label: "Notas suas", icon: BD.sticky, color: "var(--wait)" },
+  { kind: "anexo", label: "Anexos", icon: ICON.file, color: "var(--mut)" },
+  { kind: "grupo", label: "Grupos", icon: BD.group, color: "var(--mut)" },
 ];
+
+/** A cor do projeto na lista: a da área dele no Brain (a mesma das nuvens do grafo). */
+const AREAS = new Set(["carreira", "trabalho", "clientes", "pessoal", "brain"]);
 
 /** Primeira linha da nota solta, sem a marcação do Markdown. */
 function firstLine(text: string): string {
@@ -113,6 +120,7 @@ export function BoardsView(props: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState<{ projeto: string; nome: string; busy?: boolean; error?: string } | null>(null);
+  const [openKinds, setOpenKinds] = useState<Set<CardKind>>(new Set());
 
   const apiRef = useRef<BoardApi | null>(null);
   const docRef = useRef<CanvasDoc | null>(null);
@@ -539,9 +547,11 @@ export function BoardsView(props: Props) {
     },
   };
 
+  const boardProject = info?.projeto ?? null;
   const ctx = useMemo<CardCtx>(
     () => ({
       client,
+      projeto: boardProject,
       openNote: (notePath) => live.current.onOpenNote({ path: notePath }),
       openNoteTitle: (title) => live.current.onOpenNote({ title }),
       openTasks: (projeto) => live.current.onOpenTasks(projeto),
@@ -553,7 +563,7 @@ export function BoardsView(props: Props) {
       setLabel: (id, label) => act.current.edit((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, label } : n)) })),
       stopEditing: () => setEditingId(null),
     }),
-    [client],
+    [client, boardProject],
   );
 
   // --- desenho ---------------------------------------------------------------------------------------------
@@ -575,12 +585,12 @@ export function BoardsView(props: Props) {
       const kind = cardKind(n);
       let label = "";
       let color = colorOf(n.color) ?? "var(--line2)";
-      let glyph: { text: string; color: string } | null = null;
+      let glyph: { kind: SessionKind; color: string } | null = null;
       if (kind === "sessao") {
         const meta = sessionMetaOf(n)!;
         const s = sessionsById.get(meta.sessao);
         label = meta.titulo;
-        glyph = { text: KIND_GLYPH[meta.kind], color: KIND_COLOR[meta.kind] };
+        glyph = { kind: meta.kind, color: KIND_COLOR[meta.kind] };
         color = s ? STATUS_COLOR[s.status] : "var(--fnt)";
       } else if (kind === "nota") {
         label = notas[n.file ?? ""]?.title ?? fileName(n.file ?? "");
@@ -611,6 +621,18 @@ export function BoardsView(props: Props) {
       tasks: new Set(nodes.map((n) => taskMetaOf(n)?.id).filter((x): x is string => !!x)),
     };
   }, [doc]);
+
+  const areaColor = (projeto: string) => {
+    const area = projects.find((p) => p.name === projeto)?.area ?? "";
+    return `var(--g-${AREAS.has(area) ? area : "semarea"})`;
+  };
+  const toggleKind = (kind: CardKind) =>
+    setOpenKinds((all) => {
+      const next = new Set(all);
+      if (next.has(kind)) next.delete(kind);
+      else next.add(kind);
+      return next;
+    });
 
   const linked = doc ? contextEdges(doc).length : 0;
   const count = doc?.nodes.length ?? 0;
@@ -670,13 +692,21 @@ export function BoardsView(props: Props) {
 
   return (
     <div className="bd-screen">
-      <aside className="bd-list">
+      <aside className="bd-list" aria-label="Lista de quadros">
         <header className="bd-list-head">
-          <span className="bd-caps">Quadros</span>
-          <button type="button" className="icon-btn" title="Novo quadro" aria-label="Novo quadro" onClick={() => (creating ? setCreating(null) : startCreate())}>
-            <Icon d={ICON.plus} size={15} />
+          <h1 className="screen-title">Quadros</h1>
+          <button
+            type="button"
+            className="bd-icon"
+            title="Novo quadro"
+            aria-label="Novo quadro"
+            aria-expanded={!!creating}
+            onClick={() => (creating ? setCreating(null) : startCreate())}
+          >
+            <Icon d={ICON.plus} size={17} />
           </button>
         </header>
+        {!empty && createForm && <div className="bd-list-create">{createForm}</div>}
         <div className="bd-list-body">
           {listError && (
             <div className="bd-list-note">
@@ -690,10 +720,13 @@ export function BoardsView(props: Props) {
           {empty && <p className="small bd-list-note">Nenhum quadro ainda.</p>}
           {groups.map(([projeto, boards]) => (
             <section key={projeto} className="bd-proj">
-              <span className="bd-proj-name">{projeto}</span>
+              <span className="bd-proj-name">
+                <span className="bd-proj-mark" style={{ background: areaColor(projeto) }} />
+                {projeto}
+              </span>
               {boards.map((b) => (
                 <button key={b.path} type="button" className="bd-item" aria-current={b.path === path ? "true" : undefined} title={b.path} onClick={() => void open(b.path)}>
-                  <Icon d={ICON.canvas} size={14} strokeWidth={1.8} />
+                  <Icon d={ICON.squaresFour} size={16} />
                   <span className="bd-item-name">{b.nome}</span>
                   <span className="bd-item-count mono">{b.path === path && doc ? doc.nodes.length : b.itens}</span>
                 </button>
@@ -702,12 +735,18 @@ export function BoardsView(props: Props) {
           ))}
           {doc && (
             <section className="bd-here" aria-label="Neste quadro">
-              <span className="bd-proj-name">Neste quadro</span>
+              <span className="bd-here-title">Neste quadro</span>
               {here.length === 0 && <p className="small bd-list-note">Nada ainda.</p>}
               {here.map((h) => (
                 <div key={h.kind} className="bd-here-group">
-                  <span className="bd-here-kind mono">{h.label}</span>
-                  {h.items.map((i) => (
+                  <button type="button" className="bd-here-kind" aria-expanded={openKinds.has(h.kind)} onClick={() => toggleKind(h.kind)} title={openKinds.has(h.kind) ? "Fechar a lista" : "Ver os cartões"}>
+                    <span className="bd-here-kind-icon" style={{ color: h.color }}>
+                      <Icon d={h.icon} size={15} />
+                    </span>
+                    <span className="bd-here-label">{h.label}</span>
+                    <span className="bd-item-count mono">{h.items.length}</span>
+                  </button>
+                  {openKinds.has(h.kind) && h.items.map((i) => (
                     <button
                       key={i.id}
                       type="button"
@@ -720,7 +759,7 @@ export function BoardsView(props: Props) {
                     >
                       {i.glyph ? (
                         <span className="bd-here-glyph" style={{ color: i.glyph.color }}>
-                          {i.glyph.text}
+                          <KindIcon kind={i.glyph.kind} size={13} />
                         </span>
                       ) : (
                         <span className="bd-here-mark" style={{ background: i.color }} />
@@ -734,11 +773,6 @@ export function BoardsView(props: Props) {
             </section>
           )}
         </div>
-        {!empty && <footer className="bd-list-foot">{createForm || (
-          <button type="button" className="btn" onClick={startCreate}>
-            <Icon d={ICON.plus} size={12} strokeWidth={2.2} /> Novo quadro
-          </button>
-        )}</footer>}
       </aside>
 
       {empty ? (
@@ -755,7 +789,7 @@ export function BoardsView(props: Props) {
             <p>Solte uma nota do Brain em cima de uma sessão e ela recebe a nota como contexto.</p>
             {createForm || (
               <button type="button" className="btn primary" onClick={startCreate}>
-                <Icon d={ICON.plus} size={12} strokeWidth={2.2} /> Novo quadro
+                <Icon d={ICON.plus} size={14} /> Novo quadro
               </button>
             )}
           </div>
@@ -764,8 +798,9 @@ export function BoardsView(props: Props) {
         <section className="bd-main">
           <header className="bd-bar">
             <div className="bd-bar-left">
-              <span className="bd-caps">Quadros{info?.projeto ? ` · ${info.projeto}` : ""}</span>
-              {info && <b className="bd-title">{info.nome}</b>}
+              <span className="bd-crumb">{info?.projeto ?? "Quadros"}</span>
+              {info && <Icon d={ICON.chevron} size={11} />}
+              {info && <strong className="bd-title">{info.nome}</strong>}
               {info && (
                 <span className="bd-save mono" data-state={save.state} title={save.error}>
                   {saveLabel}
@@ -781,15 +816,16 @@ export function BoardsView(props: Props) {
               {info && client && (
                 <button
                   type="button"
-                  className="btn"
+                  className="bd-ghost"
                   title="Abrir este .canvas no Obsidian"
                   onClick={() => void client.openInObsidian(info.path).catch((cause) => props.onToast(cause instanceof Error ? cause.message : String(cause)))}
                 >
+                  <Icon d={ICON.external} size={16} />
                   Abrir no Obsidian
                 </button>
               )}
               <button type="button" className="btn primary bd-add-btn" disabled={!doc} aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
-                <Icon d={ICON.plus} size={13} strokeWidth={2.2} /> Adicionar
+                <Icon d={ICON.plus} size={15} /> Adicionar
               </button>
               {adding && doc && (
                 <AddMenu
@@ -863,13 +899,12 @@ export function BoardsView(props: Props) {
                 )}
               </div>
             )}
+            {doc && (
+              <footer className="bd-foot mono" title="Arraste uma nota do Brain para cima de uma sessão para ligar">
+                {info ? `${info.nome}.canvas` : "—"} · {count} {count === 1 ? "item" : "itens"} · {linked} {linked === 1 ? "precedente ligado" : "precedentes ligados"}
+              </footer>
+            )}
           </div>
-          <footer className="bd-foot">
-            <span className="mono">
-              {info ? `${info.nome}.canvas` : "—"} · {count} {count === 1 ? "item" : "itens"} · {linked} {linked === 1 ? "precedente ligado" : "precedentes ligados"}
-            </span>
-            <span className="bd-foot-hint">arraste uma nota do Brain para cima de uma sessão para ligar</span>
-          </footer>
         </section>
       )}
     </div>

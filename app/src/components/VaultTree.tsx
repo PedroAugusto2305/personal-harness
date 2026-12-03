@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CoreClient } from "../lib/core";
 import type { VaultNode } from "../types";
+import { ICON, Icon } from "../icons";
+import { KindGlyph, kindFromPath } from "./brainKinds";
 
 /**
  * Árvore do vault (v0.9.9), como a barra de arquivos do Obsidian: pastas que abrem e fecham
@@ -77,6 +79,18 @@ export function VaultTree({ client, tick, current, onOpen, storageKey, initialOp
   }, [current]);
 
   const visible = useMemo(() => (tree ?? []).filter((n) => !hide.includes(n.caminho)), [tree, hide]);
+  /** v1.9.0: quantas notas cada pasta tem (contando as subpastas), à direita do nome. */
+  const counts = useMemo(() => {
+    const out = new Map<string, number>();
+    const walk = (node: VaultNode): number => {
+      if (node.tipo !== "pasta") return 1;
+      const n = (node.filhos ?? []).reduce((sum, child) => sum + walk(child), 0);
+      out.set(node.caminho, n);
+      return n;
+    };
+    (tree ?? []).forEach(walk);
+    return out;
+  }, [tree]);
   const toggle = (path: string) =>
     setOpen((prev) => {
       const next = new Set(prev);
@@ -94,9 +108,10 @@ export function VaultTree({ client, tick, current, onOpen, storageKey, initialOp
           <div key={node.caminho} role="group">
             <button type="button" className="vt-row vt-folder" style={pad} aria-expanded={isOpen} onClick={() => toggle(node.caminho)} title={node.caminho}>
               <span className="vt-chev" aria-hidden="true">
-                {isOpen ? "⌄" : "›"}
+                <Icon d={isOpen ? ICON.caretDown : ICON.chevron} size={13} />
               </span>
               <span className="vt-name">{node.nome}</span>
+              <span className="vt-count">{counts.get(node.caminho) ?? ""}</span>
             </button>
             {isOpen && node.filhos && render(node.filhos, depth + 1)}
           </div>
@@ -112,7 +127,7 @@ export function VaultTree({ client, tick, current, onOpen, storageKey, initialOp
           onClick={() => onOpen(node.caminho)}
           title={node.caminho}
         >
-          <span className="vt-chev" aria-hidden="true" />
+          <KindGlyph tipo={kindFromPath(node.caminho)} size={14} />
           <span className="vt-name">{node.nome}</span>
         </button>
       );

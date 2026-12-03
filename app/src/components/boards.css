@@ -1,20 +1,13 @@
-/* Quadros (v0.9.1). O .canvas do Obsidian visto pela MÊTIS: a mesma grade de pontinhos das
-   Automações, cartões com a borda na cor do Obsidian (ou do estado da sessão), ligações curvas
-   com rótulo. Só tokens do tema: funciona no Drácula, no Grafite e no Claro. */
+/* Quadros (v1.9.0, o protótipo aprovado). O .canvas do Obsidian visto pela MÊTIS: à esquerda o
+   título, os quadros por projeto e o que há neste quadro; à direita a barra com o caminho e o
+   Adicionar, e o quadro num recorte arredondado com a grade de pontinhos, a pílula de informação
+   embaixo à esquerda e o zoom embaixo à direita. Só tokens do tema. */
 
 .bd-screen {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  background: var(--bg);
-}
-
-.bd-caps {
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fnt);
+  background: var(--side);
 }
 
 .bd-blank {
@@ -42,28 +35,61 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--side);
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--hair);
 }
 
 .bd-list-head {
-  height: 48px;
   flex: 0 0 auto;
-  padding: 0 10px 0 14px;
+  padding: 22px 14px 12px 18px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
+}
+
+.bd-list-head .screen-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.1;
+}
+
+.bd-icon {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mut);
+  transition:
+    background var(--dur-1),
+    color var(--dur-1);
+}
+
+.bd-icon:hover,
+.bd-icon[aria-expanded="true"] {
+  background: var(--bg);
+  color: var(--tx);
+}
+
+.bd-list-create {
+  flex: 0 0 auto;
+  margin: 0 10px 10px;
+  padding: 12px;
+  border-radius: var(--r-lg);
+  background: var(--bg);
 }
 
 .bd-list-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px;
+  padding: 0 10px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 2px;
 }
 
 .bd-list-note {
@@ -90,37 +116,65 @@
 .bd-proj {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
-.bd-proj-name {
-  padding: 4px 8px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  color: var(--fnt);
-}
-
-.bd-item {
-  min-height: 30px;
-  padding: 0 8px;
+.bd-proj-name,
+.bd-here-title {
+  padding: 12px 8px 6px;
   display: flex;
   align-items: center;
   gap: 8px;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fnt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bd-here-title {
+  padding-top: 18px;
+}
+
+.bd-proj-mark {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 3px;
+}
+
+.bd-item {
+  height: 36px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: 9px;
   background: none;
   color: var(--mut);
+  font-size: 13.5px;
   text-align: left;
+  transition:
+    background var(--dur-1),
+    color var(--dur-1);
 }
 
 .bd-item:hover {
-  background: color-mix(in srgb, var(--elev) 60%, transparent);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
   color: var(--tx);
 }
 
 .bd-item[aria-current="true"] {
-  background: var(--sel);
+  background: var(--bg);
   color: var(--tx);
+}
+
+.bd-item svg {
+  flex: 0 0 auto;
 }
 
 .bd-item-name {
@@ -132,16 +186,15 @@
 }
 
 .bd-item-count {
+  flex: 0 0 auto;
   font-size: var(--fs-xs);
   color: var(--fnt);
 }
 
 .bd-here {
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .bd-here-group {
@@ -151,29 +204,49 @@
 }
 
 .bd-here-kind {
-  padding: 2px 8px;
-  font-size: var(--fs-2xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fnt);
+  height: 32px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mut);
+  font-size: var(--fs-base);
+  text-align: left;
+  transition:
+    background var(--dur-1),
+    color var(--dur-1);
+}
+
+.bd-here-kind:hover,
+.bd-here-kind[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  color: var(--tx);
+}
+
+.bd-here-kind-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
 }
 
 .bd-here-item {
-  min-height: 26px;
-  padding: 0 8px;
+  min-height: 28px;
+  padding: 0 10px 0 22px;
   display: flex;
   align-items: center;
   gap: 8px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: none;
   color: var(--mut);
   text-align: left;
-  font-size: var(--fs-base);
+  font-size: var(--fs-sm);
 }
 
 .bd-here-item:hover {
-  background: color-mix(in srgb, var(--elev) 60%, transparent);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
   color: var(--tx);
 }
 
@@ -186,15 +259,12 @@
   width: 8px;
   height: 8px;
   flex: 0 0 auto;
-  border-radius: var(--r-xs);
+  border-radius: 3px;
 }
 
 .bd-here-glyph {
-  width: 12px;
   flex: 0 0 auto;
-  text-align: center;
-  font-size: var(--fs-sm);
-  line-height: 1;
+  display: inline-flex;
 }
 
 .bd-here-label {
@@ -203,20 +273,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.bd-list-foot {
-  flex: 0 0 auto;
-  padding: 10px 12px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-top: 1px solid var(--line);
-}
-
-.bd-list-foot > .btn {
-  height: 30px;
-  font-size: var(--fs-sm);
 }
 
 /* Novo quadro: projeto e nome, sem janela. */
@@ -235,15 +291,14 @@
 }
 
 .bd-field select,
-
 .bd-field .ui-select,
 .bd-field input {
   width: 100%;
-  height: 30px;
+  height: 32px;
   padding: 0 10px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line2);
-  background: var(--bg);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--side);
   color: var(--tx);
   outline: none;
   font-size: var(--fs-base);
@@ -251,7 +306,6 @@
 }
 
 .bd-field select:focus,
-
 .bd-field .ui-select:focus,
 .bd-field input:focus {
   border-color: var(--acc);
@@ -300,7 +354,10 @@
 
 .bd-welcome h2 {
   margin: 0;
-  font-size: var(--fs-2xl);
+  font-family: var(--disp);
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--tx);
 }
 
@@ -329,28 +386,38 @@
 .bd-bar {
   position: relative;
   z-index: 6; /* o menu Adicionar abre por cima do zoom do quadro (z 5) */
-  height: 48px;
+  height: 60px;
   flex: 0 0 auto;
-  padding: 0 14px;
+  padding: 0 18px 0 22px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
+  gap: 10px;
 }
 
 .bd-bar-left {
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   white-space: nowrap;
+  color: var(--fnt);
+}
+
+.bd-crumb {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-base);
+  color: var(--fnt);
 }
 
 .bd-title {
   min-width: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--tx);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -359,7 +426,8 @@
   display: inline-flex;
   align-items: baseline;
   gap: 8px;
-  font-size: var(--fs-xs);
+  font-family: var(--ui-font);
+  font-size: 12.5px;
   color: var(--fnt);
 }
 
@@ -375,47 +443,79 @@
 .bd-addwrap {
   position: relative;
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.bd-add-btn {
-  height: 30px;
+.bd-ghost {
+  height: 34px;
+  padding: 0 12px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mut);
   font-size: var(--fs-base);
+  white-space: nowrap;
+  transition:
+    background var(--dur-1),
+    color var(--dur-1);
 }
 
+.bd-ghost:hover {
+  background: var(--bg);
+  color: var(--tx);
+}
+
+.bd-bar .bd-add-btn {
+  height: 34px;
+  padding: 0 14px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--acc);
+  color: var(--onacc);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.bd-bar .bd-add-btn:disabled {
+  opacity: 0.5;
+}
+
+/* O quadro: recorte com o canto de cima arredondado, encostado na borda da janela. */
 .bd-stage {
   flex: 1 1 auto;
   min-height: 0;
+  margin-left: 14px;
   position: relative;
   display: flex;
   overflow: hidden;
   overflow: clip; /* foco num campo de cartão não rola o quadro por baixo do pan */
+  border-radius: 16px 0 0 0;
+  background: var(--bar);
 }
 
 .bd-foot {
-  height: 28px;
-  flex: 0 0 auto;
-  padding: 0 12px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: var(--bar);
-  border-top: 1px solid var(--line);
-  font-size: var(--fs-sm);
-  color: var(--mut);
+  position: absolute;
+  z-index: 5;
+  left: 16px;
+  bottom: 16px;
+  max-width: calc(100% - 220px);
+  padding: 8px 13px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--side) 94%, transparent);
+  font-size: 11.5px;
+  color: var(--fnt);
   white-space: nowrap;
   overflow: hidden;
-}
-
-.bd-foot .mono {
-  font-size: var(--fs-xs);
-}
-
-.bd-foot-hint {
-  margin-left: auto;
-  min-width: 0;
-  color: var(--fnt);
-  overflow: hidden;
   text-overflow: ellipsis;
+  pointer-events: auto;
 }
 
 /* --- o quadro (pan e zoom) ------------------------------------------------------------------------ */
@@ -428,8 +528,8 @@
   overflow: clip; /* foco num botão não rola o quadro por baixo do pan */
   cursor: grab;
   touch-action: none;
-  background-color: var(--term);
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--line2) 90%, transparent) 1.1px, transparent 1.4px);
+  background-color: var(--bar);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--line) 90%, transparent) 1px, transparent 1.3px);
 }
 
 .bd-viewport:active {
@@ -523,15 +623,21 @@
   position: absolute;
   display: flex;
   flex-direction: column;
-  border: 2px solid var(--c, var(--line2));
-  border-radius: var(--r-md);
+  border: 1px solid var(--c, var(--line));
+  border-radius: 14px;
   background: var(--bg);
   color: var(--tx);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
   cursor: grab;
   transition:
-    box-shadow 140ms,
-    opacity 140ms;
+    box-shadow var(--dur-2),
+    opacity var(--dur-2);
+}
+
+/* Borda pintada pelo Obsidian (ou pelo estado da sessão): um pouco mais forte. */
+.bd-card[data-tinted="true"],
+.bd-card[data-kind="sessao"] {
+  border-color: color-mix(in srgb, var(--c) 55%, transparent);
 }
 
 /* O miolo corta o que passa; os pontinhos de ligar e o canto ficam de fora. */
@@ -539,7 +645,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-  border-radius: var(--r-sm);
+  border-radius: 13px;
 }
 
 .bd-card img {
@@ -550,7 +656,7 @@
 
 .bd-card[data-selected="true"] {
   box-shadow:
-    0 0 0 2px var(--term),
+    0 0 0 2px var(--bar),
     0 0 0 4px var(--acc),
     0 8px 22px rgba(0, 0, 0, 0.25);
 }
@@ -689,10 +795,15 @@
 /* Grupo: moldura com nome, atrás dos cartões. */
 .bd-group {
   position: absolute;
-  border: 2px solid var(--c, var(--line2));
-  border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--c, var(--line2)) 8%, transparent);
+  border: 1px dashed var(--c, var(--line2));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--c, var(--acc)) 4%, transparent);
   cursor: grab;
+}
+
+.bd-group[data-tinted="true"] {
+  border-style: solid;
+  background: color-mix(in srgb, var(--c) 8%, transparent);
 }
 
 .bd-group[data-selected="true"] {
@@ -701,15 +812,15 @@
 
 .bd-group-label {
   position: absolute;
-  left: 0;
-  bottom: calc(100% + 6px);
-  max-width: 100%;
-  padding: 2px 10px;
-  border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--c, var(--line2)) 30%, var(--term));
-  color: var(--tx);
-  font-size: var(--fs-md);
-  font-weight: 600;
+  left: 14px;
+  top: -11px;
+  max-width: calc(100% - 28px);
+  padding: 0 8px;
+  border-radius: var(--r-xs);
+  background: var(--bar);
+  color: var(--mut);
+  font-size: 12.5px;
+  font-weight: 500;
   line-height: 22px;
   white-space: nowrap;
   overflow: hidden;
@@ -729,15 +840,58 @@
 /* --- nota do Brain e anexo ------------------------------------------------------------------------- */
 
 .bd-note {
-  padding: 12px 14px;
+  --k: var(--fnt);
+  padding: 13px 14px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
-.bd-note-path {
+.bd-note-head {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
   font-size: var(--fs-sm);
+  color: var(--k);
+  white-space: nowrap;
+}
+
+.bd-note-head svg {
+  flex: 0 0 auto;
+}
+
+.bd-note-kind {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bd-note-side {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fnt);
+}
+
+.bd-note-side[data-status="proposta"] {
+  color: var(--wait);
+}
+
+.bd-note-side[data-status="aceita"] {
+  color: var(--ok);
+}
+
+.bd-note-side[data-status="substituida"] {
+  text-decoration: line-through;
+}
+
+.bd-note-sub {
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
   color: var(--fnt);
   white-space: nowrap;
   overflow: hidden;
@@ -751,9 +905,9 @@
   background: none;
   color: var(--tx);
   text-align: left;
-  font-size: var(--fs-lg);
-  font-weight: 700;
-  line-height: 1.35;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -772,38 +926,13 @@ button.bd-note-title:hover {
   margin: 0;
   overflow-y: auto;
   color: var(--mut);
-  font-size: var(--fs-base);
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.45;
   word-break: break-word;
 }
 
 .bd-note-sum.mono {
   font-size: var(--fs-xs);
-}
-
-.bd-tags {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.bd-tag {
-  padding: 0 8px;
-  border-radius: var(--r-pill);
-  background: var(--soft);
-  color: var(--acct);
-  font-size: var(--fs-xs);
-  line-height: 19px;
-}
-
-.bd-tag[data-status="proposta"] {
-  background: color-mix(in srgb, var(--wait) 16%, transparent);
-  color: var(--wait);
-}
-
-.bd-tag[data-status="substituida"] {
-  text-decoration: line-through;
 }
 
 .bd-missing-note {
@@ -824,15 +953,15 @@ button.bd-note-title:hover {
 
 .bd-session-head {
   flex: 0 0 auto;
-  padding: 8px 10px 4px;
+  padding: 10px 12px 6px 10px;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
 }
 
 .bd-avatar {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -854,6 +983,7 @@ button.bd-note-title:hover {
 
 .bd-session-name b {
   font-size: var(--fs-md);
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -862,13 +992,22 @@ button.bd-note-title:hover {
 .bd-session-name .mono {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: var(--fs-xs);
+  gap: 6px;
+  font-family: var(--ui-font);
+  font-size: var(--fs-sm);
+}
+
+.bd-session-name .dot {
+  width: 6px;
+  height: 6px;
 }
 
 .bd-open {
   flex: 0 0 auto;
   padding: 2px 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   border: 0;
   border-radius: var(--r-sm);
   background: none;
@@ -904,8 +1043,6 @@ button.bd-note-title:hover {
   padding: 10px 12px;
   overflow-y: auto;
   background: var(--term);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
 }
 
 .bd-term {
@@ -967,14 +1104,14 @@ button.bd-note-title:hover {
 .bd-say {
   flex: 1;
   min-width: 0;
-  height: 32px;
-  padding: 0 4px 0 10px;
+  height: 36px;
+  padding: 0 4px 0 8px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  border: 1px solid var(--line2);
+  gap: 8px;
+  border: 1px solid transparent;
   border-radius: var(--r-md);
-  background: var(--term);
+  background: transparent;
 }
 
 .bd-say:focus-within {
@@ -993,21 +1130,21 @@ button.bd-note-title:hover {
 }
 
 .bd-say-send {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: var(--acc);
   color: var(--onacc);
 }
 
 .bd-say-send:disabled {
   background: var(--elev);
-  color: var(--fnt);
+  color: var(--tx);
 }
 
 .bd-reopen {
@@ -1018,10 +1155,10 @@ button.bd-note-title:hover {
 /* --- tarefa ------------------------------------------------------------------------------------------- */
 
 .bd-task {
-  padding: 10px 12px;
+  padding: 13px 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
 .bd-task-head {
@@ -1034,7 +1171,8 @@ button.bd-note-title:hover {
 
 .bd-task-head .bd-open {
   padding-left: 0;
-  color: var(--fnt);
+  color: var(--mut);
+  font-weight: 400;
 }
 
 .bd-task-head .bd-open:hover {
@@ -1054,8 +1192,8 @@ button.bd-note-title:hover {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  font-size: var(--fs-base);
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
   line-height: 1.4;
   word-break: break-word;
 }
@@ -1066,6 +1204,36 @@ button.bd-note-title:hover {
 
 .bd-task-text a {
   color: var(--acct);
+}
+
+.bd-task-progress {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bd-task-progress .mono {
+  font-size: var(--fs-xs);
+  color: var(--mut);
+  white-space: nowrap;
+}
+
+.bd-task-segs {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 3px;
+}
+
+.bd-task-segs > span {
+  flex: 1 1 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--elev);
+}
+
+.bd-task-segs > span[data-done="true"] {
+  background: var(--run);
 }
 
 .bd-task-meta {
@@ -1080,7 +1248,7 @@ button.bd-note-title:hover {
 /* --- link ---------------------------------------------------------------------------------------------- */
 
 .bd-link {
-  padding: 10px 12px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -1095,15 +1263,15 @@ button.bd-note-title:hover {
 }
 
 .bd-addr {
-  height: 28px;
+  height: 30px;
   flex: 0 0 auto;
   padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--term);
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--side);
   color: var(--mut);
   font-size: var(--fs-sm);
-  line-height: 26px;
+  line-height: 30px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1120,30 +1288,42 @@ button.bd-note-title:hover {
   gap: 6px;
 }
 
-.bd-link-actions .btn {
-  height: 28px;
-  padding: 0 10px;
+.bd-link-btn {
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--acct);
   font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.bd-link-btn:hover {
+  background: var(--soft);
 }
 
 /* --- nota sua ----------------------------------------------------------------------------------------- */
 
 .bd-card[data-kind="sticky"] {
-  border-color: color-mix(in srgb, var(--c) 40%, transparent);
-  border-left: 4px solid var(--c);
-  background: color-mix(in srgb, var(--c) 9%, var(--bg));
+  border-color: color-mix(in srgb, var(--c) 35%, transparent);
+  border-radius: 4px 14px 14px 14px;
+  background: color-mix(in srgb, var(--c) 14%, var(--bg));
+}
+
+.bd-card[data-kind="sticky"] > .bd-sticky {
+  border-radius: 3px 13px 13px 13px;
 }
 
 .bd-sticky {
-  padding: 10px 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.bd-sticky .bd-caps {
-  flex: 0 0 auto;
-  color: var(--c);
+.bd-sticky .bd-md.markdown {
+  font-size: var(--fs-md);
 }
 
 .bd-md.markdown {
@@ -1213,29 +1393,29 @@ button.bd-note-title:hover {
 .bd-zoom {
   position: absolute;
   z-index: 5;
-  right: 14px;
-  top: 14px;
+  right: 16px;
+  bottom: 16px;
   padding: 4px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--side);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--side) 94%, transparent);
   cursor: default;
 }
 
 .bd-zoom button {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: 9px;
   background: none;
   color: var(--mut);
+  transition:
+    background var(--dur-1),
+    color var(--dur-1);
 }
 
 .bd-zoom button:hover {
@@ -1244,9 +1424,11 @@ button.bd-note-title:hover {
 }
 
 .bd-zoom span {
-  padding: 2px 0 1px;
+  min-width: 42px;
+  padding: 0 4px 0 8px;
   font-size: var(--fs-xs);
   color: var(--fnt);
+  text-align: center;
 }
 
 .bd-cardbar,
@@ -1258,9 +1440,9 @@ button.bd-note-title:hover {
   align-items: center;
   gap: 3px;
   border: 1px solid var(--line2);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: var(--side);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-pop);
   cursor: default;
 }
 
@@ -1320,8 +1502,8 @@ button.bd-note-title:hover {
 }
 
 .bd-barbtn {
-  height: 24px;
-  min-width: 24px;
+  height: 28px;
+  min-width: 28px;
   padding: 0 7px;
   display: inline-flex;
   align-items: center;
@@ -1567,4 +1749,12 @@ button.bd-note-title:hover {
 
 .bd-ctx {
   color: var(--fnt);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-screen *,
+  .bd-screen *::before,
+  .bd-screen *::after {
+    transition: none !important;
+  }
 }

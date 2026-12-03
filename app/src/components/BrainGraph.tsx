@@ -14,9 +14,10 @@ import {
   type SimulationNodeDatum,
 } from "d3-force";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ICON, Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
-import { TYPE_ICON, TYPE_LABEL } from "../lib/obsidian";
 import type { BrainGraphData, GraphNodeData } from "../types";
+import { BR, KindGlyph, kindMeta } from "./brainKinds";
 
 interface Props {
   client: CoreClient | null;
@@ -39,18 +40,21 @@ interface Link extends SimulationLinkDatum<Node> {
   same: boolean;
 }
 
-const FILTERS: { key: string; label: string; tipos: string[] }[] = [
-  { key: "projeto", label: "Projetos", tipos: ["projeto"] },
-  { key: "decisao", label: "Decisões", tipos: ["decisao"] },
-  { key: "incidente", label: "Incidentes", tipos: ["incidente"] },
-  { key: "aprendizado", label: "Aprendizados", tipos: ["aprendizado"] },
-  { key: "entrega", label: "Entregas", tipos: ["entrega"] },
-  { key: "conhecimento", label: "Conhecimento", tipos: ["permanente", "literatura", "moc"] },
-  { key: "diario", label: "Diário", tipos: ["daily"] },
-  { key: "outras", label: "Outras", tipos: [] },
+// v1.9.0 (o protótipo aprovado): o nó tem a cor do tipo e a legenda embaixo liga e desliga cada
+// tipo (antes eram os filtros no topo). A nuvem atrás continua na cor da área.
+const FILTERS: { key: string; label: string; tipos: string[]; color: string }[] = [
+  { key: "projeto", label: "Projeto", tipos: ["projeto"], color: "--tx" },
+  { key: "decisao", label: "Decisão", tipos: ["decisao"], color: "--acc" },
+  { key: "aprendizado", label: "Aprendizado", tipos: ["aprendizado"], color: "--wait" },
+  { key: "entrega", label: "Entrega", tipos: ["entrega"], color: "--run" },
+  { key: "incidente", label: "Incidente", tipos: ["incidente"], color: "--warn" },
+  { key: "conhecimento", label: "Conhecimento", tipos: ["permanente", "literatura", "moc"], color: "--g-brain" },
+  { key: "diario", label: "Diário", tipos: ["daily"], color: "--fnt" },
+  { key: "outras", label: "Outras", tipos: [], color: "--mut" },
 ];
 const CATEGORY = new Map(FILTERS.flatMap((f) => f.tipos.map((t) => [t, f.key] as const)));
 const categoryOf = (tipo: string) => CATEGORY.get(tipo) ?? "outras";
+const CATEGORY_COLOR = new Map(FILTERS.map((f) => [f.key, f.color] as const));
 
 const GROUP_VAR: Record<string, string> = {
   carreira: "--g-carreira",
@@ -363,10 +367,14 @@ export function BrainGraph({ client, tick, highlight, current, onOpen }: Props) 
     const css = getComputedStyle(document.documentElement);
     const token = (name: string) => css.getPropertyValue(name).trim() || "#888888";
     const color = Object.fromEntries(Object.entries(GROUP_VAR).map(([g, v]) => [g, token(v)]));
+    const fill = Object.fromEntries(FILTERS.map((f) => [f.key, token(f.color)]));
     const line = token("--line2");
     const accent = token("--acc");
     const text = token("--mut");
     const strong = token("--tx");
+    const ground = token("--bar");
+    // O canvas não lê variável CSS: a fonte dos títulos vem do tema pelo getComputedStyle.
+    const display = css.getPropertyValue("--disp").trim() || "system-ui, sans-serif";
     const { k, x: vx, y: vy } = view.current;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -412,7 +420,8 @@ export function BrainGraph({ client, tick, highlight, current, onOpen }: Props) 
     // Ligações: dentro do projeto em cinza; entre projetos (os precedentes) na cor de acento.
     ctx.lineWidth = Math.max(0.35, 0.8 / k);
     for (const pass of ["plain", "cross"] as const) {
-      ctx.strokeStyle = pass === "cross" && cross ? accent : line;
+      // Com o mouse num nó, as ligações dele acendem no acento (o "quente" do protótipo).
+      ctx.strokeStyle = near || (pass === "cross" && cross) ? accent : line;
       for (const [a, b] of data.edges) {
         if (!shown[a] || !shown[b]) continue;
         const na = data.nodes[a];
@@ -420,6 +429,7 @@ export function BrainGraph({ client, tick, highlight, current, onOpen }: Props) 
         const isCross = !!na.projeto && !!nb.projeto && na.projeto !== nb.projeto;
         if ((pass === "cross") !== isCross) continue;
         const on = near ? a === focus || b === focus : lit(a) && lit(b);
+        if (near) ctx.strokeStyle = on ? accent : line;
         // Com o mouse num nó, as ligações dele acendem; parado, as entre projetos ficam discretas.
         ctx.globalAlpha = on ? (near ? 0.9 : pass === "cross" && cross ? 0.22 : 0.3) : 0.05;
         ctx.beginPath();
@@ -429,20 +439,35 @@ export function BrainGraph({ client, tick, highlight, current, onOpen }: Props) 
       }
     }
 
-    // Nós.
+    // Nós: a cor do tipo; o projeto com um halo claro; a nota em foco com o anel no acento.
     data.nodes.forEach((n, i) => {
       if (!shown[i]) return;
+      const project = n.tipo === "projeto";
       ctx.globalAlpha = lit(i) ? 1 : 0.14;
-      ctx.fillStyle = color[n.group];
+      if (project) {
+        ctx.fillStyle = strong;
+        ctx.globalAlpha *= 0.1;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r + 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = lit(i) ? 1 : 0.14;
+      }
+      ctx.fillStyle = fill[categoryOf(n.tipo)] ?? text;
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
       ctx.fill();
       if (n.path === current || i === focus) {
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = 0.28;
         ctx.strokeStyle = accent;
-        ctx.lineWidth = Math.max(1, 2 / k);
+        ctx.lineWidth = Math.max(2, 5 / k);
         ctx.beginPath();
-        ctx.arc(n.x, n.y, n.r + 3 / k + 1, 0, Math.PI * 2);
+        ctx.arc(n.x, n.y, n.r + Math.max(2.5, 3.5 / k), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = Math.max(0.8, 1.5 / k);
+        ctx.strokeStyle = n.path === current ? accent : ground;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r + 0.5, 0, Math.PI * 2);
         ctx.stroke();
         ctx.lineWidth = Math.max(0.35, 0.8 / k);
       }
@@ -462,8 +487,8 @@ export function BrainGraph({ client, tick, highlight, current, onOpen }: Props) 
       const sy = n.y * k + vy + n.r * k + 3;
       if (sx < -100 || sx > w + 100 || sy < -20 || sy > h + 20) return;
       ctx.globalAlpha = lit(i) ? 1 : 0.25;
-      ctx.font = project ? '600 11px "Geist Mono", ui-monospace, monospace' : "11px Geist, system-ui, sans-serif"; // o canvas não lê variável CSS
-      ctx.fillStyle = project ? strong : text;
+      ctx.font = `600 ${n.degree > 40 ? 15 : 12.5}px ${display}`;
+      ctx.fillStyle = n.degree > 40 ? strong : text;
       const label = n.title.length > 42 ? `${n.title.slice(0, 40)}…` : n.title;
       ctx.fillText(label, sx, sy);
     });
@@ -580,6 +605,18 @@ export function BrainGraph({ client, tick, highlight, current, onOpen }: Props) 
 
   const shownCount = data ? data.nodes.filter(visible).length : 0;
 
+  /** Na dica: quantas ligações o nó tem com notas de outros projetos. */
+  const hoverOther = useMemo(() => {
+    if (!hover || !data || !hover.node.projeto) return 0;
+    const n = hover.node;
+    return [...(neighbors.get(n.i) ?? [])].filter((j) => data.nodes[j].projeto && data.nodes[j].projeto !== n.projeto).length;
+  }, [hover, data, neighbors]);
+
+  const center = () => {
+    touched.current = false;
+    fit();
+  };
+
   return (
     <div className="graph" ref={box}>
       <canvas
@@ -596,29 +633,63 @@ export function BrainGraph({ client, tick, highlight, current, onOpen }: Props) 
       {!data && <div className="graph-status small">{error ? `Não deu para montar o grafo: ${error}` : "Montando o grafo…"}</div>}
       {data && (
         <>
-          <div className="graph-bar" role="group" aria-label="Filtros do grafo">
-            {FILTERS.map((f) => (
-              <button key={f.key} type="button" className="filter-chip" aria-pressed={!hidden.has(f.key)} onClick={() => setHidden((s) => toggle(s, f.key))}>
-                {f.label}
-              </button>
-            ))}
-            <span className="graph-sep" />
-            <button type="button" className="filter-chip" aria-pressed={cross} onClick={() => setCross((v) => !v)} title="Ligações entre notas de projetos diferentes">
-              Precedentes entre projetos
+          {/* Ferramentas, à direita em cima: zoom, ajustes (áreas, o que mostrar e forças), centralizar e reorganizar. */}
+          <div className="graph-tools" role="toolbar" aria-label="Ferramentas do grafo">
+            <button type="button" title="Aproximar" aria-label="Aproximar" onClick={() => zoomAt(size.current.w / 2, size.current.h / 2, 1.3)}>
+              <Icon d={BR.zoomIn} size={17} />
             </button>
-            <button type="button" className="filter-chip" aria-pressed={orphans} onClick={() => setOrphans((v) => !v)}>
-              Notas sem ligação
+            <button type="button" title="Afastar" aria-label="Afastar" onClick={() => zoomAt(size.current.w / 2, size.current.h / 2, 1 / 1.3)}>
+              <Icon d={BR.zoomOut} size={17} />
             </button>
-            <button type="button" className="filter-chip" aria-pressed={names} onClick={() => setNames((v) => !v)} title="Mostra o nome dos projetos no grafo">
-              Nomes
+            <button
+              type="button"
+              title="Áreas, o que mostrar e forças"
+              aria-label="Ajustes do grafo"
+              aria-pressed={showForces}
+              aria-expanded={showForces}
+              onClick={() => setShowForces((v) => !v)}
+            >
+              <Icon d={ICON.sliders} size={17} />
             </button>
-            <span className="graph-sep" />
-            <button type="button" className="filter-chip" aria-pressed={showForces} aria-expanded={showForces} onClick={() => setShowForces((v) => !v)}>
-              Forças
+            <button type="button" title="Centralizar" aria-label="Centralizar" onClick={center}>
+              <Icon d={BR.target} size={17} />
+            </button>
+            <button type="button" title="Reorganizar" aria-label="Reorganizar" onClick={reheat}>
+              <Icon d={ICON.refresh} size={17} />
             </button>
           </div>
           {showForces && (
-            <div className="graph-forces" role="group" aria-label="Forças do grafo">
+            <div className="graph-forces" role="group" aria-label="Ajustes do grafo">
+              <span className="graph-forces-title">Áreas</span>
+              <div className="graph-areas">
+                {data.groups.map((g) => (
+                  <button
+                    key={g.key}
+                    type="button"
+                    className="graph-legend-item"
+                    aria-pressed={!hiddenGroups.has(g.key)}
+                    onClick={() => setHiddenGroups((s) => toggle(s, g.key))}
+                    title={g.key === "semarea" ? "Projetos cuja nota não tem area: no frontmatter" : undefined}
+                  >
+                    <span className="graph-dot" style={{ background: `var(${GROUP_VAR[g.key]})` }} />
+                    {g.label}
+                    <span className="mono">{g.count}</span>
+                  </button>
+                ))}
+              </div>
+              <span className="graph-forces-title">Mostrar</span>
+              <div className="graph-shows">
+                <button type="button" className="filter-chip" aria-pressed={cross} onClick={() => setCross((v) => !v)} title="Ligações entre notas de projetos diferentes">
+                  Precedentes entre projetos
+                </button>
+                <button type="button" className="filter-chip" aria-pressed={orphans} onClick={() => setOrphans((v) => !v)}>
+                  Notas sem ligação
+                </button>
+                <button type="button" className="filter-chip" aria-pressed={names} onClick={() => setNames((v) => !v)} title="Mostra o nome dos projetos no grafo">
+                  Nomes
+                </button>
+              </div>
+              <span className="graph-forces-title">Forças</span>
               {FORCE_LABEL.map(({ key, label, hint }) => (
                 <label key={key} className="graph-force" title={hint}>
                   <span>
@@ -644,52 +715,34 @@ export function BrainGraph({ client, tick, highlight, current, onOpen }: Props) 
               </div>
             </div>
           )}
-          <div className="graph-legend" aria-label="Áreas">
-            {data.groups.map((g) => (
-              <button
-                key={g.key}
-                type="button"
-                className="graph-legend-item"
-                aria-pressed={!hiddenGroups.has(g.key)}
-                onClick={() => setHiddenGroups((s) => toggle(s, g.key))}
-                title={g.key === "semarea" ? "Projetos cuja nota não tem area: no frontmatter" : undefined}
-              >
-                <span className="graph-dot" style={{ background: `var(${GROUP_VAR[g.key]})` }} />
-                {g.label}
-                <span className="mono">{g.count}</span>
+          {/* Legenda por tipo, embaixo à esquerda: cada tipo liga e desliga. */}
+          <div className="graph-legend" role="group" aria-label="Tipos de nota">
+            {FILTERS.map((f) => (
+              <button key={f.key} type="button" className="graph-legend-item" aria-pressed={!hidden.has(f.key)} onClick={() => setHidden((s) => toggle(s, f.key))}>
+                <span className="graph-dot" style={{ background: `var(${CATEGORY_COLOR.get(f.key)})` }} />
+                {f.label}
               </button>
             ))}
           </div>
-          <div className="graph-zoom">
-            <span className="small mono">
-              {shownCount} notas · {data.edges.length} ligações
-            </span>
-            <button type="button" className="icon-btn" title="Aproximar" aria-label="Aproximar" onClick={() => zoomAt(size.current.w / 2, size.current.h / 2, 1.3)}>
-              +
-            </button>
-            <button type="button" className="icon-btn" title="Afastar" aria-label="Afastar" onClick={() => zoomAt(size.current.w / 2, size.current.h / 2, 1 / 1.3)}>
-              −
-            </button>
-            <button
-              type="button"
-              className="btn graph-fit"
-              onClick={() => {
-                touched.current = false;
-                fit();
-              }}
-            >
-              Centralizar
-            </button>
+          <div className="graph-count mono">
+            {shownCount.toLocaleString("pt-BR")} notas · {data.edges.length.toLocaleString("pt-BR")} ligações
           </div>
           {hover && (
-            <div className="graph-tip" style={{ left: hover.x + 14, top: hover.y + 10 }}>
-              <div className="graph-tip-title">
-                {TYPE_ICON[hover.node.tipo] ?? "·"} {hover.node.title}
+            <div className="graph-tip" style={{ left: hover.x + 16, top: hover.y + 12 }}>
+              <div className="graph-tip-kind" style={{ color: `var(${kindMeta(hover.node.tipo).color})` }}>
+                <KindGlyph tipo={hover.node.tipo} size={14} />
+                {[kindMeta(hover.node.tipo).label.toLowerCase(), hover.node.status].filter(Boolean).join(" · ")}
               </div>
-              <div className="small mono">
-                {[TYPE_LABEL[hover.node.tipo] ?? hover.node.tipo, hover.node.projeto, hover.node.status, hover.node.data].filter(Boolean).join(" · ")}
-                {` · ${hover.node.degree} ligações`}
+              <div className="graph-tip-title">{hover.node.title}</div>
+              <div className="graph-tip-meta mono">
+                <span>
+                  {hover.node.degree} {hover.node.degree === 1 ? "ligação" : "ligações"}
+                </span>
+                {hoverOther > 0 && <span>{hoverOther} de outros projetos</span>}
+                {hover.node.projeto && <span>{hover.node.projeto}</span>}
+                {hover.node.data && <span>{hover.node.data}</span>}
               </div>
+              <div className="graph-tip-hint">Clique para ler a nota</div>
             </div>
           )}
         </>

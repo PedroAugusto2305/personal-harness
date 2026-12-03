@@ -1,9 +1,10 @@
 // Sugestão de precedente (v0.8): um registro novo de outro projeto que o juiz achou que vale
 // aqui. Aceitar vira decisão aceita no projeto alvo, pelo brain.py; dá para editar antes.
 import { useState } from "react";
+import { Icon } from "../icons";
 import type { CoreClient } from "../lib/core";
-import { TYPE_ICON } from "../lib/obsidian";
 import type { Suggestion } from "../types";
+import { BR, KindGlyph } from "./brainKinds";
 
 interface Props {
   client: CoreClient | null;
@@ -56,7 +57,7 @@ export function SuggestionCard({ client, item, showTarget, compact, onOpenNote, 
       <div className="suggestion done" data-status={result.status}>
         {result.status === "aceita" ? (
           <>
-            ✓ Decisão aceita em {result.target_project}:{" "}
+            <Icon d={BR.checkCircle} size={14} /> Decisão aceita em {result.target_project}:{" "}
             <button type="button" className="link-btn" onClick={() => onOpenNote(result.title)}>
               {result.title}
             </button>
@@ -71,10 +72,13 @@ export function SuggestionCard({ client, item, showTarget, compact, onOpenNote, 
   return (
     <div className="suggestion" data-compact={compact || undefined}>
       <div className="suggestion-head small mono">
-        💡 {showTarget ? `para ${item.target_project}` : "sugestão"} · de{" "}
-        <button type="button" className="link-btn" onClick={() => onOpenNote(item.source_title)} title={`Abrir a nota de origem: ${item.source_title}`}>
-          {TYPE_ICON[item.source_tipo] ?? "·"} {item.source_project}
-        </button>
+        <Icon d={BR.lightbulb} size={14} />
+        <span>
+          {showTarget ? `para ${item.target_project}` : "precedente"} · de{" "}
+          <button type="button" className="link-btn" onClick={() => onOpenNote(item.source_title)} title={`Abrir a nota de origem: ${item.source_title}`}>
+            <KindGlyph tipo={item.source_tipo} size={12} /> {item.source_project}
+          </button>
+        </span>
       </div>
       {editing ? (
         <>
@@ -97,7 +101,7 @@ export function SuggestionCard({ client, item, showTarget, compact, onOpenNote, 
             <span key={m.path}>
               {i > 0 && " · "}
               <button type="button" className="link-btn" onClick={() => onOpenNote(m.title)}>
-                {TYPE_ICON[m.tipo] ?? "·"} {m.title}
+                <KindGlyph tipo={m.tipo} size={12} /> {m.title}
               </button>
             </span>
           ))}

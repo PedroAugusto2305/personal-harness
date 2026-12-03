@@ -3,18 +3,22 @@
 // buscas e conflitos pelo MCP) e as que ela registrou. Clique abre a nota no Brain.
 import { useEffect, useMemo, useState } from "react";
 import type { CoreClient } from "../lib/core";
-import { TYPE_ICON } from "../lib/obsidian";
+import { ICON, Icon } from "../icons";
 import type { SessionMap, SessionMapNode } from "../types";
+import { KindGlyph } from "./brainKinds";
 
 const W = 168;
 const H = 112;
-const AMBER = "#f5b942";
+// v1.9.0: as cores dos tipos são as do Brain (variáveis do tema); o projeto no centro na cor do
+// texto, como no grafo, e a nota que a sessão registrou com o anel em --warn.
+const PROJECT = "var(--tx)";
+const MINE = "var(--warn)";
 const TYPE_FILL: Record<string, string> = {
   decisao: "var(--acc)",
-  incidente: "var(--err)",
+  incidente: "var(--warn)",
   aprendizado: "var(--wait)",
   entrega: "var(--run)",
-  projeto: AMBER,
+  projeto: PROJECT,
 };
 const VIA_LABEL: Record<string, string> = {
   início: "precedente do início",
@@ -96,7 +100,7 @@ export function MiniMap({ client, sessionId, tick, onOpenNote }: Props) {
   if (!open) {
     return (
       <button type="button" className="minimap-chip" onClick={toggle} title={`Brain desta sessão: ${data.project} e ${count} nota(s) vistas`}>
-        🧠 {count}
+        <Icon d={ICON.brain} size={13} /> {count}
       </button>
     );
   }
@@ -114,7 +118,7 @@ export function MiniMap({ client, sessionId, tick, onOpenNote }: Props) {
           const q = at.get(nodes[b]?.path ?? "");
           return p && q ? <line key={`e-${a}-${b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} className="minimap-edge" /> : null;
         })}
-        <circle cx={cx} cy={cy} r={6} fill={AMBER} className="minimap-center" />
+        <circle cx={cx} cy={cy} r={6} style={{ fill: PROJECT }} className="minimap-center" />
         {nodes.map((n) => {
           const p = at.get(n.path);
           if (!p) return null;
@@ -125,8 +129,7 @@ export function MiniMap({ client, sessionId, tick, onOpenNote }: Props) {
               cx={p.x}
               cy={p.y}
               r={hover?.path === n.path ? 5.5 : 4}
-              fill={TYPE_FILL[n.tipo] ?? "var(--mut)"}
-              stroke={mine ? AMBER : n.projeto !== data.project ? "var(--tx)" : "none"}
+              style={{ fill: TYPE_FILL[n.tipo] ?? "var(--mut)", stroke: mine ? MINE : n.projeto !== data.project ? "var(--tx)" : "none" }}
               strokeWidth={mine ? 1.6 : 0.6}
               className="minimap-node"
               onMouseEnter={() => setHover(n)}
@@ -140,7 +143,7 @@ export function MiniMap({ client, sessionId, tick, onOpenNote }: Props) {
       <div className="minimap-caption small">
         {hover ? (
           <>
-            {TYPE_ICON[hover.tipo] ?? "·"} {hover.title}
+            <KindGlyph tipo={hover.tipo} size={12} /> {hover.title}
             <span className="mono">
               {" "}
               · {hover.projeto || "sem projeto"} · {hover.via.map((v) => VIA_LABEL[v] ?? v).join(", ")}
@@ -148,7 +151,7 @@ export function MiniMap({ client, sessionId, tick, onOpenNote }: Props) {
           </>
         ) : (
           <>
-            <span style={{ color: AMBER }}>●</span> {data.project}
+            <span style={{ color: PROJECT }}>●</span> {data.project}
             <span className="mono"> · {count ? `${count} nota${count > 1 ? "s" : ""} do Brain` : "nenhuma nota ainda"}</span>
           </>
         )}

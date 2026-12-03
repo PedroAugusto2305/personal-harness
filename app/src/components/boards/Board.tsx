@@ -24,6 +24,7 @@ import {
 } from "../../lib/canvas";
 import type { Agent, BrainHit, CanvasDoc, CanvasNode, CanvasSide, KanbanTask, Session } from "../../types";
 import { Card, type CardCtx, type CardHandlers } from "./Cards";
+import { BD } from "./icons";
 
 export type Selection = { kind: "node" | "edge"; id: string } | null;
 
@@ -74,7 +75,6 @@ const clamp = (min: number, max: number, v: number) => Math.max(min, Math.min(ma
 const MIN_Z = 0.2;
 const MAX_Z = 2;
 const PAD = 400;
-const FIT = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5";
 
 const views = new Map<string, { zoom: number; pan: Point }>();
 
@@ -472,7 +472,7 @@ export function Board(props: Props) {
       ref={viewport}
       className="bd-viewport"
       data-linking={link ? "true" : undefined}
-      style={{ backgroundPosition: `${pan.x}px ${pan.y}px`, backgroundSize: `${20 * zoom}px ${20 * zoom}px` }}
+      style={{ backgroundPosition: `${pan.x}px ${pan.y}px`, backgroundSize: `${22 * zoom}px ${22 * zoom}px` }}
       onPointerDown={onViewportDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -566,7 +566,7 @@ export function Board(props: Props) {
           )}
           <span className="bd-sep" />
           <button type="button" className="bd-barbtn" title="Tirar do quadro (Delete)" aria-label="Tirar do quadro" onClick={props.onRemove}>
-            <Icon d={ICON.trash} size={13} strokeWidth={2} />
+            <Icon d={ICON.trash} size={14} />
           </button>
         </div>
       )}
@@ -581,22 +581,25 @@ export function Board(props: Props) {
             onKeyDown={(event) => (event.key === "Enter" || event.key === "Escape") && props.onSelect(null)}
           />
           <button type="button" className="bd-barbtn" title="Tirar a ligação (Delete)" aria-label="Tirar a ligação" onClick={props.onRemove}>
-            <Icon d={ICON.trash} size={13} strokeWidth={2} />
+            <Icon d={ICON.trash} size={14} />
           </button>
         </div>
       )}
 
+      {/* Zoom embaixo à direita, como no protótipo. */}
       <div className="bd-zoom bd-overlay" role="toolbar" aria-label="Zoom" onPointerDown={stop}>
-        <button type="button" onClick={() => zoomBy(1.2)} aria-label="Aproximar" title="Aproximar (⌘ + rolar)">
-          <Icon d={ICON.plus} size={14} strokeWidth={2} />
-        </button>
+        <span className="mono" aria-label="Zoom atual">
+          {Math.round(zoom * 100)}%
+        </span>
         <button type="button" onClick={() => zoomBy(1 / 1.2)} aria-label="Afastar" title="Afastar">
-          <Icon d={ICON.minus} size={14} strokeWidth={2} />
+          <Icon d={BD.zoomOut} size={16} />
+        </button>
+        <button type="button" onClick={() => zoomBy(1.2)} aria-label="Aproximar" title="Aproximar (⌘ + rolar)">
+          <Icon d={BD.zoomIn} size={16} />
         </button>
         <button type="button" onClick={fit} aria-label="Enquadrar tudo" title="Enquadrar tudo">
-          <Icon d={FIT} size={14} strokeWidth={2} />
+          <Icon d={BD.fit} size={16} />
         </button>
-        <span className="mono">{Math.round(zoom * 100)}%</span>
       </div>
 
       {doc.nodes.length === 0 && (

@@ -7,9 +7,10 @@ import { ICON, Icon } from "../../icons";
 import { normalizeUrl, TASK_STATE } from "../../lib/canvas";
 import type { CoreClient } from "../../lib/core";
 import { KIND_COLOR, STATUS_COLOR, STATUS_LABEL, shortPath } from "../../lib/format";
-import { TYPE_ICON, TYPE_LABEL } from "../../lib/obsidian";
 import type { Agent, BrainHit, KanbanTask, Session, TaskState } from "../../types";
 import { AgentSprite } from "../AgentSprite";
+import { KindGlyph, kindMeta } from "../brainKinds";
+import { BD } from "./icons";
 
 type Panel = "menu" | "nota" | "sessao" | "tarefa" | "link";
 
@@ -33,12 +34,8 @@ interface Props {
   onClose: () => void;
 }
 
-const P = {
-  sticky: "M5 4h14v11l-5 5H5zM14 20v-5h5",
-  group: "M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M9 4h6M9 20h6M4 9v6M20 9v6",
-  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
-  back: "M15 6l-6 6 6 6",
-};
+// v1.9.0: os ícones do menu são os Phosphor do protótipo (antes, desenhos de traço próprios).
+const P = { sticky: BD.sticky, group: BD.group, link: ICON.link, back: ICON.collapse };
 
 const STATE_ORDER: TaskState[] = ["em-andamento", "em-teste", "pendente", "concluida"];
 
@@ -88,7 +85,7 @@ export function AddMenu(props: Props) {
   const head = (title: string) => (
     <header className="bd-add-head">
       <button type="button" className="icon-btn" aria-label="Voltar" title="Voltar" onClick={() => setPanel("menu")}>
-        <Icon d={P.back} size={14} strokeWidth={2} />
+        <Icon d={P.back} size={14} />
       </button>
       <span>{title}</span>
     </header>
@@ -98,12 +95,12 @@ export function AddMenu(props: Props) {
     <div className="bd-add bd-overlay" ref={box} role="dialog" aria-label="Adicionar ao quadro" onPointerDown={(event) => event.stopPropagation()}>
       {panel === "menu" && (
         <div className="bd-add-list">
-          {item("nota", <Icon d={ICON.graph} size={15} />, "Nota do Brain", props.projeto ? `busca, começando por ${props.projeto}` : "busca no Brain", () => setPanel("nota"))}
-          {item("sessao", <Icon d={ICON.term} size={15} />, "Sessão", "Claude, Codex ou shell aberto, ou um Claude novo", () => setPanel("sessao"))}
-          {item("tarefa", <Icon d={ICON.kanban} size={15} />, "Tarefa do projeto", props.projeto ? `do kanban de ${props.projeto}` : "do kanban do projeto", () => setPanel("tarefa"))}
-          {item("link", <Icon d={P.link} size={15} />, "Link", "endereço que abre no navegador da MÊTIS", () => setPanel("link"))}
-          {item("sticky", <Icon d={P.sticky} size={15} />, "Nota sua", "texto livre em Markdown", props.onAddSticky)}
-          {item("grupo", <Icon d={P.group} size={15} />, "Grupo", "moldura com nome para juntar cartões", props.onAddGroup)}
+          {item("nota", <Icon d={ICON.brain} size={16} />, "Nota do Brain", props.projeto ? `busca, começando por ${props.projeto}` : "busca no Brain", () => setPanel("nota"))}
+          {item("sessao", <Icon d={ICON.term} size={16} />, "Sessão", "Claude, Codex ou shell aberto, ou um Claude novo", () => setPanel("sessao"))}
+          {item("tarefa", <Icon d={ICON.kanban} size={16} />, "Tarefa do projeto", props.projeto ? `do kanban de ${props.projeto}` : "do kanban do projeto", () => setPanel("tarefa"))}
+          {item("link", <Icon d={P.link} size={16} />, "Link", "endereço que abre no navegador da MÊTIS", () => setPanel("link"))}
+          {item("sticky", <Icon d={P.sticky} size={16} />, "Nota sua", "texto livre em Markdown", props.onAddSticky)}
+          {item("grupo", <Icon d={P.group} size={16} />, "Grupo", "moldura com nome para juntar cartões", props.onAddGroup)}
         </div>
       )}
       {panel === "nota" && (
@@ -242,12 +239,12 @@ function NotePicker({ client, projeto, present, onPick }: { client: CoreClient |
         {!error && hits?.length === 0 && <p className="bd-add-note">Nada encontrado{query ? ` para “${query}”` : ""}.</p>}
         {hits?.map((hit) => (
           <button key={hit.path} type="button" className="bd-add-row" onClick={() => onPick(hit)}>
-            <span className="bd-row-glyph" aria-hidden="true">
-              {TYPE_ICON[hit.tipo] ?? "·"}
+            <span className="bd-row-glyph">
+              <KindGlyph tipo={hit.tipo} size={15} />
             </span>
             <span className="bd-row-text">
               <b className="bd-row-wrap">{hit.title}</b>
-              <span className="mono">{[TYPE_LABEL[hit.tipo] ?? hit.tipo, hit.projeto, hit.status].filter(Boolean).join(" · ")}</span>
+              <span className="mono">{[kindMeta(hit.tipo).label, hit.projeto, hit.status].filter(Boolean).join(" · ")}</span>
             </span>
             {present.has(hit.path) && <span className="bd-row-side mono">no quadro</span>}
           </button>
