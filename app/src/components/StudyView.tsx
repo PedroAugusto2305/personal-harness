@@ -16,6 +16,7 @@ import { StudyPlansView } from "./StudyPlans";
 import { VaultTree } from "./VaultTree";
 import "./brain.css";
 import "./study.css";
+import { Select } from "../ui/Select";
 
 interface Props {
   client: CoreClient | null;
@@ -279,7 +280,7 @@ export function StudyView(props: Props) {
         if (pick) void connect(pick);
       }}
     >
-      <select className="web-select" value={pick} onChange={(event) => setPick(event.target.value)} aria-label="Agente para conectar ao Estudo">
+      <Select className="web-select" value={pick} onChange={(choice) => setPick(choice)} aria-label="Agente para conectar ao Estudo">
         <option value="">Escolha um agente…</option>
         {eligible.map((agent) => (
           <option key={agent.id} value={agent.id}>
@@ -287,7 +288,7 @@ export function StudyView(props: Props) {
             {agent.description ? ` · ${agent.description}` : ""}
           </option>
         ))}
-      </select>
+      </Select>
       <button type="submit" className="btn primary" disabled={!pick}>
         Conectar
       </button>
@@ -383,6 +384,7 @@ export function StudyView(props: Props) {
             (activePlans.length > 0 ? (
               <label className="sv-plan-pick small" title="Plano em foco: o Pomodoro, O que eu sei e as sessões com o agente usam este plano">
                 <span>plano</span>
+                {/* Nativo: na aba do NotebookLM, a lista abriria sobre a página do navegador embutido. */}
                 <select className="web-select" value={focusName} onChange={(event) => void focusPlan(event.target.value)} aria-label="Plano de estudos em foco">
                   {!focusName && <option value="">escolha…</option>}
                   {activePlans.map((plan) => (
