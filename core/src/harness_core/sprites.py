@@ -1,18 +1,20 @@
-"""Sprites dos agentes geradas por prompt: o GPT desenha (pelo Codex), a MÊTIS pixeliza.
+"""Sprites dos agentes geradas por prompt: o GPT pinta (pelo Codex), a MÊTIS recorta.
 
-Fluxo (docs/DESIGN.md, seção 4; modelo novo na v0.9.9, pedido do Pedro):
+Fluxo (docs/DESIGN.md, seção 4; estilo pintado na v1.11.0, pedido do Pedro):
 1. `codex exec` usa a ferramenta de imagem do Codex (o gerador de imagens do GPT) e gera um
    PNG a partir do pedido. Toda sprite segue o MODELO: a imagem de referência que o Pedro
-   escolheu (`assets/sprite-modelo.png`, ou `~/.harness/agentes/sprites/modelo.png` se ele
-   trocar) vai anexada como referência de estilo; do pedido vêm só as características do
-   personagem. Num ajuste, a imagem anterior vai junto.
+   escolheu (`assets/sprite-modelo.png`, arte pintada de jogo no estilo League of Legends, ou
+   `~/.harness/agentes/sprites/modelo.png` se ele trocar) vai anexada como referência de
+   estilo; do pedido vêm só as características do personagem. Num ajuste, a imagem anterior vai
+   junto; numa repintura (sprite antiga em pixel art), a sprite antiga vai como referência do
+   personagem.
 2. Só vale imagem saída do gerador do GPT (`$CODEX_HOME/generated_images`): desenho feito por
    código não serve e vira erro.
-3. A pixelização acha a grade de pixels que o gerador usou (o GPT faz "pixel art falsa", com
-   blocos de ~16 px e bordas borradas), reduz para essa grade pela cor mais frequente de cada
-   bloco, com paleta de até 32 cores tirada só do personagem, fundo transparente, e só põe
-   contorno escuro se o desenho ainda não tiver. O resultado fica num quadrado, com o
-   personagem de corpo inteiro centrado e apoiado no chão.
+3. O recorte (`cutout`) tira o fundo (a transparência do gerador ou, sem ela, o fundo liso, com
+   borda suave e sem a cor do fundo vazando no contorno), corta no personagem e o põe num
+   quadrado de SIZE px, centrado e apoiado no chão. Não há mais pixelização (era o estilo até a
+   v1.10.0) nem folha de quadros: a sprite é um quadro só, e a respiração do movimento parado é
+   feita pela MÊTIS na tela.
 4. Os rascunhos ficam em ~/.harness/agentes/sprites/rascunhos/<trabalho>/ até alguém
    escolher um ("Usar esta").
 """
@@ -24,32 +26,48 @@ import hashlib
 import json
 import time
 import uuid
-from collections import Counter, deque
+from collections import deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .codex_usage import end_codex
 
-MAX_COLORS = 32
-MAX_CELLS = 96  # o personagem nunca passa disso de altura
-OUTLINE = (24, 16, 16, 255)
+#: Lado do quadrado da sprite final: nítida no palco da criação (até ~320 px de CSS em tela 2×)
+#: e leve o bastante para as listas (abaixo do limite de 2 MB de agents.py).
+SIZE = 640
+#: Folga no alto do quadrado, para a respiração (que cresce a partir dos pés) não cortar a cabeça.
+HEADROOM = 0.03
 TIMEOUT_SECONDS = 360
 MODEL = Path(__file__).parent / "assets" / "sprite-modelo.png"
+#: Fundo pedido ao gerador quando ele não consegue a transparência: liso e fora da paleta greco-romana.
+KEY_COLOR = "#FF00FF"
+KEY_RGB = (255, 0, 255)
+#: A sprite pronta de um trabalho, na pasta do rascunho.
+SPRITE_FILE = "sprite-pintada.png"
 
 STYLE = (
     "STYLE REFERENCE: the first attached image is the MÊTIS sprite model. Match it exactly in art style, "
-    "not in identity: chunky pixel art with a coarse visible pixel grid (about 64 pixels wide by 96 tall on "
-    "the whole canvas), cute chibi proportions (big head, about 2.5 heads tall), full body standing, slight "
-    "three-quarter front view, thick black 1-pixel outline around every shape, flat cel shading with one "
-    "shadow tone per color, warm saturated palette, gold accents, simple dot eyes and a small smile. "
-    "Ancient Greek or Roman clothing (chiton, peplos, himation or toga, cloak with a round fibula clasp, "
-    "Greek key meander trim, sandals), holding one object that symbolizes the character's role. "
-    "Transparent background, no text, no frame, no scenery, no shadow on the ground. "
-    "Do NOT copy the reference character's hair, face, colors or object unless the request asks for them. "
-    "The character will stand at its desk in the MÊTIS office scene (a cozy Greco-Roman library in the same warm "
-    "pixel art: wood, marble, gold, candlelight, seen from a slightly high three-quarter angle), so it must fit there: "
-    "same light coming from the front-left, both feet visible and planted on the ground in a relaxed idle standing "
-    "pose, nothing touching the ground besides the feet, and the held object small and close to the body."
+    "not in identity: hand-painted 2D game character art in the style of League of Legends splash and "
+    "champion art, painterly brushwork with soft blended shading, rich saturated colors, warm rim light, "
+    "glossy gold and metal highlights, crisp readable silhouette, no pixel art and no visible pixel grid, "
+    "no black cartoon outline. Stylized chibi-like proportions as in the model (large head, about 3 heads "
+    "tall), full body standing, slight three-quarter front view, calm confident expression. "
+    "Ancient Greek or Roman look (chiton, peplos, himation, toga or bronze armor, cloak with a round fibula "
+    "clasp, Greek key meander trim, sandals), holding one object that symbolizes the character's role. "
+    "Do NOT copy the reference character's hair, face, colors, wings or object unless the request asks for them, "
+    "and do NOT copy its dark painted background or its floor glow. "
+    f"Background: fully transparent; if the image tool cannot make it transparent, use one perfectly flat solid "
+    f"{KEY_COLOR} magenta background, with no gradient, texture, vignette, floor, glow or shadow, and no magenta "
+    "anywhere on the character. No text, no frame, no scenery, no shadow on the ground. "
+    "The character will stand at its desk in the MÊTIS office scene (a cozy Greco-Roman library: wood, marble, "
+    "gold, candlelight, seen from a slightly high three-quarter angle), so it must fit there: light coming from "
+    "the front-left, both feet visible and planted on the ground in a relaxed idle standing pose (still, not "
+    "walking or attacking), nothing touching the ground besides the feet, and the held object close to the body."
+)
+
+CANVAS = (
+    "One single character only (no sprite sheet, no extra poses or views): portrait canvas 2:3 (1024x1536), "
+    "the character centered, the whole body inside the canvas with a small margin, filling most of the height."
 )
 
 
@@ -62,29 +80,27 @@ def model_image(home: Path | None = None) -> Path:
     return MODEL
 
 
-SHEET = (
-    "Draw it as a 2x2 sprite sheet on a portrait 1024x1536 canvas: four frames of this same character in an "
-    "idle loop, one per equal quadrant, in reading order (top-left, top-right, bottom-left, bottom-right): "
-    "1 neutral standing pose; 2 breathing in (chest and shoulders one pixel higher, hair and cloak sway slightly); "
-    "3 neutral again, exactly like frame 1; 4 blink (eyes closed, everything else exactly like frame 1). "
-    "The character stays still (no walking, no turning): same size, same position and same feet baseline in every "
-    "quadrant, centered in each quadrant and filling most of its height, with empty space between quadrants and "
-    "nothing crossing into another one."
-)
-SINGLE = "Portrait canvas 2:3 (1024x1536), the character centered and filling most of the height."
-
-
-def build_prompt(request: str, name: str, description: str, color: str, editing: bool, animated: bool = True) -> str:
-    """Instrução completa para o `codex exec`. O pedido do usuário vai no fim, como está. Por
-    padrão (v0.9.9) sai a folha do movimento parado: 4 quadros que a MÊTIS anima na sala."""
+def build_prompt(request: str, name: str, description: str, color: str, editing: bool, restyle: bool = False) -> str:
+    """Instrução completa para o `codex exec`. O pedido do usuário vai no fim, como está.
+    `editing`: a segunda imagem é a sprite atual (já pintada) e o pedido diz o que mudar.
+    `restyle`: a segunda imagem é a sprite antiga em pixel art, a ser repintada no estilo novo."""
     who = name.strip() or "a new agent"
     role = f", whose role is: {description.strip()}" if description.strip() else ""
-    task = (
-        "The second attached image is this character's current sprite (a single frame or a sheet). Edit it according "
-        "to the request below: keep the same character, pose and the model's style; change only what is asked."
-        if editing
-        else "Create one new character sprite in the model's style for the character described below."
-    )
+    if restyle:
+        task = (
+            "The second attached image is this character's OLD sprite, drawn in an old pixel-art style (it may be "
+            "tiny, blocky or a sheet of several frames; use only the first frame). Repaint the SAME character in the "
+            "model's painted style: keep its identity exactly (hair, face, skin, clothing, armor, colors, wings or "
+            "other features, and the held object), but drop the pixel art, the black outline and the chibi pixel "
+            "look. Do not add or remove anything."
+        )
+    elif editing:
+        task = (
+            "The second attached image is this character's current sprite. Edit it according to the request below: "
+            "keep the same character, pose and the model's painted style; change only what is asked."
+        )
+    else:
+        task = "Create one new character sprite in the model's style for the character described below."
     return "\n".join(
         [
             "Use the built-in image generation tool ($imagegen, GPT image generation) exactly once. "
@@ -92,183 +108,18 @@ def build_prompt(request: str, name: str, description: str, color: str, editing:
             "stop and say so in one sentence.",
             task,
             STYLE,
-            SHEET if animated else SINGLE,
+            CANVAS,
             f"Main clothing or accent color, unless the request says otherwise: {color}.",
             f"Character: {who}{role}.",
             f"Characteristics requested by the user (may be in Portuguese; follow them closely): {request.strip()}",
             "Copy the generated PNG to ./sprite.png exactly as generated: do not resize, crop, redraw or edit it "
-            "(MÊTIS does the pixelization). Do not create or change any other file.",
+            "(MÊTIS removes the background and frames it). Do not create or change any other file.",
             "When done, answer with one short sentence in Portuguese describing the sprite.",
         ]
     )
 
 
-# --- pixelização --------------------------------------------------------------
-
-
-def _background_mask(img, tolerance: int = 40):
-    """Pixels ligados às bordas e parecidos com a cor dos cantos: é o fundo."""
-    from PIL import Image
-
-    rgb = img.convert("RGB")
-    w, h = rgb.size
-    px = rgb.load()
-    corners = [px[0, 0], px[w - 1, 0], px[0, h - 1], px[w - 1, h - 1]]
-
-    def near(c, ref) -> bool:
-        return sum(abs(a - b) for a, b in zip(c, ref)) <= tolerance
-
-    mask = Image.new("L", (w, h), 0)
-    seen = mask.load()
-    stack = [(x, y) for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))]
-    while stack:
-        x, y = stack.pop()
-        if x < 0 or y < 0 or x >= w or y >= h or seen[x, y]:
-            continue
-        if not any(near(px[x, y], ref) for ref in corners):
-            continue
-        seen[x, y] = 255
-        stack.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
-    return mask
-
-
-def cell_size(opaque, rgb) -> float:
-    """Tamanho do bloco da pixel art "falsa" do gerador. Em linhas e colunas do personagem, as
-    trocas de cor vizinhas (a borda borrada tem 1 a 3 px) viram uma borda só, no centro delas; o
-    bloco é a distância mais comum entre duas bordas seguidas. A grade do GPT não é exata, então
-    vale a média em volta do pico, e não o pico só."""
-    import numpy as np
-
-    color = rgb.astype(int)
-    gaps: Counter[int] = Counter()
-    h, w = opaque.shape
-    lines = [(rgb_line, mask) for i in range(0, h, max(1, h // 200)) for rgb_line, mask in [(color[i], opaque[i])]]
-    lines += [(color[:, j], opaque[:, j]) for j in range(0, w, max(1, w // 200))]
-    for line, mask in lines:
-        edge = (np.abs(np.diff(line, axis=0)).sum(axis=1) > 48) & mask[1:] & mask[:-1]
-        positions = np.flatnonzero(edge)
-        if positions.size < 2:
-            continue
-        centers = []
-        group = [positions[0]]
-        for pos in positions[1:]:
-            if pos - group[-1] <= 3:
-                group.append(pos)
-            else:
-                centers.append(sum(group) / len(group))
-                group = [pos]
-        centers.append(sum(group) / len(group))
-        for a, b in zip(centers, centers[1:]):
-            gap = round(b - a)
-            if gap >= 4:
-                gaps[gap] += 1
-    if not gaps:
-        return 1.0
-    peak = max(range(4, 64), key=lambda g: gaps[g - 1] + gaps[g] * 2 + gaps[g + 1])
-    near = {g: gaps[g] for g in range(peak - 2, peak + 3)}
-    total = sum(near.values())
-    return sum(g * c for g, c in near.items()) / total if total else float(peak)
-
-
-def _alpha_of(src):
-    """Máscara do personagem: a transparência da imagem ou, sem ela, tudo menos o fundo liso."""
-    from PIL import Image
-
-    alpha = src.getchannel("A")
-    if alpha.getextrema()[0] >= 200:  # sem transparência: tira o fundo liso pelas bordas
-        alpha = Image.eval(_background_mask(src), lambda v: 0 if v else 255)
-    return alpha.point(lambda v: 255 if v >= 128 else 0)
-
-
-def _palette(pixels, max_colors: int):
-    """Paleta tirada só dos pixels do personagem (o fundo não gasta vaga)."""
-    import numpy as np
-    from PIL import Image
-
-    strip = Image.fromarray(pixels.reshape(1, -1, 3).astype("uint8"), "RGB")
-    palette = strip.quantize(colors=max_colors, method=Image.Quantize.MEDIANCUT, kmeans=4, dither=Image.Dither.NONE)
-    return palette, np.array(palette.getpalette()[: 3 * 256], dtype=np.uint8).reshape(-1, 3)
-
-
-def _reduce(figure, opaque, palette, colors, th: int, tw: int):
-    """Recorte do personagem → th × tw blocos, cada um com a cor mais frequente do miolo."""
-    import numpy as np
-    from PIL import Image
-
-    indices = np.asarray(figure.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE))
-    h, w = opaque.shape
-    cells = np.zeros((th, tw, 4), dtype=np.uint8)
-    for ty in range(th):
-        y0, y1 = int(ty * h / th), max(int(ty * h / th) + 1, int((ty + 1) * h / th))
-        # O miolo do bloco: as bordas borradas do gerador ficam de fora da votação.
-        cy0, cy1 = y0 + (y1 - y0) // 4, y1 - (y1 - y0) // 4
-        for tx in range(tw):
-            x0, x1 = int(tx * w / tw), max(int(tx * w / tw) + 1, int((tx + 1) * w / tw))
-            cx0, cx1 = x0 + (x1 - x0) // 4, x1 - (x1 - x0) // 4
-            block_mask = opaque[y0:y1, x0:x1]
-            if block_mask.sum() * 2 < block_mask.size:
-                continue  # bloco mais vazio que cheio: fica transparente
-            core_mask = opaque[cy0:max(cy1, cy0 + 1), cx0:max(cx1, cx0 + 1)]
-            core = indices[cy0:max(cy1, cy0 + 1), cx0:max(cx1, cx0 + 1)][core_mask]
-            if core.size == 0:
-                core = indices[y0:y1, x0:x1][block_mask]
-            winner = np.bincount(core).argmax()  # cor mais frequente
-            cells[ty, tx] = (*colors[winner], 255)
-    return cells
-
-
-def _has_dark_edge(cells) -> bool:
-    """A borda do personagem já é escura (o modelo tem contorno preto)?"""
-    import numpy as np
-
-    filled = cells[..., 3] > 0
-    padded = np.pad(filled, 1)
-    inside = padded[:-2, 1:-1] & padded[2:, 1:-1] & padded[1:-1, :-2] & padded[1:-1, 2:]
-    edge = filled & ~inside
-    if not edge.any():
-        return True
-    lum = cells[..., :3].astype(int) @ np.array([299, 587, 114]) // 1000
-    return (lum[edge] < 70).mean() >= 0.6
-
-
-def _outline(cells, add: bool):
-    """Contorno escuro de 1 px em volta (só quando o desenho ainda não tem)."""
-    import numpy as np
-
-    if not add:
-        return cells
-    th, tw = cells.shape[:2]
-    padded = np.zeros((th + 2, tw + 2, 4), dtype=np.uint8)
-    padded[1:-1, 1:-1] = cells
-    filled = padded[..., 3] > 0
-    near = np.zeros_like(filled)
-    near[1:, :] |= filled[:-1, :]
-    near[:-1, :] |= filled[1:, :]
-    near[:, 1:] |= filled[:, :-1]
-    near[:, :-1] |= filled[:, 1:]
-    padded[near & ~filled] = OUTLINE
-    return padded
-
-
-def _square(padded, side: int):
-    """Quadrado, com o personagem centrado e apoiado no chão."""
-    import numpy as np
-
-    ph, pw = padded.shape[:2]
-    canvas = np.zeros((side, side, 4), dtype=np.uint8)
-    left = (side - pw) // 2
-    canvas[side - ph :, left : left + pw] = padded
-    return canvas
-
-
-def _png(array) -> bytes:
-    import io
-
-    from PIL import Image
-
-    out = io.BytesIO()
-    Image.fromarray(array, "RGBA").save(out, format="PNG")
-    return out.getvalue()
+# --- recorte -----------------------------------------------------------------
 
 
 def _open(data: bytes):
@@ -276,78 +127,163 @@ def _open(data: bytes):
 
     from PIL import Image
 
-    src = Image.open(io.BytesIO(data)).convert("RGBA")
-    if max(src.size) > 1536:
-        src.thumbnail((1536, 1536), Image.Resampling.NEAREST)
-    return src
+    return Image.open(io.BytesIO(data)).convert("RGBA")
 
 
-def pixelize(data: bytes, max_colors: int = MAX_COLORS, max_cells: int = MAX_CELLS) -> bytes:
-    """Imagem do gerador → PNG quadrado com o personagem na grade de pixels dele, fundo
-    transparente, paleta curta e contorno escuro (só se ainda não tiver)."""
+def _flat_background(rgb):
+    """A cor do fundo liso, tirada da moldura da imagem, ou None se a moldura não é lisa (o
+    gerador pintou um cenário): aí não há como recortar sem estragar o personagem."""
     import numpy as np
 
+    h, w = rgb.shape[:2]
+    band = max(2, min(h, w) // 100)
+    ring = np.concatenate(
+        [rgb[:band].reshape(-1, 3), rgb[-band:].reshape(-1, 3), rgb[:, :band].reshape(-1, 3), rgb[:, -band:].reshape(-1, 3)]
+    ).astype(int)
+    bg = np.median(ring, axis=0)
+    near = np.abs(ring - bg).sum(axis=1) <= 60
+    return bg if near.mean() >= 0.85 else None
+
+
+def _shift(a, dy: int, dx: int):
+    """O array deslocado de (dy, dx), com zero (ou False) no que entra pela borda."""
+    import numpy as np
+
+    out = np.zeros_like(a)
+    h, w = a.shape[:2]
+    out[max(dy, 0) : h + min(dy, 0), max(dx, 0) : w + min(dx, 0)] = a[max(-dy, 0) : h + min(-dy, 0), max(-dx, 0) : w + min(-dx, 0)]
+    return out
+
+
+NEIGHBORS = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
+
+
+def _matte(rgb, bg, fill: int = 96, band: int = 4):
+    """Alfa do personagem num fundo liso. O fundo é o que se parece com a cor do fundo e está
+    ligado às bordas (o miolo do personagem pode ter um tom parecido sem ser fundo). Na faixa de
+    `band` px em volta dele, a borda suavizada do gerador mistura fundo e personagem: a cor do
+    personagem ali vem do miolo vizinho, o alfa sai de quanto o pixel anda do fundo até essa cor,
+    e a cor final perde a parte do fundo (sem halo rosa)."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    color = rgb.astype(float)
+    dist = np.abs(color - bg).sum(axis=2)
+    h, w = dist.shape
+    # .copy(): a imagem feita do array divide a memória com ele, e o preenchimento não escreve nela.
+    candidate = Image.fromarray(np.where(dist < fill, 255, 0).astype("uint8"), "L").copy()
+    border = [(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)] + [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]
+    for seed in border:
+        if candidate.getpixel(seed) == 255:
+            ImageDraw.floodfill(candidate, seed, 128)
+    outside = np.asarray(candidate) == 128
+    # No fundo magenta pedido ao gerador (cor que o personagem não usa), os bolsões fechados entre
+    # mechas de cabelo, asas ou braços também são fundo, mesmo sem ligação com a borda.
+    magenta = np.abs(np.asarray(bg, dtype=float) - KEY_RGB).sum() < 60
+    if magenta:
+        outside |= dist < fill
+    near = outside.copy()
+    for _ in range(band):
+        near = near | np.any([_shift(near, dy, dx) for dy, dx in NEIGHBORS[:4]], axis=0)
+    edge = near & ~outside
+    unknown = outside | edge
+    # A cor do personagem empurrada do miolo para a faixa da borda, um anel por vez (média dos vizinhos).
+    fg = np.where(unknown[..., None], 0.0, color)
+    known = ~unknown
+    for _ in range(band + 2):
+        total = np.zeros_like(fg)
+        count = np.zeros((h, w))
+        for dy, dx in NEIGHBORS:
+            k = _shift(known, dy, dx)
+            total += _shift(fg, dy, dx) * k[..., None]
+            count += k
+        grow = ~known & (count > 0)
+        fg[grow] = total[grow] / count[grow][:, None]
+        known = known | grow
+    span = fg - bg
+    norm = (span**2).sum(axis=2)
+    alpha = np.ones((h, w))
+    ok = unknown & known & (norm > 900)  # cor do personagem bem diferente do fundo: dá para medir
+    alpha[ok] = np.clip(((color - bg) * span).sum(axis=2)[ok] / norm[ok], 0.0, 1.0)
+    alpha[unknown & ~ok] = np.clip((dist[unknown & ~ok] - 24) / (fill - 24), 0.0, 1.0)
+    alpha[outside & (dist < 24)] = 0.0
+    # Tira a cor do fundo misturada no contorno: c = (c - (1 - a)·fundo) / a.
+    soft = unknown & (alpha > 0.02) & (alpha < 1)
+    a = alpha[soft][:, None]
+    color[soft] = np.clip((color[soft] - (1 - a) * bg) / a, 0, 255)
+    if magenta:
+        # O que ainda puxa para o magenta na borda (vermelho e azul acima do verde) volta ao neutro.
+        spill = np.clip(np.minimum(color[..., 0], color[..., 2]) - color[..., 1], 0, None) * unknown
+        color[..., 0] -= spill
+        color[..., 2] -= spill
+    return color.astype("uint8"), (alpha * 255).round().astype("uint8")
+
+
+def cutout(data: bytes, size: int = SIZE) -> bytes:
+    """Imagem do gerador → PNG quadrado de `size` px com o personagem pintado, fundo
+    transparente, centrado e apoiado no chão, sem perder a suavidade da pintura."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+
     src = _open(data)
-    alpha = _alpha_of(src)
-    bbox = alpha.getbbox()
-    if bbox is None:
+    rgba = np.asarray(src)
+    if rgba[..., 3].min() < 200:  # o gerador já deu a transparência
+        color, alpha = rgba[..., :3], rgba[..., 3]
+    else:
+        bg = _flat_background(rgba[..., :3])
+        if bg is None:
+            raise ValueError("o GPT pintou um cenário no fundo e não dá para recortar o personagem; tente de novo")
+        color, alpha = _matte(rgba[..., :3], bg)
+    # Restos soltos de quase nada (poeira da borda) não contam para o recorte.
+    solid = alpha > 24
+    if not solid.any():
         raise ValueError("a imagem não tem personagem visível")
-    figure, mask = src.crop(bbox), alpha.crop(bbox)
-    rgb = np.asarray(figure.convert("RGB"))
-    opaque = np.asarray(mask) > 0
-    # A grade do gerador, limitada para o personagem não passar de max_cells de altura.
-    h, w = opaque.shape
-    size = cell_size(opaque, rgb)
-    th = max(8, min(max_cells, round(h / size)))
-    tw = max(4, round(w * th / h))
-    palette, colors = _palette(rgb[opaque], max_colors)
-    cells = _reduce(figure, opaque, palette, colors, th, tw)
-    padded = _outline(cells, not _has_dark_edge(cells))
-    return _png(_square(padded, max(padded.shape[:2])))
+    ys, xs = np.nonzero(solid)
+    top, bottom, left, right = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    figure = Image.fromarray(np.dstack([color, alpha])[top:bottom, left:right].astype("uint8"), "RGBA")
+    fh, fw = figure.size[1], figure.size[0]
+    room = size * (1 - HEADROOM)
+    scale = min(room / fh, size / fw)
+    nw, nh = max(1, round(fw * scale)), max(1, round(fh * scale))
+    # Reduz com o alfa pré-multiplicado: sem franja escura nem clara em volta.
+    figure = figure.convert("RGBa").resize((nw, nh), Image.Resampling.LANCZOS).convert("RGBA")
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    # Sem máscara: o quadrado é transparente, e colar com a própria máscara elevaria o alfa da
+    # borda ao quadrado (contorno mais fino e escuro).
+    canvas.paste(figure, ((size - nw) // 2, size - nh))
+    out = io.BytesIO()
+    canvas.save(out, format="PNG", optimize=True)
+    return out.getvalue()
 
 
-FRAMES = 4  # a folha do movimento parado: 2 × 2 quadros
+def old_sprite_reference(png: bytes, side: int = 768) -> bytes:
+    """A sprite antiga (pixel art pequena) aumentada sem borrar, num fundo neutro, para o GPT ver
+    o personagem que vai repintar."""
+    import io
+
+    from PIL import Image
+
+    src = _open(png)
+    k = max(1, side // max(src.size))
+    big = src.resize((src.size[0] * k, src.size[1] * k), Image.Resampling.NEAREST)
+    canvas = Image.new("RGBA", (max(side, big.size[0]), max(side, big.size[1])), (236, 232, 224, 255))
+    canvas.alpha_composite(big, ((canvas.size[0] - big.size[0]) // 2, (canvas.size[1] - big.size[1]) // 2))
+    out = io.BytesIO()
+    canvas.convert("RGB").save(out, format="PNG")
+    return out.getvalue()
 
 
-def pixelize_sheet(data: bytes, cols: int = 2, rows: int = 2, max_colors: int = MAX_COLORS, max_cells: int = MAX_CELLS) -> tuple[bytes, bytes, int] | None:
-    """Folha de quadros do gerador (o mesmo personagem parado, respirando e piscando, um por
-    quadrante) → (a sprite parada, a tira com os quadros lado a lado, quantos quadros). Todos os
-    quadros usam a mesma grade, a mesma paleta, o mesmo recorte e o mesmo contorno, e ficam
-    apoiados no mesmo chão: na animação o personagem não treme. Sem personagem em algum quadrante
-    (o gerador fez uma figura só), devolve None e quem chamou usa a sprite única."""
-    import numpy as np
-
-    src = _open(data)
-    alpha = _alpha_of(src)
-    width, height = src.size
-    cw, ch = width // cols, height // rows
-    frames = []
-    for r in range(rows):
-        for c in range(cols):
-            box = (c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)
-            frames.append((src.crop(box), alpha.crop(box)))
-    if any(np.asarray(m).mean() / 255 < 0.02 for _, m in frames):
-        return None
-    # O mesmo recorte para todos: a união das caixas de cada quadro, na posição do quadrante.
-    boxes = [m.getbbox() for _, m in frames]
-    if any(b is None for b in boxes):
-        return None
-    union = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
-    cut = [(f.crop(union), m.crop(union)) for f, m in frames]
-    first_rgb = np.asarray(cut[0][0].convert("RGB"))
-    first_opaque = np.asarray(cut[0][1]) > 0
-    h, w = first_opaque.shape
-    size = cell_size(first_opaque, first_rgb)
-    th = max(8, min(max_cells, round(h / size)))
-    tw = max(4, round(w * th / h))
-    pixels = np.concatenate([np.asarray(f.convert("RGB"))[np.asarray(m) > 0] for f, m in cut])
-    palette, colors = _palette(pixels, max_colors)
-    reduced = [_reduce(f, np.asarray(m) > 0, palette, colors, th, tw) for f, m in cut]
-    add = not _has_dark_edge(reduced[0])
-    padded = [_outline(cells, add) for cells in reduced]
-    side = max(max(p.shape[:2]) for p in padded)
-    squares = [_square(p, side) for p in padded]
-    return _png(squares[0]), _png(np.concatenate(squares, axis=1)), len(squares)
+def codex_error(stderr: str) -> str:
+    """O motivo de o Codex não entregar, tirado da saída de erro: a última linha "ERROR: …" (ex.:
+    o limite de uso da conta, com a hora em que volta) e, sem ela, a última linha com texto. A
+    última linha sozinha costuma ser ruído (tempo de um hook, aviso de plugin)."""
+    lines = [line.strip() for line in stderr.splitlines() if line.strip()]
+    errors = [line.split("ERROR:", 1)[1].strip() for line in lines if "ERROR:" in line and "rmcp::" not in line]
+    if errors:
+        return errors[-1]
+    return lines[-1] if lines else ""
 
 
 def generated_since(codex_home: Path, since: float) -> list[Path]:
@@ -387,8 +323,11 @@ class SpriteJob:
     prompt: str
     base: str | None
     status: str = "running"  # running → done | error
-    #: v0.9.9: quadros do movimento parado (0 = só a sprite parada).
+    #: Quadros do movimento parado. Desde o estilo pintado (v1.11.0) é sempre 0: a sprite é um
+    #: quadro só e a MÊTIS a faz respirar na tela. Fica no formato por compatibilidade.
     frames: int = 0
+    #: Repintura: o trabalho redesenha no estilo novo a sprite antiga (pixel art) de um agente.
+    restyle: bool = False
     error: str | None = None
     note: str = ""
     created_at: float = field(default_factory=time.time)
@@ -417,17 +356,26 @@ class SpriteStudio:
         return self.dir / job_id
 
     def image(self, job_id: str, anim: bool = False) -> Path | None:
-        """A sprite parada (ou, com `anim`, a tira do movimento parado) de um trabalho pronto."""
+        """A sprite de um trabalho pronto. A tira do movimento parado (`anim`) não existe mais no
+        estilo pintado: fica None, e quem usa a sprite fica só com a imagem parada."""
         job = self.jobs.get(job_id)
-        path = self.job_dir(job_id) / ("sprite-parado.png" if anim else "sprite-32.png")
+        if anim:
+            return None
+        path = self.job_dir(job_id) / SPRITE_FILE
         return path if job and job.status == "done" and path.is_file() else None
 
-    def start(self, prompt: str, name: str, description: str, color: str, base: str | None, on_change) -> SpriteJob:
+    def start(self, prompt: str, name: str, description: str, color: str, base: str | None, on_change, old_sprite: bytes | None = None) -> SpriteJob:
+        """Um pedido de sprite. `base`: o rascunho a ajustar. `old_sprite`: a sprite antiga (pixel
+        art) de um agente, para repintar o mesmo personagem no estilo novo."""
         if base and not self.image(base):
             raise KeyError(base)
-        job = SpriteJob(id=uuid.uuid4().hex[:12], prompt=prompt.strip(), base=base)
+        job = SpriteJob(id=uuid.uuid4().hex[:12], prompt=prompt.strip(), base=base, restyle=old_sprite is not None)
         self.jobs[job.id] = job
         self._order.append(job.id)
+        if old_sprite is not None:
+            folder = self.job_dir(job.id)
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "antiga.png").write_bytes(old_sprite_reference(old_sprite))
         task = asyncio.create_task(self._run(job, name, description, color, on_change))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -437,7 +385,7 @@ class SpriteStudio:
         folder = self.job_dir(job.id)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "pedido.json").write_text(
-            json.dumps({"prompt": job.prompt, "base": job.base, "name": name, "color": color}, ensure_ascii=False),
+            json.dumps({"prompt": job.prompt, "base": job.base, "restyle": job.restyle, "name": name, "color": color}, ensure_ascii=False),
             encoding="utf-8",
         )
         if self._turn is None:
@@ -471,12 +419,15 @@ class SpriteStudio:
             "-o",
             str(folder / "resposta.txt"),
         ]
-        # O modelo vai sempre; no ajuste, a sprite anterior vai em segundo.
+        # O modelo vai sempre; no ajuste, a sprite anterior vai em segundo (a recortada, com o
+        # personagem inteiro); na repintura, a sprite antiga aumentada.
         args += ["-i", str(model_image(self.home))]
-        if job.base:
+        if job.restyle:
+            args += ["-i", str(folder / "antiga.png")]
+        elif job.base:
             args += ["-i", str(self.job_dir(job.base) / "original.png")]
         # "--": as imagens aceitam vários valores, e o pedido não pode virar mais uma.
-        args += ["--", build_prompt(job.prompt, name, description, color, editing=bool(job.base))]
+        args += ["--", build_prompt(job.prompt, name, description, color, editing=bool(job.base), restyle=job.restyle)]
         proc = await asyncio.create_subprocess_exec(
             *args,
             stdin=asyncio.subprocess.DEVNULL,
@@ -500,20 +451,58 @@ class SpriteStudio:
             reply = folder / "resposta.txt"
             detail = reply.read_text(encoding="utf-8").strip() if reply.is_file() else ""
             if not detail and err:
-                lines = err.decode("utf-8", "replace").strip().splitlines()
-                detail = lines[-1] if lines else ""
+                detail = codex_error(err.decode("utf-8", "replace"))
             raise RuntimeError(f"o Codex não entregou a imagem{': ' + detail[:300] if detail else ''}")
         self._claimed.add(str(produced))
         raw = produced.read_bytes()
         (folder / "original.png").write_bytes(raw)
-        # A folha do movimento parado vira a tira animada; se o gerador fez uma figura só, fica a parada.
-        sheet = await asyncio.to_thread(pixelize_sheet, raw)
-        if sheet is not None:
-            still, strip, job.frames = sheet
-            (folder / "sprite-32.png").write_bytes(still)
-            (folder / "sprite-parado.png").write_bytes(strip)
-        else:
-            (folder / "sprite-32.png").write_bytes(await asyncio.to_thread(pixelize, raw))
-            (folder / "sprite-parado.png").unlink(missing_ok=True)
+        # Sem pixelização: só tira o fundo e enquadra o personagem pintado.
+        (folder / SPRITE_FILE).write_bytes(await asyncio.to_thread(cutout, raw))
         reply = folder / "resposta.txt"
         job.note = reply.read_text(encoding="utf-8").strip()[:300] if reply.is_file() else ""
+
+
+# --- repintura dos agentes atuais -------------------------------------------------
+
+
+async def repaint(home: Path, codex_env, agent_ids: list[str] | None = None, log=print) -> dict[str, str]:
+    """Repinta no estilo novo as sprites dos agentes (todos com sprite, ou só `agent_ids`): o
+    mesmo personagem, a partir da sprite antiga, e já aplica como a sprite do agente. Devolve o
+    resultado de cada um ("ok" ou o erro). Um por vez, como no estúdio."""
+    from .agents import AgentStore
+
+    store = AgentStore(home)
+    studio = SpriteStudio(home, codex_env)
+    results: dict[str, str] = {}
+    for agent in (store.get(item["id"]) for item in store.list()):
+        if agent_ids and agent.id not in agent_ids:
+            continue
+        old = store.sprite_path(agent.id)
+        if old is None:
+            continue
+        log(f"{agent.name}: repintando…")
+        done = asyncio.Event()
+        job = studio.start(
+            "Repaint the same character from the old sprite.",
+            agent.name,
+            agent.description,
+            agent.color,
+            None,
+            lambda _job: done.set(),
+            old_sprite=old.read_bytes(),
+        )
+        await done.wait()
+        if job.status != "done":
+            results[agent.id] = job.error or "falhou"
+            log(f"{agent.name}: não deu ({results[agent.id]})")
+            continue
+        backup = home / "agentes" / "sprites" / "pixel-art"
+        backup.mkdir(parents=True, exist_ok=True)
+        for suffix in ("", "-parado"):
+            path = store.sprites / f"{agent.id}{suffix}.png"
+            if path.is_file():
+                (backup / path.name).write_bytes(path.read_bytes())
+        store.set_sprite(agent.id, (studio.job_dir(job.id) / SPRITE_FILE).read_bytes())
+        results[agent.id] = "ok"
+        log(f"{agent.name}: pronta (rascunho {job.id})")
+    return results

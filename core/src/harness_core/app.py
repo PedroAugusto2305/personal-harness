@@ -4646,7 +4646,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="agente sem sprite")
         return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
 
-    # --- sprites por prompt (Codex + pixelização) ---------------------------------
+    # --- sprites por prompt (Codex + recorte da arte pintada) ---------------------------------
 
     def sprite_changed(job) -> None:
         manager.events.publish({"type": "sprite.job", "job": job.to_dict()})

@@ -26,8 +26,8 @@ const IDEAS = ["cabelo ruivo, coroa de louros e um livro", "barba branca, toga a
 
 /**
  * Chat da sprite: você diz as características, o GPT desenha (pela ferramenta de imagem do Codex,
- * com o seu plano) sempre no modelo da MÊTIS, e ela deixa em pixel art de verdade na grade do
- * desenho. Com uma sprite pronta, a próxima mensagem a ajusta.
+ * com o seu plano) sempre no modelo da MÊTIS, arte pintada no estilo de League of Legends, e ela
+ * tira o fundo e enquadra o personagem. Com uma sprite pronta, a próxima mensagem a ajusta.
  */
 export function SpriteChat({ client, name, description, color, chosen, onUse }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -82,11 +82,11 @@ export function SpriteChat({ client, name, description, color, chosen, onUse }: 
   return (
     <div className="sprite-chat card">
       <div className="sprite-chat-head">
-        {client && <img className="pixel sprite-model" src={client.spriteModelUrl()} alt="Modelo das sprites" title="Toda sprite sai neste modelo" />}
+        {client && <img className="sprite-model" src={client.spriteModelUrl()} alt="Modelo das sprites" title="Toda sprite sai neste modelo" />}
         <span className="sprite-chat-title">
           <span className="setting-label">Criar a sprite por prompt</span>
           <span className="small">
-            Toda sprite sai neste modelo: corpo inteiro, greco-romana, pixel art com contorno preto. Você diz as características (cabelo, roupa, cores, o que
+            Toda sprite sai neste modelo: corpo inteiro, greco-romana, arte pintada no estilo de League of Legends. Você diz as características (cabelo, roupa, cores, o que
             segura); o GPT desenha pelo Codex, com o seu plano.
           </span>
         </span>

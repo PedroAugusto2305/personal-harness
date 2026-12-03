@@ -338,6 +338,11 @@
   display: block;
   flex: 0 0 auto;
   background-repeat: no-repeat;
+  /* v1.11.0: a arte pintada aumenta suave; a pixel art antiga ganha .pixel (pixel marcado). */
+  image-rendering: auto;
+}
+
+.agent-avatar.pixel {
   image-rendering: pixelated;
 }
 

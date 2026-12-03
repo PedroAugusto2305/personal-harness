@@ -446,6 +446,29 @@ def _print_accounts(store: AccountStore) -> None:
             print(f"  {mark} {account['name']:<16} {account['id']:<16} {where}")
 
 
+def _sprites_command(home, args) -> int:
+    """`metis sprites repintar`: o GPT repinta, pelo Codex da conta ativa, a sprite de cada agente
+    no estilo atual (o mesmo personagem, a partir da sprite antiga) e ela já vira a do agente. A
+    antiga fica guardada em agentes/sprites/pixel-art/. Um agente por vez (até 6 min cada)."""
+    import asyncio
+    import shutil
+
+    from .sessions import clean_env
+    from .sprites import repaint
+
+    def codex_env() -> tuple[str | None, dict[str, str]]:
+        store = AccountStore(home)
+        return shutil.which("codex"), {**clean_env(), **store.env("codex", store.active("codex"))}
+
+    results = asyncio.run(repaint(home, codex_env, args.agentes or None))
+    if not results:
+        print("nenhum agente com sprite para repintar.")
+        return 0
+    failed = [agent for agent, status in results.items() if status != "ok"]
+    print(f"{len(results) - len(failed)} de {len(results)} repintada(s)." + (f" Sem sucesso: {', '.join(failed)}." if failed else ""))
+    return 1 if failed else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="metis", description="Contas, navegador, Brain, tarefas e lembretes da MÊTIS.")
     parser.add_argument("--json", action="store_true", help="saída em JSON (contas, brain buscar, tarefas, sessões, automações, worktree, agente)")
@@ -515,6 +538,9 @@ def main(argv: list[str] | None = None) -> int:
     agent.add_argument("--modelo", default="", help="modelo só desta sessão")
     agent.add_argument("--esforco", default="", choices=("", "low", "medium", "high", "xhigh"), help="esforço (só no Codex)")
     agent.add_argument("--titulo", default="", help="título da aba")
+    sprites = sub.add_parser("sprites", help="repinta as sprites dos agentes no estilo atual (arte pintada)")
+    sprites.add_argument("acao", choices=("repintar",))
+    sprites.add_argument("agentes", nargs="*", help="ids dos agentes (padrão: todos que têm sprite)")
     sub.add_parser("versao", help="a versão em uso e se há uma nova")
     upgrade = sub.add_parser("atualizar", help="instala a versão nova da MÊTIS neste terminal")
     upgrade.add_argument("versao", nargs="?", default="", help="ex.: v0.9.5 (padrão: a mais nova)")
@@ -581,6 +607,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "projetos":
         return _projects_command(home, args)
+
+    if args.command == "sprites":
+        return _sprites_command(home, args)
 
     if args.command == "desligar":
         try:

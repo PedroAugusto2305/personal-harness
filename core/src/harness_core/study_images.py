@@ -26,7 +26,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
-from .sprites import generated_since, pick_generated
+from .sprites import codex_error, generated_since, pick_generated
 
 TIMEOUT_SECONDS = 360
 MAX_REQUEST = 1500
@@ -149,7 +149,7 @@ class StudyImages:
         if produced is None:
             if (folder / "imagem.png").is_file():
                 raise RuntimeError("o Codex não usou o gerador de imagens do GPT (a imagem foi feita de outro jeito); peça de novo")
-            detail = note or ((getattr(done, "stderr", "") or "").strip().splitlines() or [""])[-1]
+            detail = note or codex_error(getattr(done, "stderr", "") or "")
             raise RuntimeError(f"o Codex não entregou a imagem{': ' + detail[:300] if detail else ''}")
         self.claimed.add(str(produced))
         self.dir.mkdir(parents=True, exist_ok=True)

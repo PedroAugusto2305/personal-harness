@@ -161,7 +161,13 @@ const STATE_TITLE: Record<SpriteState, string> = {
   error: "erro",
 };
 
-/** Tira de quadros (movimento parado): um quadro de cada vez, em loop. */
+/**
+ * Até este tamanho (px do lado), a sprite é pixel art do estilo antigo (até a v1.10.0, ~55 a 96 px)
+ * e pede pixel marcado; acima, é arte pintada (v1.11.0, 640 px), que sempre reduz suave.
+ */
+export const PIXEL_ART_MAX = 160;
+
+/** Tira de quadros (movimento parado das sprites antigas em pixel art): um quadro de cada vez, em loop. */
 export function SpriteStrip({ url, frames, size, seconds = 1.6, crisp }: { url: string; frames: number; size: number; seconds?: number; crisp?: boolean }) {
   return (
     <span
@@ -191,16 +197,20 @@ function AgentFigure({ agent, client, size }: { agent: Agent; client: CoreClient
   if (agent.sprite && client) {
     return (
       <img
-        className="pixel sprite-img"
+        className="sprite-img sprite-paint"
         src={client.spriteUrl(agent.id, agent.updated_at)}
         width={size}
         height={size}
         alt=""
         draggable={false}
+        decoding="async"
         onLoad={(event) => {
-          // v0.9.9: as sprites novas têm ~80 px; reduzidas, ficam melhor suaves do que com pixels pulados.
+          // v1.11.0: a arte pintada (640 px) sempre reduz suave. Só a pixel art antiga, aumentada,
+          // fica com o pixel marcado.
           const img = event.currentTarget;
-          img.style.imageRendering = img.naturalWidth > size * (window.devicePixelRatio || 1) ? "auto" : "";
+          const pixelArt = img.naturalWidth <= PIXEL_ART_MAX;
+          img.classList.toggle("sprite-paint", !pixelArt);
+          img.style.imageRendering = pixelArt && img.naturalWidth < size * (window.devicePixelRatio || 1) ? "pixelated" : "auto";
         }}
       />
     );
@@ -249,7 +259,8 @@ const BUST_SHARE = 0.6;
 
 /**
  * Palco da sprite (padrão da aba de criação de agentes): a sprite inteira, apoiada no chão e
- * centrada, no maior tamanho nítido que cabe no espaço do palco. Mede o palco e a sprite e refaz a
+ * centrada, no maior tamanho nítido que cabe no espaço do palco. A arte pintada (v1.11.0) ocupa o
+ * palco todo, reduzida suave, e respira; a pixel art antiga e o busto usam a escala inteira. Mede o palco e a sprite e refaz a
  * conta quando a janela muda de tamanho ou de tela (outra densidade de pixels).
  */
 export function SpriteStage({ source, label, className }: { source: StageSource; label?: string; className?: string }) {
@@ -297,8 +308,9 @@ export function SpriteStage({ source, label, className }: { source: StageSource;
 
   const side = Math.max(0, Math.min(room.w, room.h)) * (source.kind === "bust" ? BUST_SHARE : 1);
   const px = source.kind === "bust" ? BUST_CELLS : natural.url === still ? natural.px : 0;
-  // Sem saber o tamanho da sprite (não carregou), ocupa o palco e reduz suave.
-  const fit = px > 0 ? crispFit(px, side, room.dpr) : px < 0 ? { size: side, crisp: false, pixelated: false } : null;
+  const painted = source.kind === "image" && px > PIXEL_ART_MAX;
+  // Arte pintada, ou sem saber o tamanho da sprite (não carregou): ocupa o palco e reduz suave.
+  const fit = painted || px < 0 ? { size: side, crisp: false, pixelated: false } : px > 0 ? crispFit(px, side, room.dpr) : null;
 
   let figure = null;
   if (fit && fit.size > 0) {
@@ -309,7 +321,7 @@ export function SpriteStage({ source, label, className }: { source: StageSource;
     } else {
       figure = (
         <img
-          className="pixel sprite-img"
+          className={painted ? "sprite-img sprite-paint breathing" : "pixel sprite-img"}
           src={source.still}
           alt=""
           draggable={false}
@@ -362,13 +374,18 @@ export function AgentAvatar({
   if (agent.sprite && client) {
     const frames = Math.max(1, agent.sprite_frames ?? 1);
     const url = client.spriteUrl(agent.id, agent.updated_at, frames > 1);
-    // A sprite aumentada 1,8× e o primeiro quadro centrado na horizontal: sobra a cabeça e o peito.
+    // Pixel art antiga (tira de quadros, chibi de ~2,5 cabeças): aumentada 1,8× e o primeiro quadro
+    // centrado na horizontal, sobra a cabeça e o peito. Arte pintada (v1.11.0, ~3 cabeças e mais
+    // estreita): aumentada 2,6× e mais no alto, para sobrar o mesmo enquadramento.
+    const zoom = frames > 1 ? 180 : 260;
     const x = frames > 1 ? (0.4 / (1.8 * frames - 1)) * 100 : 50;
+    const y = frames > 1 ? 12 : 7;
     return (
       <span
-        className="agent-avatar pixel"
+        // A pixel art antiga aumenta com o pixel marcado; a arte pintada, suave.
+        className={frames > 1 ? "agent-avatar pixel" : "agent-avatar"}
         aria-hidden="true"
-        style={{ ...style, backgroundImage: `url("${url}"), none`, backgroundSize: `${frames * 180}% 180%`, backgroundPosition: `${x}% 12%` }}
+        style={{ ...style, backgroundImage: `url("${url}"), none`, backgroundSize: `${frames * zoom}% ${zoom}%`, backgroundPosition: `${x}% ${y}%` }}
       />
     );
   }

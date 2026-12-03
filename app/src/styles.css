@@ -2304,8 +2304,8 @@ kbd {
 /* v0.9.9: o modelo que toda sprite segue, ao lado do título. */
 .sprite-model {
   flex: 0 0 auto;
-  width: 40px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
   image-rendering: auto;
   border-radius: var(--r-sm);
@@ -2376,8 +2376,8 @@ kbd {
 
 .sprite-preview {
   flex: 0 0 auto;
-  width: 96px;
-  height: 96px;
+  width: 120px;
+  height: 120px;
   padding: 6px;
   border-radius: var(--r-md);
   background: var(--term);
@@ -3620,6 +3620,14 @@ table.activity td {
   animation: sprite-breathe 3.2s steps(2, jump-none) infinite;
 }
 
+/* v1.11.0: a arte pintada respira suave, crescendo a partir dos pés (a pixel art antiga e o
+   busto continuam com o passo de um pixel). Os estados abaixo trocam a animação por cima. */
+.sprite-anim > .sprite-paint,
+.sprite-paint.breathing {
+  transform-origin: 50% 100%;
+  animation: sprite-breathe-soft 3.6s ease-in-out infinite;
+}
+
 .sprite-anim::after {
   position: absolute;
   pointer-events: none;
@@ -3706,6 +3714,16 @@ table.activity td {
   }
 }
 
+@keyframes sprite-breathe-soft {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.006, 1.016);
+  }
+}
+
 @keyframes sprite-work {
   0%,
   100% {
@@ -3782,6 +3800,7 @@ table.activity td {
 
 @media (prefers-reduced-motion: reduce) {
   .sprite-anim > *,
+  .sprite-paint.breathing,
   .sprite-anim::after {
     animation: none !important;
   }
