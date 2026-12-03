@@ -2,6 +2,33 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## Próxima versão (v1.12.0, ainda sem tag) · o estúdio da sprite e as poses dos estados
+
+Dois pedidos do Pedro depois da 1.11.0: a criação da sprite era uma coluna minúscula no canto da tela de Agentes, com um vão em branco no meio, e os agentes precisavam de animação de verdade.
+
+- **Estúdio da sprite:** em Novo agente e Editar, o formulário fica à esquerda com a largura de antes e todo o espaço que sobra vira o estúdio. Ele tem um palco grande com a galeria de rascunhos embaixo e o chat numa coluna em altura cheia ao lado. Com pouco espaço (abaixo de uns 700 px para o estúdio), o chat desce para baixo do palco.
+- **Palco:** mostra a sprite atual ou o rascunho escolhido, compara os dois lado a lado e põe o fundo do Templo de Métis, de dia ou de noite (a escolha fica guardada). "Usar esta" e "Ajustar esta" ficam embaixo dele.
+- **Galeria:** os rascunhos de cada agente ficam guardados no núcleo e voltam depois de reiniciar. Os de antes desta versão aparecem pelo nome. Clicar põe o rascunho no palco; dois cliques o usam.
+- **Chat:**
+  - o desenho parte da sprite atual do agente (antes sempre partia do zero, mesmo com sprite), de um rascunho ou do zero;
+  - sai em 1, 2 ou 3 versões de uma vez;
+  - aceita até 3 imagens de referência (botão, colar ou arrastar), das quais o GPT tira só o que o pedido diz;
+  - tem sugestões por tema (cabelo, roupa, armadura, objeto, asas, cores, jeito) e uma caixa de várias linhas (Enter gera, Shift+Enter quebra a linha);
+  - mostra quanto tempo o desenho está levando ou se está na fila, com Cancelar (o Codex sai junto);
+  - cada resultado tem Usar esta, Ajustar esta e Outra versão.
+- **Poses dos estados:** partindo da sprite atual, o GPT pinta numa imagem só uma folha 3 × 2 com o mesmo personagem parado, trabalhando, esperando você, dormindo, comemorando e com erro. Custa 1 desenho por agente.
+  - A MÊTIS separa as casas, recorta cada pose e a põe na escala da sprite atual (a pose parada da folha só mede a escala), com o meio dos pés no mesmo lugar: trocar de pose não faz o personagem crescer nem escorregar.
+  - No estúdio, você confere cada pose no palco (ou toca os estados em sequência) antes de usar.
+  - A Casa, o Início e as listas trocam a pose conforme o estado, e o movimento suave de cada estado continua por cima.
+  - Trocar a sprite tira as poses (elas eram da anterior). Reenviar a mesma imagem não tira.
+  - `metis sprites poses [ids] [--pedido "..."]` pinta e aplica as poses de vários agentes de uma vez.
+- **Núcleo:**
+  - `GET /sprites/jobs?agent=` lista a galeria e `DELETE /sprites/jobs/{id}` cancela um desenho;
+  - `POST /sprites/jobs` aceita `agent`, `from_agent` e `references`;
+  - as poses usam `POST /agents/{id}/poses/jobs`, `GET /sprites/jobs/{id}/pose/{estado}`, `POST`/`DELETE /agents/{id}/poses` e `GET /agents/{id}/pose/{estado}`;
+  - o agente ganhou o campo `poses`.
+- **Pedido ao GPT:** a sprite agora sabe que vai morar no Templo de Métis (mármore, ouro e bronze), e não mais num escritório.
+
 ## v1.11.0 · sprites dos agentes em arte pintada no estilo de League of Legends e o Templo de Métis
 
 A tarefa do kanban (id 92d52ce6) trocou o estilo das sprites dos agentes de pixel art para arte pintada no estilo de League of Legends, pela imagem de referência que o Pedro mandou, mantendo a composição: corpo inteiro, em pé, parado, greco-romano e com o objeto do papel.
