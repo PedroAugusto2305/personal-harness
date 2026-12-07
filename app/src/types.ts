@@ -844,6 +844,8 @@ export interface Lote {
   fim: number;
   tarefas: LoteTarefa[];
   contagem: Partial<Record<LoteTarefaEstado, number>>;
+  /** v1.14.0: ainda na coluna Auto (rodando, verificando ou esperando, com tarefas). */
+  ativo?: boolean;
 }
 
 export interface LotesView {

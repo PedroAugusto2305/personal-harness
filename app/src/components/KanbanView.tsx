@@ -1032,12 +1032,10 @@ export function KanbanView(props: Props) {
   const autoCards = scoped.filter((t) => queued(t) && !runOf.get(`${t.projeto}::${t.id}`)?.lote);
   const autoErrors = (auto?.itens ?? []).filter((i) => i.status === "erro" && !i.lote && (current === ALL || i.projeto === current)).slice(-3);
 
-  // v1.9.0: os lotes deste recorte (os ativos e os dois últimos terminados) e o estado de cada tarefa neles.
-  const shownLotes = useMemo(() => {
-    const mine = (lotes ?? []).filter((l) => current === ALL || l.projeto === current);
-    const done = mine.filter((l) => !loteActive(l)).sort((a, b) => (b.fim || b.criado) - (a.fim || a.criado));
-    return [...mine.filter(loteActive), ...done.slice(0, 2)];
-  }, [lotes, current]);
+  // v1.14.0: na coluna Auto só os lotes deste recorte que ainda não terminaram. O terminado sai
+  // assim que o núcleo publica o fim (kanban.lotes); as tarefas dele seguem nas colunas onde
+  // estão, com a linha do lote no cartão (loteOf, abaixo, olha todos os lotes).
+  const shownLotes = useMemo(() => (lotes ?? []).filter((l) => (current === ALL || l.projeto === current) && loteActive(l)), [lotes, current]);
   const loteOf = useMemo(() => {
     const map = new Map<string, LoteTarefaEstado>();
     for (const lote of lotes ?? []) for (const t of lote.tarefas) if (t.item) map.set(t.item, t.estado);

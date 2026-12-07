@@ -38,7 +38,13 @@ const STATUS_LABEL: Record<Lote["status"], string> = {
   encerrado: "encerrado",
 };
 
-export const loteActive = (lote: Lote) => lote.status === "rodando" || lote.status === "verificando" || lote.status === "esperando";
+/**
+ * v1.14.0: o lote ainda está na coluna Auto. Concluído (o main andou ou nada mudou), encerrado
+ * ou sem tarefas, ele sai da coluna; as tarefas ficam onde estão e o lote, no histórico do
+ * núcleo (`metis lote historico`). O núcleo diz em `ativo`; o de antes, pelo status.
+ */
+export const loteActive = (lote: Lote) =>
+  lote.ativo ?? ((lote.status === "rodando" || lote.status === "verificando" || lote.status === "esperando") && lote.tarefas.length > 0);
 
 export function LoteDialog(props: {
   tasks: BoardTask[];

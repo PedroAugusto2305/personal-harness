@@ -135,6 +135,13 @@ export function useHarness() {
           setAccounts(event.accounts);
           setProjects(event.projects ?? []);
           setAgents(event.agents ?? []);
+          // v1.14.0: ao (re)ligar, a fila e os lotes do Auto vêm de novo: o lote que terminou com a
+          // janela desligada não fica parado na coluna esperando um evento que já passou.
+          if (coreRef) {
+            const core = coreRef;
+            void core.lotes().then((view) => !cancelled && setKanbanLotes(view.lotes)).catch(() => undefined);
+            void core.autoQueue().then((view) => !cancelled && setKanbanAuto(view)).catch(() => undefined);
+          }
           break;
         case "session.created": {
           const s = event.session;

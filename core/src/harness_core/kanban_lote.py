@@ -31,6 +31,13 @@ Regras do lote:
 
 O estado mora em `<HARNESS_HOME>/kanban-lotes.json`. O núcleo que reinicia no meio de um lote o
 deixa em "esperando você" (o orquestrador e as tarefas que rodavam fecharam junto).
+
+**Fim do lote (v1.14.0):** o lote sai da coluna Auto assim que termina: `concluido` (o main
+andou, ou nenhuma tarefa trouxe mudança) ou `encerrado` (pelo Pedro). Lote sem nenhuma tarefa
+também conta como terminado (um arquivo antigo ou mexido à mão) e vira `encerrado` ao carregar.
+`ativo` na vista diz o que a coluna mostra. As tarefas não saem de onde estão (Em teste,
+Concluída…) e o lote terminado fica no histórico (os `KEEP_DONE` últimos), em
+`metis lote historico` e `metis lote ver <id>`.
 """
 
 from __future__ import annotations
@@ -121,7 +128,13 @@ class Lote:
         for t in self.tarefas:
             counts[t.estado] = counts.get(t.estado, 0) + 1
         data["contagem"] = counts
+        data["ativo"] = self.ativo
         return data
+
+    @property
+    def ativo(self) -> bool:
+        """Ainda na coluna Auto: rodando, verificando ou esperando o Pedro, com tarefas."""
+        return self.status in ATIVOS and bool(self.tarefas)
 
     def tarefa(self, tarefa: str) -> LoteTarefa | None:
         return next((t for t in self.tarefas if t.tarefa == tarefa), None)
@@ -178,6 +191,10 @@ class LoteManager:
                 lote = Lote(**{k: v for k, v in raw.items() if k in names and k != "tarefas"}, tarefas=tarefas)
             except (TypeError, AttributeError):
                 continue
+            if not lote.tarefas and lote.status in ATIVOS:
+                # Lote sem tarefas não tem o que rodar nem integrar: termina e sai da coluna.
+                lote.status, lote.fim = "encerrado", lote.fim or time.time()
+                lote.aviso = "lote sem tarefas: saiu da coluna Auto sem mexer no main"
             if lote.status in ("rodando", "verificando"):
                 # O núcleo caiu no meio: o orquestrador e as tarefas que rodavam fecharam junto.
                 lote.status = "esperando"

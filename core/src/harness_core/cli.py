@@ -16,6 +16,7 @@
                                        --inicio, --rotulo e --subtarefa, estes dois repetíveis)
     metis tarefa mover <id> <estado>   pendente, em-andamento, em-teste ou concluida
     metis lote ver [id]                o lote da coluna Auto e o estado de cada tarefa (sem id: os ativos)
+    metis lote historico               os lotes que já terminaram e saíram da coluna Auto (os 10 últimos)
     metis lote marcar <id> <tarefa> integrada|conflito [--nota "…"]
                                        o orquestrador diz como ficou a integração de uma tarefa
     metis lote concluir <id>           o orquestrador fecha o lote: a MÊTIS leva o main adiante
@@ -268,19 +269,31 @@ def _print_lote(lote: dict) -> None:
             print(f"      {t['nota'][:200]}")
 
 
+def _lote_ativo(lote: dict) -> bool:
+    """Ainda na coluna Auto (o núcleo diz em `ativo`; o de antes da v1.14.0, pelo status)."""
+    if "ativo" in lote:
+        return bool(lote["ativo"])
+    return lote["status"] in ("rodando", "verificando", "esperando") and bool(lote.get("tarefas"))
+
+
 def _lote_command(home, args) -> int:
-    """v1.9.0: metis lote ver|marcar|concluir (o orquestrador do lote acompanha e responde por aqui)."""
+    """v1.9.0: metis lote ver|historico|marcar|concluir (o orquestrador do lote acompanha e responde por aqui)."""
     resto = list(args.resto)
-    if args.acao == "ver":
-        if resto:
+    if args.acao in ("ver", "historico"):
+        if resto and args.acao == "ver":
             lotes = [_core(home, "GET", f"/kanban/lotes/{urllib.parse.quote(resto[0], safe='')}")]
         else:
-            lotes = [lote for lote in _core(home, "GET", "/kanban/lotes")["lotes"] if lote["status"] in ("rodando", "verificando", "esperando")]
+            todos = _core(home, "GET", "/kanban/lotes")["lotes"]
+            if args.acao == "ver":
+                lotes = [lote for lote in todos if _lote_ativo(lote)]
+            else:
+                # O histórico: os que saíram da coluna, do mais recente ao mais antigo.
+                lotes = sorted((lote for lote in todos if not _lote_ativo(lote)), key=lambda lote: lote.get("fim") or lote["criado"], reverse=True)
         if args.json:
             print(json.dumps(lotes, ensure_ascii=False))
             return 0
         if not lotes:
-            print("nenhum lote em andamento.")
+            print("nenhum lote em andamento." if args.acao == "ver" else "nenhum lote terminado no histórico.")
         for lote in lotes:
             _print_lote(lote)
         return 0
@@ -532,9 +545,9 @@ def main(argv: list[str] | None = None) -> int:
     task.add_argument("--entrega", default="", help="nova: prazo, AAAA-MM-DD")
     task.add_argument("--rotulo", action="append", default=[], help="nova: rótulo sem o # (repetível)")
     task.add_argument("--subtarefa", action="append", default=[], help="nova: etapa, na ordem (repetível)")
-    lote = sub.add_parser("lote", help="o lote da coluna Auto: ver, marcar uma integração, concluir")
-    lote.add_argument("acao", choices=("ver", "marcar", "concluir"))
-    lote.add_argument("resto", nargs="*", help="ver: [lote]; marcar: <lote> <tarefa> integrada|conflito; concluir: <lote>")
+    lote = sub.add_parser("lote", help="o lote da coluna Auto: ver, histórico, marcar uma integração, concluir")
+    lote.add_argument("acao", choices=("ver", "historico", "marcar", "concluir"))
+    lote.add_argument("resto", nargs="*", help="ver: [lote]; historico: nada; marcar: <lote> <tarefa> integrada|conflito; concluir: <lote>")
     lote.add_argument("--nota", default="", help="marcar: o porquê (obrigatório no conflito)")
     reminder = sub.add_parser("lembrete", help="agenda um lembrete no Slack (toca no iPhone)")
     reminder.add_argument("texto")
