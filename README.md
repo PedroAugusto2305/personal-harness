@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.13.0)
+## O que já faz (v1.14.0)
+
+**Na 1.14.0:** o lote sai da coluna Auto assim que termina, concluído (o main andou ou nada mudou) ou encerrado, e um lote sem tarefas também não fica parado lá. Na coluna ficam só os lotes que ainda rodam, verificam ou esperam você. As tarefas seguem nas colunas onde estão, com a linha do lote no cartão, e os lotes terminados (os 10 últimos) ficam no histórico do núcleo, em `metis lote historico` e `metis lote ver <id>`. A janela que volta a se ligar ao núcleo busca a fila e os lotes de novo.
 
 **Na 1.13.0:** os agentes ganharam **efeitos vivos** no parado. A tela desenha raios que estalam em volta do corpo e saem da arma, aura que pulsa, faíscas que sobem e brilho que faz piscar o que a pintura tem de aceso, seguindo o contorno da sprite e o estado do agente, sem gastar desenho do plano. No estúdio, a seção Efeitos vivos escolhe os efeitos, a cor e a força, e "Usar esta" num pedido com raio, fogo, aura ou magia já liga os que combinam.
 

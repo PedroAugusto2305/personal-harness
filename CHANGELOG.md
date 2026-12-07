@@ -2,6 +2,17 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.14.0 · o lote concluído sai da coluna Auto
+
+Tarefa do kanban (7bc76047, urgente): o lote terminado continuava na coluna Auto, recolhido, parecendo um lote vazio, e a coluna acumulava lotes que não rodavam mais.
+
+- **Por que ficava:** a coluna mostrava os lotes ativos e mais os dois últimos terminados, recolhidos; recolhido, o lote não mostra as tarefas e parece vazio.
+- **O que conta como terminado:** `concluido` (o main andou por fast-forward, ou nenhuma tarefa trouxe mudança) e `encerrado` (pelo Pedro). Lote sem nenhuma tarefa também conta: o núcleo o encerra ao carregar o arquivo, sem mexer no main. Rodando, verificando antes do main e esperando você continuam na coluna, porque ainda falta algo (o orquestrador ou a sua decisão).
+- **Na coluna:** só os lotes que ainda não terminaram. O núcleo diz em `ativo`, na vista dos lotes, e a coluna filtra por ele. O lote sai assim que o núcleo publica o fim (`kanban.lotes`), sem recarregar a janela; ao se ligar de novo ao núcleo, a janela busca a fila e os lotes outra vez, para o lote que terminou com ela desligada não ficar parado.
+- **As tarefas:** não saem de onde estão (Em teste, Concluída ou Pendente, no lote encerrado antes de rodar) e o cartão continua com a linha do lote.
+- **Histórico:** os 10 últimos lotes terminados continuam no `kanban-lotes.json`. `metis lote historico` os lista, do mais recente ao mais antigo, e `metis lote ver <id>` mostra um com as tarefas.
+- **Os que já estavam parados:** saem sozinhos com a versão nova, sem passo à mão; o arquivo não muda (o lote sem tarefas vira `encerrado` no próximo salvamento).
+
 ## v1.13.0 · efeitos vivos em volta das sprites
 
 Pedido do Pedro depois da 1.12.0: faltava movimento no parado, porque raio em volta do corpo e arma mágica pintados ficavam congelados na Casa.
