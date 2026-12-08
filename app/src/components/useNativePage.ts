@@ -3,6 +3,12 @@ import { browser, type OpenOptions, type Rect } from "../lib/browser";
 
 /** Fechamentos em andamento: reabrir a mesma aba com outro perfil espera o fechamento terminar. */
 const closing = new Map<string, Promise<void>>();
+/**
+ * Quem cuida de cada página agora. Quando o React desmonta e monta de novo (StrictMode no
+ * desenvolvimento, troca de código a quente), o laço velho pode terminar de abrir a página depois
+ * que o novo já assumiu: aí ele não fecha a página, que agora é do novo.
+ */
+const owners = new Map<string, object>();
 
 export interface NativePageInput {
   /** Rótulo da página nativa ("browser-…" no navegador, "artifact-…" no visualizador de artefatos). */
@@ -45,6 +51,8 @@ export function useNativePage(input: NativePageInput, deps: unknown[]): void {
     if (!browser.available()) return;
     let alive = true;
     let frame = 0;
+    const me = {};
+    owners.set(label, me);
     const s = { created: false, opening: false, busy: false, visible: true, applied: "", stale: true, warned: "", zoom: 1, last: null as Rect | null };
     const fail = (cause: unknown) => {
       const message = cause instanceof Error ? cause.message : String(cause);
@@ -89,7 +97,7 @@ export function useNativePage(input: NativePageInput, deps: unknown[]): void {
           .then(() => browser.open(label, live.current.url(), g.rect, live.current.options()))
           .then(() => {
             if (!alive) {
-              void browser.close(label).catch(() => undefined);
+              if (!owners.has(label)) void browser.close(label).catch(() => undefined);
               return;
             }
             s.created = true;
@@ -154,6 +162,7 @@ export function useNativePage(input: NativePageInput, deps: unknown[]): void {
     tick();
     return () => {
       alive = false;
+      if (owners.get(label) === me) owners.delete(label);
       cancelAnimationFrame(frame);
       window.clearInterval(timer);
       window.removeEventListener("resize", nudge);

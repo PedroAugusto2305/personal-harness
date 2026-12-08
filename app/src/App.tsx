@@ -2765,6 +2765,7 @@ export default function App() {
                         onExpand={() => toggleArtifactWide(doc.key)}
                         onOpenInBrowser={(url) => openWeb(url, { root: doc.root, browser: true })}
                         onToast={setToast}
+                        onTitle={(title) => setWebInfo((all) => (all[doc.label!] && all[doc.label!].title !== title ? { ...all, [doc.label!]: { ...all[doc.label!], title } } : all))}
                         onImportLogin={() => (setSection("navegador"), setView("settings"))}
                       />
                     );

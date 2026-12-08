@@ -187,8 +187,12 @@ test("barra: scripts da página e a leitura do estado", () => {
   assert.match(pressScript("compartilhar"), /acionar\("compartilhar"\)/);
   assert.match(syncScript(true), /\.so\(true\)/);
   assert.match(syncScript(false), /\.so\(false\)/);
-  assert.deepEqual(readSync(JSON.stringify(JSON.stringify({ share: "Compartilhar, privado", commenting: true, only: true }))), { share: "Compartilhar, privado", commenting: true });
-  assert.deepEqual(readSync('{"share":1}'), { share: "", commenting: null });
+  assert.deepEqual(readSync(JSON.stringify(JSON.stringify({ share: "Compartilhar, privado", commenting: true, title: "Painel | Claude", only: true }))), {
+    share: "Compartilhar, privado",
+    commenting: true,
+    title: "Painel | Claude",
+  });
+  assert.deepEqual(readSync('{"share":1}'), { share: "", commenting: null, title: "" });
   assert.equal(readSync("null"), null);
   assert.equal(readSync("{"), null);
 });

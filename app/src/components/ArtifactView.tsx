@@ -40,6 +40,8 @@ interface Props {
   /** Abre o mesmo endereço numa aba do navegador da MÊTIS. */
   onOpenInBrowser: (url: string) => void;
   onToast: (message: string) => void;
+  /** Título lido da página (o aviso de título trocado se perde quando a interface recarrega). */
+  onTitle: (title: string) => void;
   /** Ajustes → Navegador, para importar os cookies do Chrome (o login do claude.ai vem junto). */
   onImportLogin: () => void;
 }
@@ -114,6 +116,7 @@ export function ArtifactView(props: Props) {
       const raw = await browser.eval(label, PROBE).catch(() => null);
       if (!alive) return;
       const probe = readProbe(raw);
+      if (probe?.title && probe.title !== live.current.info?.title) live.current.onTitle(probe.title);
       const found = probe ? classifyArtifact(probe) : null;
       if (found && found.kind !== state.kind) {
         setState(found);
@@ -147,6 +150,7 @@ export function ArtifactView(props: Props) {
       if (!found) return;
       setShare(found.share);
       setCommenting(found.commenting);
+      if (found.title && found.title !== live.current.info?.title) live.current.onTitle(found.title);
     };
     sync.current = () => void read();
     void read();

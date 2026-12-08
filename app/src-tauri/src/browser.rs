@@ -233,10 +233,16 @@ pub async fn browser_open(
             true
         });
 
-    window
-        .add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(width.max(1.0), height.max(1.0)))
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    match window.add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(width.max(1.0), height.max(1.0))) {
+        Ok(_) => Ok(()),
+        // Duas aberturas da mesma aba ao mesmo tempo (a tela remontou enquanto a primeira nascia):
+        // a segunda acha a página já criada, que é o que ela queria.
+        Err(e) if app.get_webview(&label).is_some() => {
+            let _ = e;
+            Ok(())
+        }
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 #[tauri::command]

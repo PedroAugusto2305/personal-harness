@@ -119,6 +119,8 @@ export interface ArtifactSync {
   share: string;
   /** Modo de comentar ligado; null quando a página não tem o botão. */
   commenting: boolean | null;
+  /** Título da página ("Checklist de ajustes dos slides | Claude"). */
+  title: string;
 }
 
 export function readSync(raw: unknown): ArtifactSync | null {
@@ -132,7 +134,11 @@ export function readSync(raw: unknown): ArtifactSync | null {
   }
   if (!value || typeof value !== "object") return null;
   const o = value as Record<string, unknown>;
-  return { share: typeof o.share === "string" ? o.share : "", commenting: typeof o.commenting === "boolean" ? o.commenting : null };
+  return {
+    share: typeof o.share === "string" ? o.share : "",
+    commenting: typeof o.commenting === "boolean" ? o.commenting : null,
+    title: typeof o.title === "string" ? o.title : "",
+  };
 }
 
 /**

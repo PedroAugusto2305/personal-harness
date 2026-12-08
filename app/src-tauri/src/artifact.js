@@ -175,7 +175,8 @@
       } else press(button);
       return true;
     },
-    /** O que a barra da MÊTIS espelha: com quem está compartilhado e se o modo de comentar está ligado. */
+    /** O que a barra da MÊTIS espelha: com quem está compartilhado, se o modo de comentar está
+     *  ligado e o título (o aviso de título trocado se perde quando a interface recarrega). */
     estado: function () {
       var header = document.querySelector("header");
       var share = header ? find("compartilhar", header) : null;
@@ -183,6 +184,7 @@
       return {
         share: share ? share.getAttribute("aria-label") || "" : "",
         commenting: comment ? comment.getAttribute("aria-pressed") === "true" : null,
+        title: String(document.title || ""),
         only: only,
       };
     },

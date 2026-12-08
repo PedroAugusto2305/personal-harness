@@ -261,3 +261,9 @@
     display: none;
   }
 }
+
+/* As setas dos menus apontam para baixo (o desenho do ícone aponta para a direita). */
+.artifact-title > svg,
+.artifact-caret svg {
+  transform: rotate(90deg);
+}
