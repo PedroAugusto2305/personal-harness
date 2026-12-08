@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.14.0)
+## O que já faz (v1.15.0)
+
+**Na 1.15.0:** os artefatos do Claude abrem dentro da MÊTIS, num **visualizador** ao lado dos terminais, igual ao do Claude Code: é a própria página do artefato no claude.ai (título, Compartilhar, versões, comentários e o conteúdo), rodando isolada, sem acesso à MÊTIS. O link de artefato abre ali de onde vier: ⌘clique no terminal (inclusive o link que o Claude Code imprime), a conversa, o kanban, o Estudo, `metis web` e o ⌘K. ⌃] reabre o último, como no Claude Code, e o ⌘K lista os últimos abertos. Quando o artefato não abre, a aba diz por quê (sem conexão, falta o login do claude.ai, não existe, sem permissão, não respondeu) e o que fazer, em vez de ficar em branco; o login pode vir do Chrome pelo Importar cookies. Detalhe em [`docs/ARTEFATOS.md`](docs/ARTEFATOS.md).
 
 **Na 1.14.0:** o lote sai da coluna Auto assim que termina, concluído (o main andou ou nada mudou) ou encerrado, e um lote sem tarefas também não fica parado lá. Na coluna ficam só os lotes que ainda rodam, verificam ou esperam você. As tarefas seguem nas colunas onde estão, com a linha do lote no cartão, e os lotes terminados (os 10 últimos) ficam no histórico do núcleo, em `metis lote historico` e `metis lote ver <id>`. A janela que volta a se ligar ao núcleo busca a fila e os lotes de novo.
 

@@ -2,6 +2,24 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.15.0 · visualizador de artefatos
+
+Tarefa do kanban (019fe171, alta): ver os artefatos do Claude sem sair da MÊTIS, com a aparência e o comportamento do visualizador do Claude Code. Levantamento, regras e estrutura em [`docs/ARTEFATOS.md`](docs/ARTEFATOS.md).
+
+- **Referência:** o visualizador do Claude Code é a página do artefato no claude.ai, que ele abre no navegador ao publicar (`Ctrl+]` reabre o último). O conteúdo roda num iframe de `<id>.frame.claudeusercontent.com`, com sandbox.
+- **Aba Artefato:** o link de artefato (`claude.ai/artifact/<id>`, `claude.ai/code/artifact/<id>`, `claude.ai/public/artifacts/<id>`, `claude.site/artifacts/<id>`) abre numa aba ao lado dos terminais, com a página do claude.ai embaixo de uma barra com título, recarregar, copiar o link, abrir no navegador da MÊTIS, abrir no Mac e fechar. Entra na divisão da tela como as outras abas, e o mesmo artefato não abre duas vezes.
+- **De onde abre:** ⌘clique no terminal, inclusive no hiperlink OSC 8, a conversa, o kanban, o Estudo, `metis web <link>`, o ⌘K com o link colado e a página que abre um artefato numa janela nova. ⌃] reabre o último e o ⌘K lista os 8 últimos (grupo Artefatos). O agente pelo `navegador_abrir` e o botão de globo continuam no navegador.
+- **Isolamento:** página nativa com rótulo `artifact-…` e o script `artifact.js`, que só repassa atalhos. Ela não recebe o `window.__metis` do navegador, então não tem modo de design nem ações do agente. As `navegador_*` não a enxergam, e o IPC e o token do núcleo não chegam à página. O login do claude.ai é o do perfil padrão do navegador.
+- **Quando não abre:** a página fica escondida e a aba explica o que houve:
+  - sem conexão: abre sozinho quando a internet volta;
+  - sem o login do claude.ai: Entrar aqui ou Trazer o login do Chrome;
+  - não encontrado e sem permissão: Tentar de novo, Abrir no Mac ou Ver a página mesmo assim;
+  - sem resposta em 25 s, ou página em branco: Tentar de novo.
+
+  A leitura usa o endereço e o texto da página e foi conferida no claude.ai de verdade (sem login, aberto e id inexistente).
+- **Por dentro:** o laço que põe a página nativa sobre a interface saiu do `BrowserView` para `useNativePage`, usado pelos dois. O histórico do navegador não guarda os artefatos.
+- **Testes:** `npm run test:artefatos` (node --test) e `cargo test --lib browser::`.
+
 ## v1.14.0 · o lote concluído sai da coluna Auto
 
 Tarefa do kanban (7bc76047, urgente): o lote terminado continuava na coluna Auto, recolhido, parecendo um lote vazio, e a coluna acumulava lotes que não rodavam mais.
