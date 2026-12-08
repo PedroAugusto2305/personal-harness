@@ -40,6 +40,7 @@ export const ACTIONS: ActionDef[] = [
   { id: "zoom.mais", group: "Geral", label: "Aumentar o zoom da janela", combo: "Meta+Equal" },
   { id: "zoom.menos", group: "Geral", label: "Diminuir o zoom da janela", combo: "Meta+Minus" },
   { id: "zoom.normal", group: "Geral", label: "Zoom em 100%", combo: "Meta+Digit0" },
+  { id: "artefato.reabrir", group: "Navegador", label: "Reabrir o último artefato do Claude", combo: "Ctrl+BracketRight" },
   { id: "web.recarregar", group: "Navegador", label: "Recarregar a página", combo: "Meta+KeyR" },
   { id: "web.voltar", group: "Navegador", label: "Voltar", combo: "Meta+BracketLeft" },
   { id: "web.avancar", group: "Navegador", label: "Avançar", combo: "Meta+BracketRight" },

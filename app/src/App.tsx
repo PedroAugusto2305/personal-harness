@@ -30,6 +30,8 @@ import { MiniMap } from "./components/MiniMap";
 import { ContextMenuHost } from "./components/ContextMenu";
 import { TooltipHost } from "./ui/Tooltips";
 import { setMenuActions, type MenuEntry } from "./lib/contextMenu";
+import { artifactTitle, loadRecent, parseArtifactUrl, pushRecent, renameRecent, saveRecent, type RecentArtifact } from "./lib/artifacts";
+import { ArtifactView } from "./components/ArtifactView";
 import { agentAction, agentJs, browser, describePick, normalizeUrl, onBrowserEvent, openExternal, STUDY_WEB_LABEL, type BrowserState, type DesignPick, type ForwardedKey } from "./lib/browser";
 import { applyAppearance, applyTheme, BUILTIN_THEMES, customOf, loadAppearance, nextZoom, saveAppearance, setCustomThemes, themeKey, themeLabel, type Appearance } from "./lib/appearance";
 import { appExecutable, CoreError, inTauri, onNativeNoticeClick, takePendingNotice, type NewSessionOptions } from "./lib/core";
@@ -259,6 +261,8 @@ export default function App() {
   const [paletteFiles, setPaletteFiles] = useState<string[]>([]);
   const [drop, setDrop] = useState<string | null>(null);
   const [docs, setDocs] = useState<DocTab[]>([]);
+  const docsRef = useRef(docs);
+  docsRef.current = docs;
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(() => stored("harness.inspector.open", true));
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>(() => stored<InspectorTab>("harness.inspector.tab", "changes"));
   const [notes, setNotes] = useState<Record<string, ReviewNote[]>>(() => stored("harness.notes", {}));
@@ -737,8 +741,50 @@ export default function App() {
   };
 
   const webCount = useRef(0);
-  /** Aba de navegador nova, ligada à worktree em foco (é para o agente dela que o modo de design manda). */
-  const openWeb = (url?: string, options: { root?: string; incognito?: boolean; design?: boolean; profile?: string; background?: boolean } = {}): string => {
+
+  /** v1.15.0: artefatos abertos (o /artifacts do Claude Code lista os seus; ⌃] reabre o último). */
+  const [recentArtifacts, setRecentArtifacts] = useState<RecentArtifact[]>(loadRecent);
+  useEffect(() => saveRecent(recentArtifacts), [recentArtifacts]);
+  // O título da página do artefato vira o nome dele na lista de recentes.
+  useEffect(() => {
+    for (const doc of docs) {
+      if (doc.type !== "artifact" || !doc.label) continue;
+      const id = parseArtifactUrl(doc.path)?.id;
+      const title = artifactTitle(webInfo[doc.label]?.title);
+      if (id) setRecentArtifacts((list) => renameRecent(list, id, title));
+    }
+  }, [docs, webInfo]);
+  /**
+   * Visualizador de artefatos (v1.15.0): o link de artefato do Claude abre numa aba própria, ao
+   * lado dos terminais da worktree. O mesmo artefato já aberto ganha o foco, sem aba repetida.
+   */
+  const openArtifact = (url: string, options: { root?: string } = {}): string | null => {
+    const artifact = parseArtifactUrl(url);
+    if (!artifact) return null;
+    setRecentArtifacts((list) => pushRecent(list, { id: artifact.id, url: artifact.url, title: "Artefato", at: Date.now() }));
+    const open = docsRef.current.find((d) => d.type === "artifact" && parseArtifactUrl(d.path)?.id === artifact.id);
+    if (open?.label) {
+      select(open.key, open.root ? placeKeyOf(open.root) : "");
+      return open.label;
+    }
+    const root = options.root ?? contextPlace?.worktree.path ?? "";
+    webCount.current += 1;
+    const label = `artifact-${Date.now().toString(36)}${webCount.current}`;
+    const key = `doc:artifact:${label}`;
+    setDocs((all) => [...all, { key, type: "artifact", root, path: artifact.url, label }]);
+    setWebInfo((all) => ({ ...all, [label]: { url: artifact.url, title: null, loading: true, design: false } }));
+    select(key, root ? placeKeyOf(root) : "");
+    return label;
+  };
+
+  /** Aba de navegador nova, ligada à worktree em foco (é para o agente dela que o modo de design manda).
+   *  Link de artefato do Claude (v1.15.0) vai para o visualizador, a não ser que o agente tenha
+   *  pedido a página (background) ou que se peça o navegador de propósito (browser). */
+  const openWeb = (url?: string, options: { root?: string; incognito?: boolean; design?: boolean; profile?: string; background?: boolean; browser?: boolean } = {}): string => {
+    if (url && !options.background && !options.browser && !options.incognito && !options.design) {
+      const label = openArtifact(url, { root: options.root });
+      if (label) return label;
+    }
     const root = options.root ?? contextPlace?.worktree.path ?? "";
     const port = contextPlace ? harness.sessions.find((s) => placeFor(s.cwd)?.worktree.path === root && s.ports.length)?.ports[0] : undefined;
     const start = url ?? (port ? `http://localhost:${port}` : "about:blank");
@@ -1314,6 +1360,7 @@ export default function App() {
   const runAction = (id: string): boolean => {
     const paletteToggle = (mode: Exclude<PaletteMode, null>) => setPalette((open) => (open === mode ? null : mode));
     const web = focusedDoc?.type === "web" && view === "term" ? focusedDoc : null;
+    const artifactDoc = focusedDoc?.type === "artifact" && view === "term" ? focusedDoc : null;
     switch (id) {
       case "paleta":
         paletteToggle("all");
@@ -1382,9 +1429,25 @@ export default function App() {
       case "zoom.normal":
         setAppearance((current) => ({ ...current, zoom: id === "zoom.normal" ? 1 : nextZoom(current.zoom, id === "zoom.mais" ? 1 : -1) }));
         return true;
+      case "artefato.reabrir": {
+        // ⌃] reabre o último artefato, como no Claude Code (v1.15.0).
+        const last = recentArtifacts[0];
+        if (!last) {
+          setToast("Nenhum artefato aberto ainda: clique num link de artefato do Claude na conversa ou no terminal.");
+          return true;
+        }
+        setView("term");
+        openArtifact(last.url);
+        return true;
+      }
       case "web.recarregar":
       case "web.voltar":
       case "web.avancar":
+        // No artefato, ⌘R recarrega a página dele (voltar e avançar ficam com a própria página).
+        if (artifactDoc?.label && id === "web.recarregar") {
+          void browser.go(artifactDoc.label, "reload").catch(() => undefined);
+          return true;
+        }
         if (!web?.label) return false;
         void browser.go(web.label, id === "web.recarregar" ? "reload" : id === "web.voltar" ? "back" : "forward").catch(() => undefined);
         return true;
@@ -1648,7 +1711,8 @@ export default function App() {
       onBrowserEvent<BrowserState>("browser:state", (state) => {
         if (state.loading === false && state.url && /^https?:/i.test(state.url)) {
           const doc = browserLive.current.docs.find((d) => d.label === state.label);
-          if (doc && !doc.incognito) {
+          // O histórico é do navegador: o visualizador de artefatos (v1.15.0) fica de fora.
+          if (doc && doc.type === "web" && !doc.incognito) {
             const url = state.url;
             window.setTimeout(() => {
               const info = webInfoRef.current[state.label];
@@ -1746,7 +1810,7 @@ export default function App() {
     ...docs.map((doc) => ({
       key: doc.key,
       title: docTitle(doc, doc.label ? webInfo[doc.label]?.title : null),
-      glyph: <span className="mono doc-glyph">{doc.type === "diff" ? "±" : doc.type === "web" ? "◍" : doc.type === "conflict" ? "!" : doc.type === "note" ? "✎" : "▤"}</span>,
+      glyph: <span className="mono doc-glyph">{doc.type === "diff" ? "±" : doc.type === "web" ? "◍" : doc.type === "artifact" ? "◈" : doc.type === "conflict" ? "!" : doc.type === "note" ? "✎" : "▤"}</span>,
       hint: doc.path,
       away: (doc.root ? placeKeyOf(doc.root) : "") !== placeKey,
     })),
@@ -1884,7 +1948,8 @@ export default function App() {
     const url = normalizeUrl(text);
     const looksLikeAddress = !url.startsWith("https://www.google.com/search");
     const root = contextPlace?.worktree.path;
-    if (looksLikeAddress) out.push({ id: "addr-open", group: "Navegador", label: `Abrir ${url.replace(/^https?:\/\//, "")}`, hint: "nova aba", glyph: <Icon d={ICON.globe} size={14} />, run: () => openWeb(url, { root }) });
+    if (parseArtifactUrl(text)) out.push({ id: "artifact-open", group: "Artefatos", label: "Abrir o artefato no visualizador", hint: text.replace(/^https?:\/\//, "").slice(0, 60), glyph: <Icon d={ICON.squaresFour} size={14} />, run: () => void openArtifact(text, { root }) });
+    else if (looksLikeAddress) out.push({ id: "addr-open", group: "Navegador", label: `Abrir ${url.replace(/^https?:\/\//, "")}`, hint: "nova aba", glyph: <Icon d={ICON.globe} size={14} />, run: () => openWeb(url, { root }) });
     const found = harness.client ? (await harness.client.webHistory(text, 6).catch(() => ({ itens: [] }))).itens : [];
     for (const item of found) {
       if (looksLikeAddress && item.url === url) continue;
@@ -1954,6 +2019,14 @@ export default function App() {
               run: () => (setView("term"), setFloatFocused(false), setSelected({ project: project.id, path: worktree.path })),
             })),
           ),
+          ...recentArtifacts.slice(0, 8).map((item, index) => ({
+            id: `artifact-${item.id}`,
+            group: "Artefatos",
+            label: item.title,
+            hint: index === 0 ? `${hint("artefato.reabrir")} · o último aberto` : item.url.replace(/^https?:\/\//, ""),
+            glyph: <Icon d={ICON.squaresFour} size={14} />,
+            run: () => (setView("term"), void openArtifact(item.url)),
+          })),
           { id: "web", group: "Navegador", label: "Abrir navegador", hint: contextPlace ? wtName(contextPlace.worktree) : undefined, run: () => openWeb() },
           { id: "web-private", group: "Navegador", label: "Abrir aba anônima", run: () => openWeb(undefined, { incognito: true }) },
           focusedDoc?.type === "web" && focusedDoc.label
@@ -2627,6 +2700,26 @@ export default function App() {
                 docs.map((doc) => {
                   const slot = slotOf(doc.key);
                   const docSlot = slot === "float" ? "hidden" : slot;
+                  if (doc.type === "artifact") {
+                    return (
+                      <ArtifactView
+                        key={doc.key}
+                        label={doc.label!}
+                        url={doc.path}
+                        info={webInfo[doc.label!]}
+                        store={profiles.find((p) => p.id === defaultProfile)?.identificador ?? null}
+                        shown={docSlot !== "hidden" && view === "term" && !overlayOpen}
+                        slot={docSlot}
+                        box={boxOf(doc.key)}
+                        focused={doc.key === focusedKey}
+                        onFocus={() => focusSlot(doc.key)}
+                        onClose={() => closeTab(doc.key)}
+                        onOpenInBrowser={(url) => openWeb(url, { root: doc.root, browser: true })}
+                        onToast={setToast}
+                        onImportLogin={() => (setSection("navegador"), setView("settings"))}
+                      />
+                    );
+                  }
                   if (doc.type === "web") {
                     return (
                       <BrowserView

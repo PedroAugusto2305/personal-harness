@@ -11,6 +11,7 @@ const WEB_ICON = {
 };
 import { appZoom, browser, DEVICES, normalizeUrl, openExternal, type Rect } from "../lib/browser";
 import type { BrowserProfile } from "../types";
+import { rectOf, useNativePage } from "./useNativePage";
 
 export interface WebInfo {
   url: string;
@@ -22,9 +23,6 @@ export interface WebInfo {
   /** Última ação do agente nesta aba (o chip "agente" fica aceso uns segundos). */
   agentAt?: number;
 }
-
-/** Fechamentos em andamento: reabrir a mesma aba com outro perfil espera o fechamento terminar. */
-const closing = new Map<string, Promise<void>>();
 
 interface Props {
   label: string;
@@ -71,13 +69,7 @@ export function BrowserView(props: Props) {
   // há o Padrão); quando o identificador aparece, a página renasce no cofre certo (v1.0).
   const store = props.profiles.find((p) => p.id === props.profileId)?.identificador ?? null;
 
-  const rect = (): Rect | null => {
-    const el = area.current;
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) return null;
-    return { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
-  };
+  const rect = (): Rect | null => rectOf(area.current);
 
   /** Onde a página fica e com que zoom: a área inteira, ou o aparelho emulado no centro
    *  (encolhido, com o zoom da página, quando não cabe no painel). */
@@ -93,148 +85,28 @@ export function BrowserView(props: Props) {
     return { rect: { x: r.x + Math.round((r.width - width) / 2), y: r.y, width, height }, zoom: Math.round(scale * 1000) / 1000 };
   };
 
-  // A página nativa é desenhada por cima da interface e não sabe do layout do React. Um laço
-  // por quadro cria a página quando a aba aparece, mostra ou esconde e a põe sobre .web-area.
-  // Uma chamada nativa por vez: nada de reposicionar uma página que ainda está nascendo.
-  // A posição só conta como aplicada depois que a chamada deu certo, e é reaplicada a cada
-  // segundo e quando a janela volta ao foco ou muda de tamanho, para a página nunca ficar
-  // presa num lugar velho (ela chegou a cobrir a janela inteira).
-  useEffect(() => {
-    if (!native) return;
-    let alive = true;
-    let frame = 0;
-    const s = { created: false, opening: false, busy: false, visible: true, applied: "", stale: true, warned: "", zoom: 1, last: null as Rect | null };
-    const profile = store;
-    const fail = (cause: unknown) => {
-      const message = cause instanceof Error ? cause.message : String(cause);
-      if (message.includes("não existe")) {
-        // A página sumiu (recarga do código, por exemplo): nasce de novo no próximo quadro.
-        s.created = false;
-        s.applied = "";
-        return;
-      }
-      if (s.warned !== message) {
-        s.warned = message;
-        live.current.onError(message);
-      }
-    };
-    const call = (run: () => Promise<void>, done: () => void, failed?: () => void) => {
-      s.busy = true;
-      run()
-        .then(() => alive && done())
-        .catch((cause) => {
-          failed?.();
-          if (alive) fail(cause);
-        })
-        .finally(() => {
-          s.busy = false;
-        });
-    };
-    const tick = () => {
-      if (!alive) return;
-      frame = requestAnimationFrame(tick);
-      if (s.opening || s.busy) return;
-      const want = live.current.shown;
-      if (!s.created) {
-        // Escondida, a página só nasce se o agente precisa dela (no último lugar, ou num
-        // tamanho de tela comum, e logo some).
-        const g = want ? geometry() : live.current.keepAlive ? { rect: s.last ?? { x: 0, y: 0, width: 1200, height: 800 }, zoom: 1 } : null;
-        if (!g) return;
-        s.opening = true;
-        const device = DEVICES.find((d) => d.id === (live.current.info?.device ?? ""));
-        (closing.get(label) ?? Promise.resolve())
-          .then(() =>
-            browser
-              // Ao renascer, volta para a página em que estava, não para a inicial.
-              .open(label, normalizeUrl(live.current.info?.url || live.current.initialUrl), g.rect, {
-                incognito: live.current.incognito,
-                profile,
-                userAgent: device?.ua ?? null,
-              }),
-          )
-          .then(() => {
-            if (!alive) {
-              void browser.close(label).catch(() => undefined);
-              return;
-            }
-            s.created = true;
-            s.visible = true;
-            s.stale = true;
-            s.warned = "";
-            // A página nova nasce com zoom 1; sem isto, a que renasce depois de sumir ficava em
-            // 100% num retângulo feito para o zoom do aparelho emulado.
-            s.zoom = 1;
-            // Pedido de "Modo de design" feito antes de a página existir.
-            if (live.current.info?.design) live.current.onDesign(true);
-          })
-          .catch((cause) => alive && fail(cause))
-          .finally(() => {
-            s.opening = false;
-          });
-        return;
-      }
-      if (s.visible !== want) {
-        call(
-          () => browser.visible(label, want),
-          () => {
-            s.visible = want;
-            s.stale = true;
-          },
-        );
-        return;
-      }
-      if (!want) return;
-      const g = geometry();
-      if (!g) return;
-      const r = g.rect;
-      s.last = r;
-      if (g.zoom !== s.zoom) {
-        call(
-          () => browser.pageZoom(label, g.zoom),
-          () => {
-            s.zoom = g.zoom;
-          },
-        );
-        return;
-      }
-      const key = `${r.x},${r.y},${r.width},${r.height}`;
-      if (key === s.applied && !s.stale) return;
-      s.stale = false;
-      call(
-        () => browser.bounds(label, r),
-        () => {
-          s.applied = key;
-        },
-        () => {
-          s.applied = "";
-        },
-      );
-    };
-    const nudge = () => {
-      s.stale = true;
-    };
-    window.addEventListener("resize", nudge);
-    window.addEventListener("focus", nudge);
-    document.addEventListener("visibilitychange", nudge);
-    const timer = window.setInterval(nudge, 1000);
-    tick();
-    return () => {
-      alive = false;
-      cancelAnimationFrame(frame);
-      window.clearInterval(timer);
-      window.removeEventListener("resize", nudge);
-      window.removeEventListener("focus", nudge);
-      document.removeEventListener("visibilitychange", nudge);
-      // Fechar a aba fecha a página nativa (se ainda estiver nascendo, o open fecha ao terminar).
-      if (s.created) {
-        const done = browser.close(label).catch(() => undefined);
-        closing.set(label, done);
-        void done.then(() => closing.get(label) === done && closing.delete(label));
-      }
-    };
-    // Trocar de perfil (ou o cofre dele chegar do núcleo) fecha a página e abre outra, com o cofre certo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [label, props.profileId, store]);
+  // A página nativa sobre .web-area (o laço mora em useNativePage, v1.15.0).
+  useNativePage(
+    {
+      label,
+      shown: props.shown,
+      keepAlive: props.keepAlive,
+      // Ao renascer, volta para a página em que estava, não para a inicial.
+      url: () => normalizeUrl(live.current.info?.url || live.current.initialUrl),
+      geometry,
+      options: () => ({
+        incognito: live.current.incognito,
+        profile: store,
+        userAgent: DEVICES.find((d) => d.id === (live.current.info?.device ?? ""))?.ua ?? null,
+      }),
+      // Pedido de "Modo de design" feito antes de a página existir.
+      onCreated: () => {
+        if (live.current.info?.design) live.current.onDesign(true);
+      },
+      onError: (message) => live.current.onError(message),
+    },
+    [props.profileId, store],
+  );
 
   // Aparelho novo: o user agent dele e a página de novo (o tamanho o laço acima ajusta).
   const device = info?.device ?? "";

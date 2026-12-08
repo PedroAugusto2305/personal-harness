@@ -343,6 +343,13 @@ export function TerminalView({
       theme: terminalTheme(theme, colors),
       // A busca acende os achados com decorações (e conta quantos são).
       allowProposedApi: true,
+      // v1.15.0: hiperlink OSC 8 (o texto clicável que o Claude Code imprime, como o link do
+      // artefato) segue o mesmo caminho do endereço solto: ⌘clique abre na MÊTIS, ⌘⇧clique no Mac.
+      linkHandler: {
+        activate: (event, uri) => {
+          if (event.metaKey && /^https?:\/\//i.test(uri)) linkRef.current?.(uri, event.shiftKey);
+        },
+      },
     });
     const addon = new FitAddon();
     terminal.loadAddon(addon);

@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "medir": "node scripts/medir-pacote.mjs",
-    "medir:telas": "node scripts/medir-telas.mjs"
+    "medir:telas": "node scripts/medir-telas.mjs",
+    "test:artefatos": "node --test --experimental-strip-types --no-warnings tests/artifacts.test.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
