@@ -21,6 +21,7 @@ import { stripAttachmentPaths } from "../lib/composer";
 import { actionHint, copyText, openContextMenu, selectedText, type MenuEntry } from "../lib/contextMenu";
 import type { ChatImage, ChatItem, Session, ThemeName } from "../types";
 import { AttachmentCard, AttachmentViewer, type PreviewItem } from "./AttachmentPreview";
+import { findArtifactLinks, isArtifactTool, loadRecent, onRecentChange, publishedTitle, type ArtifactMention } from "../lib/artifacts";
 
 /*
  * A conversa do agente (v1.2.0), no jeito do app do Codex: suas mensagens em balões à direita,
@@ -254,6 +255,27 @@ export function ChatView({ session, client, theme, visible, searchOpen, searchSi
   );
 
   const blocks = useMemo(() => groupItems(page.items), [page.items]);
+  /** v1.15.0: o cartão de cada artefato que o agente publicou ou mandou, na primeira vez que aparece. */
+  const artifactCards = useMemo(() => {
+    const cards = new Map<string, ArtifactMention[]>();
+    const seen = new Set<string>();
+    const add = (key: string, found: ArtifactMention[]) => {
+      const fresh = found.filter((m) => !seen.has(m.id));
+      fresh.forEach((m) => seen.add(m.id));
+      if (fresh.length) cards.set(key, fresh);
+    };
+    for (const block of blocks) {
+      if (block.kind === "tools") {
+        const found = block.items
+          .filter((i) => i.tipo === "ferramenta" && i.estado !== "erro" && isArtifactTool(i.nome) && i.saida)
+          .flatMap((i) => findArtifactLinks(i.saida!, publishedTitle(i.saida!)));
+        add(block.key, found);
+      } else if (block.item.tipo === "agente" && block.item.texto) {
+        add(block.item.id, findArtifactLinks(block.item.texto));
+      }
+    }
+    return cards;
+  }, [blocks]);
   const lastPlan = useMemo(() => [...page.items].reverse().find((i) => i.tipo === "plano")?.id, [page.items]);
   const lastBlock = blocks.length ? blocks[blocks.length - 1] : null;
   /** A ferramenta rodando agora (a mais recente), para a linha "editando…" do pé da conversa. */
@@ -356,13 +378,24 @@ export function ChatView({ session, client, theme, visible, searchOpen, searchSi
               </div>
             )}
             {page.disponivel === null && !error && <div className="chat-loading">Lendo a conversa…</div>}
-            {blocks.map((block) =>
-              block.kind === "item" ? (
-                <ItemView key={block.item.id} item={block.item} compactPlan={block.item.tipo === "plano" && block.item.id !== lastPlan} />
+            {blocks.map((block) => {
+              const key = block.kind === "item" ? block.item.id : block.key;
+              const cards = artifactCards.get(key);
+              const view =
+                block.kind === "item" ? (
+                  <ItemView key={key} item={block.item} compactPlan={block.item.tipo === "plano" && block.item.id !== lastPlan} />
+                ) : (
+                  <ToolGroup key={key} groupKey={key} items={block.items} live={working && block === lastBlock} />
+                );
+              return cards ? (
+                <div key={key} className="chat-with-cards">
+                  {view}
+                  <ArtifactCards mentions={cards} />
+                </div>
               ) : (
-                <ToolGroup key={block.key} groupKey={block.key} items={block.items} live={working && block === lastBlock} />
-              ),
-            )}
+                view
+              );
+            })}
             <StatusLine session={session} onShowTerminal={onShowTerminal} avatar={avatar} doing={doing} />
             {error && <div className="chat-error">Não deu para ler a conversa: {error}</div>}
           </div>
@@ -458,6 +491,49 @@ function AgentMessage({ item }: { item: ChatItem }) {
           {copied ? "Copiado" : "Copiar"}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Títulos que os artefatos abertos ganharam da página (a lista de recentes do visualizador). */
+function useRecentTitles(): Map<string, string> {
+  const [list, setList] = useState(loadRecent);
+  useEffect(() => onRecentChange(() => setList(loadRecent())), []);
+  return useMemo(() => new Map(list.filter((r) => r.title && r.title !== "Artefato").map((r) => [r.id, r.title])), [list]);
+}
+
+/**
+ * Cartão do artefato na conversa (v1.15.0), como o do Claude para Mac: ícone, título e
+ * "Artefato · claude.ai". Clicar abre no visualizador, ao lado da conversa (⇧clique, no navegador do Mac).
+ */
+function ArtifactCards({ mentions }: { mentions: ArtifactMention[] }) {
+  const { openLink } = useChat();
+  const titles = useRecentTitles();
+  return (
+    <div className="chat-artifacts">
+      {mentions.map((m) => {
+        const title = titles.get(m.id) ?? m.title ?? "Artefato";
+        return (
+          <button
+            key={m.id}
+            type="button"
+            className="chat-artifact"
+            title={m.url}
+            onClick={(event) => openLink(m.url, event.shiftKey)}
+          >
+            <span className="chat-artifact-icon" aria-hidden>
+              <Icon d={ICON.squaresFour} size={18} />
+            </span>
+            <span className="chat-artifact-text">
+              <b>{title}</b>
+              <span>Artefato · {m.url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]}</span>
+            </span>
+            <span className="chat-artifact-open" aria-hidden>
+              <Icon d={ICON.arrowRight} size={14} strokeWidth={2} />
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -31,6 +31,13 @@ export function ContextMenuHost() {
     return () => window.removeEventListener("contextmenu", fallbackMenu);
   }, []);
 
+  // Quem abriu fica sabendo quando o menu fecha (ou quando outro toma o lugar dele).
+  useEffect(() => {
+    if (!menu?.onClose) return;
+    const done = menu.onClose;
+    return () => done();
+  }, [menu]);
+
   // Mede depois de desenhar (escondido) e só então mostra, já no lugar certo.
   useLayoutEffect(() => {
     const el = box.current;

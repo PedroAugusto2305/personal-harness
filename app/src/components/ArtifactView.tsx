@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import { ICON, Icon } from "../icons";
 import { browser, openExternal, type OpenOptions } from "../lib/browser";
-import { copyText } from "../lib/contextMenu";
+import { copyText, openMenuAt, type MenuEntry } from "../lib/contextMenu";
 import {
   artifactTitle,
   classifyArtifact,
-  parseArtifactUrl,
   PROBE,
   PROBLEM_TEXT,
+  pressScript,
   readProbe,
+  readSync,
+  shareSummary,
+  syncScript,
+  type ArtifactButton,
   type ArtifactProblem,
   type ArtifactState,
 } from "../lib/artifacts";
@@ -27,8 +31,12 @@ interface Props {
   slot: "tile" | "hidden";
   box?: CSSProperties;
   focused: boolean;
+  /** O artefato ocupa a tela toda da worktree (sem painel ao lado). */
+  expanded: boolean;
   onFocus: () => void;
   onClose: () => void;
+  /** Ampliar (painel único) ou voltar para o lado da conversa. */
+  onExpand: () => void;
   /** Abre o mesmo endereço numa aba do navegador da MÊTIS. */
   onOpenInBrowser: (url: string) => void;
   onToast: (message: string) => void;
@@ -41,39 +49,50 @@ const native = browser.available();
 const DEADLINE_MS = 25000;
 /** Depois deste tempo carregando, o aviso oferece abrir no navegador do Mac. */
 const SLOW_MS = 8000;
+/** Com o artefato aberto, a barra relê a página neste intervalo (compartilhamento e modo de comentar). */
+const SYNC_MS = 2500;
 
 /**
- * Visualizador de artefatos (v1.15.0). O visualizador do Claude Code é a página do artefato no
- * claude.ai, com o título, o Share, as versões e o conteúdo isolado numa origem própria; aqui
- * ela roda igual, numa página nativa com rótulo "artifact-…" que não tem o script do navegador
- * da MÊTIS nem acesso ao app. O React desenha a barra e as telas de carregando e de erro: a página
- * nativa só some quando a leitura diz qual é o problema.
+ * Visualizador de artefatos (v1.15.0), no jeito do painel do Claude para Mac: uma barra fina da
+ * MÊTIS (ícone, título, ⋯; comentários, Compartilhar, ampliar e fechar) e, embaixo, só o
+ * artefato. A página é a do claude.ai, numa página nativa "artifact-…" sem o script do navegador
+ * da MÊTIS nem acesso ao app; o artifact.js esconde a barra do claude.ai e os botões daqui
+ * apertam os dele, então os menus e o Compartilhar são os do Claude. O React desenha também as
+ * telas de carregando e de erro: a página nativa só some quando a leitura diz qual é o problema
+ * (ou enquanto um menu da MÊTIS está aberto, porque ela fica por cima de tudo).
  */
 export function ArtifactView(props: Props) {
   const { label, info } = props;
   const area = useRef<HTMLDivElement>(null);
-  const artifact = parseArtifactUrl(props.url);
   const [state, setState] = useState<ArtifactState>(() => (typeof navigator !== "undefined" && navigator.onLine === false ? { kind: "offline" } : { kind: "loading" }));
   /** Mostrar a página mesmo com o problema (entrar na conta, ou conferir o que ela diz). */
   const [reveal, setReveal] = useState(false);
   const [created, setCreated] = useState(false);
   const [started, setStarted] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
+  /** Menu da MÊTIS aberto: a página nativa sai da frente dele. */
+  const [menuOpen, setMenuOpen] = useState(false);
+  /** A barra do claude.ai à mostra (desligado = só o artefato, o normal). */
+  const [claudeBar, setClaudeBar] = useState(false);
+  const [share, setShare] = useState("");
+  const [commenting, setCommenting] = useState<boolean | null>(null);
 
   const live = useRef(props);
   live.current = props;
 
   const waiting = state.kind === "loading" || state.kind === "offline";
+  const ready = state.kind === "ready";
   // A página aparece enquanto carrega (escondida, o WebKit não monta o React do claude.ai: precedente
   // do Brain) e só some quando o problema fica claro, para a explicação aparecer no lugar dela.
-  const cover = !(state.kind === "ready" || state.kind === "loading" || reveal);
+  const hidden = !(ready || state.kind === "loading" || reveal);
+  const cover = menuOpen || hidden;
 
   useNativePage(
     {
       label,
       shown: props.shown,
       cover,
-      url: () => live.current.info?.url && live.current.info.url !== "about:blank" ? live.current.info.url : live.current.url,
+      url: () => (live.current.info?.url && live.current.info.url !== "about:blank" ? live.current.info.url : live.current.url),
       geometry: () => {
         const rect = rectOf(area.current);
         return rect ? { rect, zoom: 1 } : null;
@@ -113,6 +132,31 @@ export function ArtifactView(props: Props) {
       window.clearInterval(timer);
     };
   }, [probing, label, state.kind, started]);
+
+  // Com o artefato aberto: mantém o modo só o artefato (ou a barra do claude.ai, se pediu) e lê
+  // com quem está compartilhado e se o modo de comentar está ligado.
+  const sync = useRef<() => void>(() => undefined);
+  const syncing = native && created && props.shown && (ready || reveal);
+  useEffect(() => {
+    if (!syncing) return;
+    let alive = true;
+    const read = async () => {
+      const raw = await browser.eval(label, syncScript(!claudeBar)).catch(() => null);
+      if (!alive) return;
+      const found = readSync(raw);
+      if (!found) return;
+      setShare(found.share);
+      setCommenting(found.commenting);
+    };
+    sync.current = () => void read();
+    void read();
+    const timer = window.setInterval(() => void read(), SYNC_MS);
+    return () => {
+      alive = false;
+      sync.current = () => undefined;
+      window.clearInterval(timer);
+    };
+  }, [syncing, label, claudeBar]);
 
   // Sem conexão: espera a volta e abre sozinho.
   useEffect(() => {
@@ -162,13 +206,60 @@ export function ArtifactView(props: Props) {
   retryRef.current = retry;
 
   const reload = () => {
-    if (state.kind === "ready" && native) void browser.go(label, "reload").catch((cause) => props.onToast(String(cause)));
+    if (ready && native) void browser.go(label, "reload").catch((cause) => props.onToast(String(cause)));
     else retry();
   };
 
   const title = artifactTitle(info?.title);
   const problem: ArtifactProblem | null = state.kind === "loading" || state.kind === "ready" ? null : state.kind;
   const slow = state.kind === "loading" && now - started > SLOW_MS;
+  /** Os botões do claude.ai só valem com a página dele à mostra. */
+  const pageUp = native && created && (ready || reveal) && !hidden;
+
+  /** Aperta o botão do claude.ai; o menu ou o painel dele abre dentro da página, logo abaixo da barra. */
+  const press = (button: ArtifactButton) => {
+    if (!pageUp) return;
+    void browser
+      .eval(label, pressScript(button))
+      .then((raw) => {
+        if (!/true/.test(String(raw))) {
+          props.onToast("O claude.ai não mostrou esse botão nesta página. Abra pelo ⋯ ou no navegador do Mac.");
+          return;
+        }
+        // O foco vai para a página: Esc fecha o menu e as setas andam nele.
+        void browser.go(label, "focus").catch(() => undefined);
+        window.setTimeout(() => sync.current(), 400);
+      })
+      .catch((cause) => props.onToast(String(cause)));
+  };
+
+  const metisMenu = (): MenuEntry[] => [
+    { label: "Recarregar", hint: "⌘R", run: reload },
+    {
+      label: "Copiar o link",
+      run: () => void copyText(props.url).then(() => props.onToast("Link do artefato copiado.")),
+    },
+    "-",
+    { label: "Abrir no navegador da MÊTIS", run: () => props.onOpenInBrowser(props.url) },
+    { label: "Abrir no navegador do Mac", run: () => void openExternal(props.url) },
+    "-",
+    pageUp || claudeBar ? { label: claudeBar ? "Esconder a barra do claude.ai" : "Mostrar a barra do claude.ai", run: () => setClaudeBar((v) => !v) } : null,
+    { label: props.expanded ? "Voltar para o lado" : "Ampliar", run: props.onExpand },
+    { label: "Fechar o artefato", danger: true, run: props.onClose },
+  ];
+
+  const openMetisMenu = (x: number, y: number) => {
+    setMenuOpen(true);
+    openMenuAt(x, y, metisMenu(), () => setMenuOpen(false));
+  };
+
+  const menuFromButton = (event: ReactMouseEvent<HTMLElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    openMetisMenu(rect.left, rect.bottom + 4);
+  };
+
+  const status = waiting ? (state.kind === "offline" ? "sem conexão" : "abrindo…") : problem ? PROBLEM_TEXT[problem].title : "";
+  const shared = shareSummary(share);
 
   return (
     <section
@@ -180,43 +271,77 @@ export function ArtifactView(props: Props) {
       onMouseDown={props.onFocus}
       aria-label={`Artefato: ${title}`}
     >
-      <header className="artifact-bar">
+      <header
+        className="artifact-bar"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          openMetisMenu(event.clientX, event.clientY);
+        }}
+      >
         <span className="artifact-glyph" aria-hidden>
-          <Icon d={ICON.squaresFour} size={16} />
+          <Icon d={ICON.squaresFour} size={15} />
         </span>
-        <div className="artifact-head">
-          <span className="artifact-title" title={title}>
-            {title}
-          </span>
-          <span className="artifact-sub mono" title={props.url}>
-            {waiting ? "abrindo…" : problem ? PROBLEM_TEXT[problem].title.toLowerCase() : "artefato"} · claude.ai
-            {artifact ? ` · ${artifact.id.slice(0, 8)}` : ""}
-          </span>
-        </div>
+        <button
+          type="button"
+          className="artifact-title"
+          title={`${title}: recarregar, copiar o link, abrir fora`}
+          aria-label={`${title}: mais opções da MÊTIS`}
+          aria-haspopup="menu"
+          onClick={menuFromButton}
+        >
+          <span className="artifact-title-text">{title}</span>
+          <Icon d={ICON.chevron} size={11} strokeWidth={2.2} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn artifact-more"
+          title={pageUp ? "Opções do artefato (claude.ai)" : "Opções"}
+          aria-label="Opções do artefato"
+          aria-haspopup="menu"
+          onClick={(event) => (pageUp ? press("opcoes") : menuFromButton(event))}
+        >
+          <Icon d={ICON.more} size={16} />
+        </button>
+        {status && <span className="artifact-status small">{status}</span>}
+        <span className="artifact-gap" />
         <div className="artifact-actions">
-          <button type="button" className="icon-btn" title="Recarregar (⌘R)" aria-label="Recarregar o artefato" onClick={reload}>
-            <Icon d={ICON.refresh} size={15} />
+          <div className="artifact-comments" data-on={commenting || undefined} data-off={!pageUp || undefined}>
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={!pageUp}
+              aria-pressed={!!commenting}
+              title={commenting ? "Concluir comentários" : "Comentar: clique no artefato para deixar um comentário"}
+              aria-label={commenting ? "Concluir comentários" : "Comentar"}
+              onClick={() => press("comentar")}
+            >
+              <Icon d={ICON.chat} size={15} />
+            </button>
+            <button type="button" className="icon-btn artifact-caret" disabled={!pageUp} title="Mais opções de comentário" aria-label="Mais opções de comentário" aria-haspopup="menu" onClick={() => press("comentarios")}>
+              <Icon d={ICON.chevron} size={11} strokeWidth={2.2} />
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn artifact-share"
+            disabled={!pageUp}
+            title={shared ? `Compartilhar · ${shared}` : "Compartilhar"}
+            aria-label={share || "Compartilhar"}
+            onClick={() => press("compartilhar")}
+          >
+            Compartilhar
           </button>
           <button
             type="button"
             className="icon-btn"
-            title="Copiar o link"
-            aria-label="Copiar o link do artefato"
-            onClick={() => {
-              void copyText(props.url).then(() => props.onToast("Link do artefato copiado."));
-            }}
+            title={props.expanded ? "Voltar para o lado da conversa" : "Ampliar"}
+            aria-label={props.expanded ? "Voltar para o lado da conversa" : "Ampliar o artefato"}
+            onClick={props.onExpand}
           >
-            <Icon d={ICON.link} size={15} />
+            <Icon d={props.expanded ? ICON.arrowsIn : ICON.arrowsOut} size={15} />
           </button>
-          <button type="button" className="icon-btn" title="Abrir numa aba do navegador da MÊTIS" aria-label="Abrir no navegador da MÊTIS" onClick={() => props.onOpenInBrowser(props.url)}>
-            <Icon d={ICON.globe} size={15} />
-          </button>
-          <button type="button" className="icon-btn" title="Abrir no navegador do Mac" aria-label="Abrir no navegador do Mac" onClick={() => void openExternal(props.url)}>
-            <Icon d={ICON.external} size={15} strokeWidth={1.9} />
-          </button>
-          <span className="artifact-sep" aria-hidden />
-          <button type="button" className="icon-btn" title="Fechar" aria-label="Fechar o artefato" onClick={props.onClose}>
-            <Icon d={ICON.close} size={14} strokeWidth={2} />
+          <button type="button" className="icon-btn artifact-close" title="Fechar o artefato" aria-label="Fechar o artefato" onClick={props.onClose}>
+            <Icon d={ICON.sidebar} size={15} />
           </button>
         </div>
       </header>

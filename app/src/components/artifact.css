@@ -1,57 +1,106 @@
-/* Visualizador de artefatos (v1.15.0). A página do artefato é nativa, desenhada por cima de
-   .artifact-area; aqui ficam a barra (título à esquerda, ações à direita, como o painel do
-   artefato no Claude) e as telas de carregando e de erro. */
+/* Visualizador de artefatos (v1.15.0), no jeito do painel do Claude para Mac: uma barra fina
+   (ícone, título e ⋯ à esquerda; comentários, Compartilhar, ampliar e fechar à direita) e, embaixo,
+   o artefato de ponta a ponta. A página do artefato é nativa, desenhada por cima de .artifact-area;
+   aqui ficam a barra e as telas de carregando e de erro. */
 
 .artifact-pane {
   container-type: inline-size;
-  background: var(--side);
+  background: var(--bg);
 }
 
 .artifact-bar {
-  height: 52px;
+  height: 42px;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px 0 14px;
+  gap: 4px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--side);
 }
 
 .artifact-glyph {
-  width: 30px;
-  height: 30px;
+  width: 22px;
+  height: 22px;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--hair);
-  border-radius: 9px;
-  background: var(--bg);
-  color: var(--acct, var(--acc));
-}
-
-.artifact-head {
-  min-width: 0;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  margin-right: 2px;
+  color: var(--mut);
 }
 
 .artifact-title {
-  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
   color: var(--tx);
+  font: inherit;
   font-size: var(--fs-sm, 13px);
   font-weight: 600;
+  cursor: pointer;
+}
+
+.artifact-title-text {
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.artifact-sub {
-  overflow: hidden;
+.artifact-title > svg {
+  flex: 0 0 auto;
   color: var(--fnt);
-  font-size: 11px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.artifact-title:hover,
+.artifact-title:focus-visible {
+  background: var(--elev);
+}
+
+.artifact-title:hover > svg,
+.artifact-title:focus-visible > svg {
+  opacity: 1;
+}
+
+.artifact-status {
+  overflow: hidden;
+  margin-left: 4px;
+  color: var(--fnt);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.artifact-gap {
+  flex: 1 1 auto;
+  min-width: 8px;
+}
+
+.artifact-bar .icon-btn {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  color: var(--mut);
+}
+
+.artifact-bar .icon-btn:hover:not(:disabled) {
+  background: var(--elev);
+  color: var(--tx);
+}
+
+.artifact-bar .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .artifact-actions {
@@ -61,30 +110,45 @@
   gap: 2px;
 }
 
-.artifact-actions .icon-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  color: var(--mut);
+/* Comentar e a seta das opções de comentário, juntos como no Claude. */
+.artifact-comments {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
 }
 
-.artifact-actions .icon-btn:hover {
+.artifact-comments .icon-btn {
+  border-radius: 8px 0 0 8px;
+}
+
+.artifact-comments .artifact-caret {
+  width: 20px;
+  border-radius: 0 8px 8px 0;
+}
+
+.artifact-comments[data-on] .icon-btn:first-child {
   background: var(--elev);
-  color: var(--tx);
+  color: var(--acc);
 }
 
-.artifact-sep {
-  width: 1px;
-  height: 18px;
+.artifact-share.btn {
+  height: 28px;
   margin: 0 4px;
-  background: var(--hair);
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.artifact-close svg {
+  transform: scaleX(-1);
 }
 
 .artifact-banner {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 0 12px 8px;
+  margin: 8px 12px;
   padding: 8px 12px;
   border-radius: 10px;
   background: var(--soft, var(--elev));
@@ -99,9 +163,6 @@
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  margin: 0 12px 12px;
-  border: 1px solid var(--hair);
-  border-radius: 14px;
   overflow: hidden;
   background: var(--bg);
 }
@@ -193,8 +254,10 @@
   }
 }
 
-@container (max-width: 420px) {
-  .artifact-sub {
+/* Painel estreito: some o que é secundário, como no Claude. */
+@container (max-width: 380px) {
+  .artifact-status,
+  .artifact-comments {
     display: none;
   }
 }

@@ -101,6 +101,53 @@ export function readProbe(raw: unknown): ArtifactProbe | null {
   };
 }
 
+// --- a barra da MÊTIS no lugar da do claude.ai -------------------------------------------------
+
+/** Botões do claude.ai que a barra da MÊTIS aperta dentro da página (artifact.js). */
+export type ArtifactButton = "opcoes" | "compartilhar" | "comentar" | "comentarios";
+
+/** Script que aperta um botão do claude.ai; devolve "true" quando achou o botão. */
+export const pressScript = (button: ArtifactButton): string =>
+  `JSON.stringify(!!(window.__metisArtifact && window.__metisArtifact.acionar(${JSON.stringify(button)})))`;
+
+/** Script que liga ou desliga o modo só o artefato e lê o que a barra espelha. */
+export const syncScript = (only: boolean): string =>
+  `JSON.stringify(window.__metisArtifact ? (window.__metisArtifact.so(${only ? "true" : "false"}), window.__metisArtifact.estado()) : null)`;
+
+export interface ArtifactSync {
+  /** aria-label do Compartilhar ("Compartilhar, compartilhado com qualquer pessoa que tenha o link"). */
+  share: string;
+  /** Modo de comentar ligado; null quando a página não tem o botão. */
+  commenting: boolean | null;
+}
+
+export function readSync(raw: unknown): ArtifactSync | null {
+  let value: unknown = raw;
+  for (let i = 0; i < 2 && typeof value === "string"; i++) {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!value || typeof value !== "object") return null;
+  const o = value as Record<string, unknown>;
+  return { share: typeof o.share === "string" ? o.share : "", commenting: typeof o.commenting === "boolean" ? o.commenting : null };
+}
+
+/**
+ * Com quem está compartilhado, curto, como no cartão do Claude ("Artefato · Qualquer pessoa com
+ * o link"), a partir do rótulo do Compartilhar. Vazio quando o rótulo não diz.
+ */
+export function shareSummary(label: string): string {
+  const tail = label.split(",").slice(1).join(",").trim();
+  if (!tail) return "";
+  if (/qualquer pessoa|anyone/i.test(tail)) return "Qualquer pessoa com o link";
+  if (/organiza|organization|workspace|equipe|team/i.test(tail)) return "Sua organização";
+  if (/privad|private|só você|somente você|apenas você|only you/i.test(tail)) return "Só você";
+  return tail.charAt(0).toLocaleUpperCase("pt-BR") + tail.slice(1);
+}
+
 const LOGIN_PATH = /^\/(login|logout|signup|sign-in|magic-link|auth)(\/|$|\?)/i;
 const LOGIN_HOSTS = /(^|\.)(accounts\.google\.com|appleid\.apple\.com|login\.microsoftonline\.com)$/i;
 // Sem sessão, o claude.ai não redireciona: mostra no próprio endereço do artefato "Faça login para
@@ -222,10 +269,69 @@ export function loadRecent(): RecentArtifact[] {
   }
 }
 
+const recentListeners = new Set<() => void>();
+
 export function saveRecent(list: RecentArtifact[]): void {
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
   } catch {
     // armazenamento cheio ou desligado: a lista vale só nesta abertura
   }
+  recentListeners.forEach((fn) => fn());
 }
+
+/** Avisa quando a lista de recentes muda (o cartão da conversa pega o título que a página deu). */
+export function onRecentChange(fn: () => void): () => void {
+  recentListeners.add(fn);
+  return () => recentListeners.delete(fn);
+}
+
+// --- cartão do artefato na conversa ----------------------------------------------------------
+
+export interface ArtifactMention {
+  id: string;
+  url: string;
+  /** O nome que a conversa deu ([Título](link)) ou o título publicado; null quando não diz. */
+  title: string | null;
+}
+
+const ANY_LINK = /https?:\/\/(?:www\.)?claude\.(?:ai|site)\/[^\s<>()"'`\]]+/gi;
+const MD_LINK = /\[([^\]\n]{1,200})\]\((https?:\/\/[^)\s]+)\)/g;
+
+/**
+ * Links de artefato num texto da conversa, na ordem, sem repetir. O que está em bloco de código
+ * fica de fora (é exemplo, não um artefato que o agente entregou).
+ */
+export function findArtifactLinks(text: string, title: string | null = null): ArtifactMention[] {
+  const plain = text.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ");
+  const named = new Map<string, string>();
+  for (const match of plain.matchAll(MD_LINK)) {
+    const ref = parseArtifactUrl(match[2]);
+    const label = match[1].trim();
+    if (ref && label && !/^https?:\/\//i.test(label) && !named.has(ref.id)) named.set(ref.id, label);
+  }
+  const out: ArtifactMention[] = [];
+  const seen = new Set<string>();
+  for (const match of plain.matchAll(ANY_LINK)) {
+    const ref = parseArtifactUrl(match[0]);
+    if (!ref || seen.has(ref.id)) continue;
+    seen.add(ref.id);
+    out.push({ id: ref.id, url: ref.url, title: named.get(ref.id) ?? title });
+  }
+  return out;
+}
+
+/** Título que a resposta de uma ferramenta de publicar traz ("title": "…"), ou null. */
+export function publishedTitle(output: string): string | null {
+  const match = /"title"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(output);
+  if (!match) return null;
+  try {
+    const title = JSON.parse(`"${match[1]}"`) as string;
+    return title.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ferramenta que publica ou mexe num artefato (o servidor de artefatos do Claude). */
+export const isArtifactTool = (name: string | undefined): boolean => !!name && /artifact/i.test(name) && /publish|edit_version|create_from_type|copy_file/i.test(name);

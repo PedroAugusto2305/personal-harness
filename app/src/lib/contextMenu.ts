@@ -32,6 +32,8 @@ export interface MenuRequest {
   x: number;
   y: number;
   items: (MenuAction | "-")[];
+  /** Chamado quando o menu fecha (escolheu, clicou fora, Esc ou outro menu abriu). */
+  onClose?: () => void;
 }
 
 type Listener = (request: MenuRequest | null) => void;
@@ -75,8 +77,20 @@ export function openContextMenu(event: AnyMouse, entries: MenuEntry[] | (() => M
   if (items.length) show(native.clientX, native.clientY, items);
 }
 
-function show(x: number, y: number, items: (MenuAction | "-")[]) {
-  listener?.({ x, y, items });
+function show(x: number, y: number, items: (MenuAction | "-")[], onClose?: () => void) {
+  if (listener) listener({ x, y, items, onClose });
+  else onClose?.();
+}
+
+/**
+ * Abre o menu num ponto da janela, sem clique de botão direito (o ⋯ de uma barra). `onClose`
+ * avisa quando ele fecha: o visualizador de artefatos esconde a página nativa enquanto o menu
+ * está aberto, porque ela fica por cima de tudo da interface.
+ */
+export function openMenuAt(x: number, y: number, entries: MenuEntry[], onClose?: () => void): void {
+  const items = tidy(entries);
+  if (items.length) show(x, y, items, onClose);
+  else onClose?.();
 }
 
 // --- atalhos do App ----------------------------------------------------------------------------

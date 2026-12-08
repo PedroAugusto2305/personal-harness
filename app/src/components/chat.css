@@ -1290,3 +1290,85 @@
     animation: none;
   }
 }
+
+/* v1.15.0: o cartão do artefato que o agente publicou ou mandou, como no Claude para Mac. */
+.chat-with-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.chat-artifacts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 680px;
+}
+
+.chat-artifact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 420px);
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-lg);
+  background: var(--side);
+  color: var(--tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.chat-artifact:hover,
+.chat-artifact:focus-visible {
+  border-color: color-mix(in srgb, var(--acc) 45%, var(--hair));
+  background: var(--elev);
+}
+
+.chat-artifact-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--mut);
+}
+
+.chat-artifact-text {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-artifact-text b {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chat-artifact-text span {
+  color: var(--fnt);
+  font-size: var(--fs-xs, 12px);
+}
+
+.chat-artifact-open {
+  flex: 0 0 auto;
+  color: var(--fnt);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.chat-artifact:hover .chat-artifact-open,
+.chat-artifact:focus-visible .chat-artifact-open {
+  opacity: 1;
+}

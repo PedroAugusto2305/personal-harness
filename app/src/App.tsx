@@ -66,6 +66,7 @@ import {
   visibleTabs,
   type Direction,
   type Layout,
+  type PaneNode,
   type Rect,
   type Side,
 } from "./lib/layout";
@@ -764,7 +765,7 @@ export default function App() {
     setRecentArtifacts((list) => pushRecent(list, { id: artifact.id, url: artifact.url, title: "Artefato", at: Date.now() }));
     const open = docsRef.current.find((d) => d.type === "artifact" && parseArtifactUrl(d.path)?.id === artifact.id);
     if (open?.label) {
-      select(open.key, open.root ? placeKeyOf(open.root) : "");
+      showArtifact(open.key, open.root ? placeKeyOf(open.root) : "");
       return open.label;
     }
     const root = options.root ?? contextPlace?.worktree.path ?? "";
@@ -773,8 +774,53 @@ export default function App() {
     const key = `doc:artifact:${label}`;
     setDocs((all) => [...all, { key, type: "artifact", root, path: artifact.url, label }]);
     setWebInfo((all) => ({ ...all, [label]: { url: artifact.url, title: null, loading: true, design: false } }));
-    select(key, root ? placeKeyOf(root) : "");
+    showArtifact(key, root ? placeKeyOf(root) : "");
     return label;
+  };
+
+  /**
+   * O artefato aparece num painel à direita do que está em foco, como no Claude para Mac, e o foco
+   * fica na conversa. Já à mostra, nada muda; com outro artefato num painel, toma o lugar dele;
+   * com o painel em foco vazio (ou já de artefato), ocupa ele.
+   */
+  const showArtifact = (key: string, place: string) => {
+    setView("term");
+    setFloatFocused(false);
+    if (place !== placeKey) goToPlace(place);
+    updateLayout(place, (layout) => {
+      if (leafWithTab(layout.root, key)) return layout;
+      const isArtifact = (tab: string | null) => !!tab && tab.startsWith("doc:artifact:");
+      const here = findLeaf(layout.root, layout.focus) ?? leaves(layout.root)[0];
+      if (!here.tab || isArtifact(here.tab)) return { ...layout, root: setTab(layout.root, here.id, key) };
+      const other = leaves(layout.root).find((l) => isArtifact(l.tab));
+      if (other) return { ...layout, root: setTab(layout.root, other.id, key) };
+      const { root } = splitLeaf(layout.root, here.id, "right", key);
+      return { ...layout, root };
+    });
+  };
+
+  /** Divisão de antes de ampliar um artefato (por worktree), para o ⤢ voltar a ela. */
+  const artifactWide = useRef<Record<string, PaneNode>>({});
+
+  /** ⤢ do visualizador: o artefato sozinho na tela da worktree, ou de volta ao lado da conversa. */
+  const toggleArtifactWide = (key: string) => {
+    const place = tabPlace(key) ?? placeKey;
+    updateLayout(place, (layout) => {
+      if (layout.root.t !== "leaf") {
+        artifactWide.current[place] = layout.root;
+        return single(key);
+      }
+      const before = artifactWide.current[place];
+      delete artifactWide.current[place];
+      const open = new Set(tabKeys);
+      const there = before ? leafWithTab(before, key) : null;
+      if (before && there && visibleTabs(before).every((tab) => open.has(tab))) return { root: before, focus: there.id };
+      // Sem a divisão de antes: a conversa mais nova da worktree volta à esquerda.
+      const other = newestIn(place, new Set([key]));
+      if (!other) return layout;
+      const { root, created } = splitLeaf(layout.root, layout.focus, "left", other);
+      return { root, focus: created };
+    });
   };
 
   /** Aba de navegador nova, ligada à worktree em foco (é para o agente dela que o modo de design manda).
@@ -1727,7 +1773,8 @@ export default function App() {
             [state.label]: {
               ...prev,
               url: state.url ?? prev.url,
-              title: state.title ?? (state.url && state.url !== prev.url ? null : prev.title),
+              // Trocar só o # (o claude.ai faz isso ao abrir um artefato) não é outra página: o título fica.
+              title: state.title ?? (state.url && state.url.split("#")[0] !== prev.url.split("#")[0] ? null : prev.title),
               loading: state.loading ?? prev.loading,
             },
           };
@@ -2712,8 +2759,10 @@ export default function App() {
                         slot={docSlot}
                         box={boxOf(doc.key)}
                         focused={doc.key === focusedKey}
+                        expanded={!tiled}
                         onFocus={() => focusSlot(doc.key)}
                         onClose={() => closeTab(doc.key)}
+                        onExpand={() => toggleArtifactWide(doc.key)}
                         onOpenInBrowser={(url) => openWeb(url, { root: doc.root, browser: true })}
                         onToast={setToast}
                         onImportLogin={() => (setSection("navegador"), setView("settings"))}

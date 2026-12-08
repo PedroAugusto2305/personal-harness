@@ -5,6 +5,13 @@ import { test } from "node:test";
 import {
   artifactTitle,
   classifyArtifact,
+  findArtifactLinks,
+  isArtifactTool,
+  pressScript,
+  publishedTitle,
+  readSync,
+  shareSummary,
+  syncScript,
   isArtifactUrl,
   parseArtifactUrl,
   parseRecent,
@@ -132,4 +139,56 @@ test("recentes: o título da página entra sem mexer na ordem", () => {
   assert.equal(renameRecent(list, "bbbbbb", "B"), list);
   assert.equal(renameRecent(list, "zzzzzz", "X"), list);
   assert.equal(renameRecent(list, "aaaaaa", "Artefato"), list);
+});
+
+test("cartão da conversa: acha os links de artefato na ordem, sem repetir e fora do código", () => {
+  const text = [
+    "Publiquei o [Checklist de ajustes](https://claude.ai/artifact/2ZzXNcg26UG37KNWDCAq92).",
+    "O mesmo link de novo: https://claude.ai/artifact/2ZzXNcg26UG37KNWDCAq92",
+    "E o protótipo: https://claude.ai/code/artifact/RqWtdNFCsyUkZ9DNL2KCPP.",
+    "Exemplo em código: `https://claude.ai/artifact/codigo123456`",
+    "```",
+    "https://claude.ai/artifact/bloco1234567",
+    "```",
+    "Outro link do claude.ai: https://claude.ai/new",
+  ].join("\n");
+  assert.deepEqual(findArtifactLinks(text), [
+    { id: "2ZzXNcg26UG37KNWDCAq92", url: "https://claude.ai/artifact/2ZzXNcg26UG37KNWDCAq92", title: "Checklist de ajustes" },
+    { id: "RqWtdNFCsyUkZ9DNL2KCPP", url: "https://claude.ai/code/artifact/RqWtdNFCsyUkZ9DNL2KCPP", title: null },
+  ]);
+  // [link](link) não vira título
+  assert.equal(findArtifactLinks("[https://claude.ai/artifact/abcdef123](https://claude.ai/artifact/abcdef123)")[0].title, null);
+});
+
+test("cartão da conversa: título da ferramenta de publicar e quais ferramentas contam", () => {
+  const out = '{"slug":"x","version":"v2","title":"Painel \\"novo\\" de vendas","url":"https://claude.ai/artifact/abcdef123"}';
+  assert.equal(publishedTitle(out), 'Painel "novo" de vendas');
+  assert.equal(publishedTitle("sem título"), null);
+  assert.deepEqual(findArtifactLinks(out, publishedTitle(out)), [{ id: "abcdef123", url: "https://claude.ai/artifact/abcdef123", title: 'Painel "novo" de vendas' }]);
+  assert.equal(isArtifactTool("mcp__claude-artifacts__publish_version"), true);
+  assert.equal(isArtifactTool("mcp__claude-artifacts__publish_files"), true);
+  assert.equal(isArtifactTool("mcp__claude-artifacts__edit_version"), true);
+  assert.equal(isArtifactTool("mcp__claude-artifacts__read_artifact"), false);
+  assert.equal(isArtifactTool("Bash"), false);
+  assert.equal(isArtifactTool(undefined), false);
+});
+
+test("barra: com quem está compartilhado, pelo rótulo do Compartilhar do claude.ai", () => {
+  assert.equal(shareSummary("Compartilhar, compartilhado com qualquer pessoa que tenha o link"), "Qualquer pessoa com o link");
+  assert.equal(shareSummary("Share, shared with anyone with the link"), "Qualquer pessoa com o link");
+  assert.equal(shareSummary("Compartilhar, privado"), "Só você");
+  assert.equal(shareSummary("Compartilhar, compartilhado com a sua organização"), "Sua organização");
+  assert.equal(shareSummary("Compartilhar, compartilhado com 2 pessoas"), "Compartilhado com 2 pessoas");
+  assert.equal(shareSummary("Compartilhar"), "");
+  assert.equal(shareSummary(""), "");
+});
+
+test("barra: scripts da página e a leitura do estado", () => {
+  assert.match(pressScript("compartilhar"), /acionar\("compartilhar"\)/);
+  assert.match(syncScript(true), /\.so\(true\)/);
+  assert.match(syncScript(false), /\.so\(false\)/);
+  assert.deepEqual(readSync(JSON.stringify(JSON.stringify({ share: "Compartilhar, privado", commenting: true, only: true }))), { share: "Compartilhar, privado", commenting: true });
+  assert.deepEqual(readSync('{"share":1}'), { share: "", commenting: null });
+  assert.equal(readSync("null"), null);
+  assert.equal(readSync("{"), null);
 });
