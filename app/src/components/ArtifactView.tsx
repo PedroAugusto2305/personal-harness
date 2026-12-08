@@ -216,7 +216,7 @@ export function ArtifactView(props: Props) {
 
   const title = artifactTitle(info?.title);
   const problem: ArtifactProblem | null = state.kind === "loading" || state.kind === "ready" ? null : state.kind;
-  const slow = state.kind === "loading" && now - started > SLOW_MS;
+  const slow = native && state.kind === "loading" && now - started > SLOW_MS;
   /** Os botões do claude.ai só valem com a página dele à mostra. */
   const pageUp = native && created && (ready || reveal) && !hidden;
 
@@ -262,7 +262,7 @@ export function ArtifactView(props: Props) {
     openMetisMenu(rect.left, rect.bottom + 4);
   };
 
-  const status = waiting ? (state.kind === "offline" ? "sem conexão" : "abrindo…") : problem ? PROBLEM_TEXT[problem].title : "";
+  const status = !native ? "fora do app" : waiting ? (state.kind === "offline" ? "sem conexão" : "abrindo…") : problem ? PROBLEM_TEXT[problem].title : "";
   const shared = shareSummary(share);
 
   return (
@@ -366,7 +366,29 @@ export function ArtifactView(props: Props) {
         </div>
       )}
       <div className="artifact-area" ref={area}>
-        {!native && <iframe className="frame" src={props.url} title={title} sandbox="allow-scripts allow-same-origin allow-popups allow-forms" />}
+        {/* Fora do app (a tela da MÊTIS aberta no navegador, em localhost) não há página nativa, e o
+            claude.ai não deixa o artefato aparecer dentro de outro site (frame-ancestors só claude.ai,
+            conferido em 2026-12-08): em vez de um quadro quebrado, a explicação e o artefato numa aba. */}
+        {!native && (
+          <div className="artifact-state">
+            <span className="artifact-state-icon" aria-hidden>
+              <Icon d={ICON.squaresFour} size={22} />
+            </span>
+            <strong>{title === "Artefato" ? "Prévia no navegador" : title}</strong>
+            <p className="small">
+              O claude.ai só deixa o conteúdo do artefato aparecer dentro do próprio claude.ai, então fora do app da MÊTIS ele não
+              aparece aqui. No app, o artefato ocupa este painel.
+            </p>
+            <div className="artifact-state-actions">
+              <button type="button" className="btn primary" onClick={() => void openExternal(props.url)}>
+                Abrir o artefato numa aba
+              </button>
+            </div>
+            <span className="artifact-url mono small" title={props.url}>
+              {props.url.replace(/^https?:\/\//, "")}
+            </span>
+          </div>
+        )}
         {/* Antes de a página nascer (e sem conexão, quando ela fica coberta) aparece o carregando;
             depois, a página nativa fica por cima dele e mostra o carregando do próprio claude.ai. */}
         {native && waiting && (

@@ -45,6 +45,8 @@ Levantado pela documentação oficial (code.claude.com/docs/en/artifacts, deskto
 
 Na dúvida, a página aparece como está: a MÊTIS só esconde quando o claude.ai diz qual é o problema.
 
+- **Fora do app (a tela da MÊTIS aberta no Chrome, em localhost):** não há página nativa, e o claude.ai só deixa a página do artefato e o iframe do conteúdo aparecerem dentro do próprio claude.ai (`frame-ancestors`, conferido em 2026-12-08). Então o painel mostra a barra, a explicação e **Abrir o artefato numa aba**, em vez de um quadro quebrado. O conteúdo dentro do painel só se vê no app.
+
 ## 3. Estrutura técnica
 
 - **Página nativa isolada:** o mesmo WebKit filho do navegador (`browser.rs`), com rótulo `artifact-…` e outro script injetado (`artifact.js`). A página do artefato não ganha `window.__metis`: sem modo de design e sem as ações do agente. O `artifact.js` faz três coisas:
