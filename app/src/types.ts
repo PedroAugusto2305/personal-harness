@@ -283,7 +283,7 @@ export type Connection = "connecting" | "online" | "offline";
 /** Os três da MÊTIS ou um tema do núcleo (v0.9.8): "tema:<id>". */
 export type ThemeName = "dracula" | "grafite" | "claro" | `tema:${string}`;
 
-export type View = "term" | "agents" | "settings" | "brain" | "kanban" | "connectors" | "today" | "study" | "automations" | "boards" | "projects";
+export type View = "term" | "agents" | "settings" | "brain" | "kanban" | "connectors" | "today" | "study" | "automations" | "boards" | "projects" | "artifacts";
 
 // --- Rotinas e Hoje (v0.7) ---------------------------------------------------------------
 

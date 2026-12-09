@@ -7,6 +7,7 @@ import base64
 import hashlib
 import os
 import json
+import mimetypes
 from datetime import datetime
 import secrets
 import shutil
@@ -45,7 +46,8 @@ from .brain_tools import BrainTools
 from .claude_print import ClaudePrintError, ask_json
 from .semantic import Embedder
 from .suggestions import SuggestionError, Suggestions, render_pending
-from .history import codex_rollout_for
+from .artefatos import ArtifactStore
+from .history import codex_rollout_for, sources as history_sources
 from .history import list_sessions as history_sessions
 from .system import Awake, list_skills, mac_notify, notifier, process_table, set_notifier, tree_usage, wants_awake
 from .prefs import PrefsError
@@ -1055,6 +1057,17 @@ def create_app(
             embedder.tick()
             await asyncio.sleep(120)
 
+    async def artifact_watch() -> None:
+        """v1.15.0: a cada 10 s, os artefatos que os agentes publicaram viram cópia local."""
+        await asyncio.sleep(3)
+        while True:
+            try:
+                if await asyncio.to_thread(app.state.artefatos.scan):
+                    manager.events.publish({"type": "artefatos"})
+            except Exception as exc:  # noqa: BLE001 - a cópia dos artefatos nunca derruba o núcleo
+                manager.events.publish({"type": "artefatos.erro", "error": str(exc)})
+            await asyncio.sleep(10)
+
     async def hibernate_watch() -> None:
         """A cada 30 s: agente parado esperando há mais que o combinado em Ajustes é pausado
         (SIGSTOP); qualquer tecla, o Acordar ou fechar a sessão o acorda (v0.9.8)."""
@@ -1101,6 +1114,7 @@ def create_app(
             pollers.append(asyncio.create_task(brain_worker()))
             pollers.append(asyncio.create_task(update_watch()))
             pollers.append(asyncio.create_task(hibernate_watch()))
+            pollers.append(asyncio.create_task(artifact_watch()))
         yield
         for poller in pollers:
             poller.cancel()
@@ -1136,6 +1150,9 @@ def create_app(
     app.state.chrome_password = None  # None = o Keychain pelo `security`; os testes trocam
     app.state.automations = automations
     app.state.voice = voice
+    app.state.artefatos = ArtifactStore(
+        settings.home, lambda: [folder for cli, _account, folder in history_sources(manager.accounts.list(), app.state.cli_homes) if cli == "claude"]
+    )
     app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
     def valid(token: str | None) -> bool:
@@ -2245,6 +2262,43 @@ def create_app(
             raise HTTPException(status_code=413, detail=str(exc)) from exc
         except (fs.FileError, OSError) as exc:
             raise fail(exc) from exc
+
+    # --- artefatos (v1.15.0) ---------------------------------------------------------------------
+
+    @app.get("/artefatos", dependencies=[Depends(require_token)])
+    async def artifacts_list(atualizar: bool = False) -> dict:
+        store = app.state.artefatos
+        if atualizar:
+            await asyncio.to_thread(store.scan)
+        return {"itens": store.list(), "lendo": store.reading, "lido_em": store.last_scan}
+
+    @app.delete("/artefatos/{ident}", dependencies=[Depends(require_token)])
+    async def artifacts_forget(ident: str) -> dict:
+        if not app.state.artefatos.forget(ident):
+            raise HTTPException(status_code=404, detail="artefato não encontrado")
+        return {"ok": True}
+
+    @app.get("/artefatos/ver/{chave}/{caminho:path}")
+    async def artifacts_view(chave: str, caminho: str = "") -> Response:
+        """Os arquivos do artefato, pela chave dele, sem o token: a página do artefato não pode
+        receber o token do núcleo. O CSP sandbox põe a página numa origem opaca, então ela não
+        lê nem chama o núcleo nem a tela da MÊTIS, mesmo servida daqui."""
+        path = app.state.artefatos.file(chave, caminho)
+        if path is None:
+            raise HTTPException(status_code=404, detail="arquivo do artefato não encontrado")
+        kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if kind.startswith("text/") or kind in ("application/javascript", "application/json", "image/svg+xml"):
+            kind += "; charset=utf-8"
+        return Response(
+            content=path.read_bytes(),
+            media_type=kind,
+            headers={
+                "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads",
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
 
     @app.get("/fs/raw", dependencies=[Depends(require_token_or_query)])
     def fs_raw(root: str, path: str) -> FileResponse:

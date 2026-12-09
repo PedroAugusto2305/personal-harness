@@ -11,12 +11,12 @@ const closing = new Map<string, Promise<void>>();
 const owners = new Map<string, object>();
 
 export interface NativePageInput {
-  /** Rótulo da página nativa ("browser-…" no navegador, "artifact-…" no visualizador de artefatos). */
+  /** Rótulo da página nativa ("browser-…" no navegador). */
   label: string;
   /** Deve aparecer agora (na tela e sem nada da interface por cima). */
   shown: boolean;
-  /** A área está na tela, mas a interface mostra outra coisa nela (o visualizador de artefatos
-   *  carregando ou com erro): a página nasce, escondida, e só aparece quando isto cai. */
+  /** A área está na tela, mas a interface mostra outra coisa nela (carregando ou com erro): a
+   *  página nasce, escondida, e só aparece quando isto cai. */
   cover?: boolean;
   /** Mesmo escondida, a página precisa existir (o agente está usando). */
   keepAlive?: boolean;
@@ -39,7 +39,7 @@ export interface NativePageInput {
  * segundo e quando a janela volta ao foco ou muda de tamanho, para a página nunca ficar
  * presa num lugar velho (ela chegou a cobrir a janela inteira).
  *
- * Vem do BrowserView (v0.9.3 a v1.14); desde a v1.15.0 o visualizador de artefatos usa o mesmo.
+ * Saiu do BrowserView na v1.15.0 (era dele desde a v0.9.3).
  * `deps` refaz a página (trocar de perfil fecha uma e abre outra, no cofre certo).
  */
 export function useNativePage(input: NativePageInput, deps: unknown[]): void {

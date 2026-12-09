@@ -6,10 +6,6 @@
 //! do app nem ao token do núcleo. O pior que uma página pode fazer é mandar uma escolha
 //! falsa do modo de design, que só vale com o modo ligado e cai na barra de entrada
 //! para revisar.
-//!
-//! O visualizador de artefatos (v1.15.0) usa a mesma página nativa, com rótulo `artifact-…`
-//! e outro script injetado (artifact.js): sem modo de design e sem as ações do agente, só o
-//! repasse de atalhos. As ferramentas navegador_* do agente nunca chegam a essas abas.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -21,22 +17,6 @@ use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBui
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Runtime, Url, WebviewUrl};
 
 const SCRIPT: &str = include_str!("browser.js");
-const ARTIFACT_SCRIPT: &str = include_str!("artifact.js");
-
-/// Rótulos das páginas nativas que a interface pode criar: as abas do navegador e as do
-/// visualizador de artefatos.
-fn page_label(label: &str) -> bool {
-    label.starts_with("browser-") || label.starts_with("artifact-")
-}
-
-fn artifact_label(label: &str) -> bool {
-    label.starts_with("artifact-")
-}
-
-/// O script de cada tipo de página: o artefato não ganha o modo de design nem as ações do agente.
-fn init_script(label: &str) -> &'static str {
-    if artifact_label(label) { ARTIFACT_SCRIPT } else { SCRIPT }
-}
 
 #[derive(Default)]
 pub struct Browsers {
@@ -82,7 +62,7 @@ fn emit_state<R: Runtime>(app: &AppHandle<R>, state: BrowserState) {
 }
 
 fn webview<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<tauri::Webview<R>, String> {
-    if !page_label(label) {
+    if !label.starts_with("browser-") {
         return Err("aba de navegador inválida".into());
     }
     app.get_webview(label).ok_or_else(|| format!("aba {label} não existe"))
@@ -98,15 +78,14 @@ fn on_navigation<R: Runtime>(app: &AppHandle<R>, label: &str, url: &Url) -> bool
     let browsers = app.state::<Browsers>();
     #[cfg(debug_assertions)]
     eprintln!("metis: {label} → {} ({} bytes, design {})", url.host_str().unwrap_or("?"), data.len(), browsers.design_on(label));
-    let artifact = artifact_label(label);
     match url.host_str().unwrap_or("") {
-        "pick" if !artifact && browsers.design_on(label) => {
+        "pick" if browsers.design_on(label) => {
             let _ = app.emit_to("main", "browser:pick", BrowserMessage { label: label.into(), data });
         }
         "key" => {
             let _ = app.emit_to("main", "browser:key", BrowserMessage { label: label.into(), data });
         }
-        "design-off" if !artifact => {
+        "design-off" => {
             browsers.set_design(label, false);
             let _ = app.emit_to("main", "browser:design", BrowserMessage { label: label.into(), data: "off".into() });
         }
@@ -152,7 +131,7 @@ pub async fn browser_open(
     profile: Option<String>,
     user_agent: Option<String>,
 ) -> Result<(), String> {
-    if !page_label(&label) {
+    if !label.starts_with("browser-") {
         return Err("aba de navegador inválida".into());
     }
     if app.get_webview(&label).is_some() {
@@ -179,7 +158,7 @@ pub async fn browser_open(
         builder = builder.user_agent(agent);
     }
     let builder = builder
-        .initialization_script(init_script(&label))
+        .initialization_script(SCRIPT)
         .incognito(incognito)
         .devtools(true)
         .on_navigation(move |url| on_navigation(&nav.0, &nav.1, url))
@@ -284,9 +263,6 @@ pub async fn browser_go(app: AppHandle, label: String, action: String) -> Result
 
 #[tauri::command]
 pub async fn browser_design(app: AppHandle, label: String, on: bool) -> Result<(), String> {
-    if artifact_label(&label) {
-        return Err("o visualizador de artefatos não tem modo de design".into());
-    }
     let view = webview(&app, &label)?;
     app.state::<Browsers>().set_design(&label, on);
     view.eval(format!("window.__metis && window.__metis.design({on})")).map_err(|e| e.to_string())
@@ -413,25 +389,4 @@ pub async fn open_external(url: String) -> Result<(), String> {
         return Err("só abro http e https".into());
     }
     std::process::Command::new("open").arg(parsed.as_str()).spawn().map(|_| ()).map_err(|e| e.to_string())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rotulos_de_pagina() {
-        assert!(page_label("browser-abc"));
-        assert!(page_label("artifact-abc"));
-        assert!(!page_label("main"));
-        assert!(!page_label("captura"));
-    }
-
-    #[test]
-    fn artefato_nao_ganha_o_script_do_navegador() {
-        assert_eq!(init_script("artifact-x"), ARTIFACT_SCRIPT);
-        assert_eq!(init_script("browser-x"), SCRIPT);
-        assert!(!ARTIFACT_SCRIPT.contains("__metis ="));
-        assert!(!ARTIFACT_SCRIPT.contains("metis://pick"));
-    }
 }

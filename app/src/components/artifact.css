@@ -1,7 +1,6 @@
-/* Visualizador de artefatos (v1.15.0), no jeito do painel do Claude para Mac: uma barra fina
-   (ícone, título e ⋯ à esquerda; comentários, Compartilhar, ampliar e fechar à direita) e, embaixo,
-   o artefato de ponta a ponta. A página do artefato é nativa, desenhada por cima de .artifact-area;
-   aqui ficam a barra e as telas de carregando e de erro. */
+/* Visualizador de artefatos (v1.15.0): uma barra fina (ícone, título; recarregar, abrir no
+   claude.ai, ampliar e fechar) e, embaixo, o artefato de ponta a ponta, num iframe isolado com a
+   cópia que o núcleo guardou. A tela Artefatos (.arts) tem a lista à esquerda e o mesmo miolo. */
 
 .artifact-pane {
   container-type: inline-size;
@@ -111,26 +110,6 @@
 }
 
 /* Comentar e a seta das opções de comentário, juntos como no Claude. */
-.artifact-comments {
-  display: flex;
-  align-items: center;
-  border-radius: 8px;
-}
-
-.artifact-comments .icon-btn {
-  border-radius: 8px 0 0 8px;
-}
-
-.artifact-comments .artifact-caret {
-  width: 20px;
-  border-radius: 0 8px 8px 0;
-}
-
-.artifact-comments[data-on] .icon-btn:first-child {
-  background: var(--elev);
-  color: var(--acc);
-}
-
 .artifact-share.btn {
   height: 28px;
   margin: 0 4px;
@@ -167,7 +146,7 @@
   background: var(--bg);
 }
 
-.artifact-area .frame {
+.artifact-frame {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -256,14 +235,156 @@
 
 /* Painel estreito: some o que é secundário, como no Claude. */
 @container (max-width: 380px) {
-  .artifact-status,
-  .artifact-comments {
+  .artifact-status {
     display: none;
   }
 }
 
 /* As setas dos menus apontam para baixo (o desenho do ícone aponta para a direita). */
-.artifact-title > svg,
-.artifact-caret svg {
+.artifact-title > svg {
   transform: rotate(90deg);
+}
+
+.artifact-frame {
+  background: #fff;
+}
+
+/* --- tela Artefatos ------------------------------------------------------------------------- */
+
+.arts {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) 1fr;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.arts-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--hair);
+  background: var(--side);
+}
+
+.arts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 42px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.arts-head h1 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--tx);
+}
+
+.arts-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 10px 6px;
+  padding: 0 10px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  color: var(--mut);
+  background: var(--bg);
+}
+
+.arts-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tx);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.arts-items {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 6px 12px;
+}
+
+.arts-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--tx);
+  text-align: left;
+  cursor: pointer;
+}
+
+.arts-item:hover {
+  background: color-mix(in srgb, var(--tx) 6%, transparent);
+}
+
+.arts-item[aria-selected="true"] {
+  background: color-mix(in srgb, var(--acc) 16%, transparent);
+}
+
+.arts-item-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--mut);
+}
+
+.arts-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.arts-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.arts-item-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mut);
+}
+
+.arts-flag {
+  color: var(--warn, #e0a64a);
+}
+
+.arts-empty {
+  margin: 12px 10px;
+  color: var(--mut);
+  line-height: 1.5;
+}
+
+.arts-view {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.arts-title {
+  margin: 0 6px 0 2px;
+  font-weight: 600;
 }

@@ -31,7 +31,7 @@ import { ContextMenuHost } from "./components/ContextMenu";
 import { TooltipHost } from "./ui/Tooltips";
 import { setMenuActions, type MenuEntry } from "./lib/contextMenu";
 import { artifactTitle, loadRecent, parseArtifactUrl, pushRecent, renameRecent, saveRecent, type RecentArtifact } from "./lib/artifacts";
-import { ArtifactView } from "./components/ArtifactView";
+import { ARTIFACT_RELOAD, ArtifactView } from "./components/ArtifactView";
 import { agentAction, agentJs, browser, describePick, normalizeUrl, onBrowserEvent, openExternal, STUDY_WEB_LABEL, type BrowserState, type DesignPick, type ForwardedKey } from "./lib/browser";
 import { applyAppearance, applyTheme, BUILTIN_THEMES, customOf, loadAppearance, nextZoom, saveAppearance, setCustomThemes, themeKey, themeLabel, type Appearance } from "./lib/appearance";
 import { appExecutable, CoreError, inTauri, onNativeNoticeClick, takePendingNotice, type NewSessionOptions } from "./lib/core";
@@ -105,6 +105,7 @@ const Agents = lazyView(() => import("./components/Agents").then((m) => m.Agents
 const StudyView = lazyView(() => import("./components/StudyView").then((m) => m.StudyView), { tela: "study" });
 const ConnectorsView = lazyView(() => import("./components/ConnectorsView").then((m) => m.ConnectorsView), { tela: "connectors" });
 const AutomationsView = lazyView(() => import("./components/AutomationsView").then((m) => m.AutomationsView), { tela: "automations" });
+const ArtifactsView = lazyView(() => import("./components/ArtifactsView").then((m) => m.ArtifactsView), { tela: "artifacts" });
 const BoardsView = lazyView(() => import("./components/BoardsView").then((m) => m.BoardsView), { tela: "boards" });
 const ProjetosView = lazyView(() => import("./components/ProjetosView").then((m) => m.ProjetosView), { tela: "projects" });
 // Partes da tela de terminais que só aparecem quando pedidas: carregam sem o "Abrindo…".
@@ -1490,8 +1491,8 @@ export default function App() {
       case "web.voltar":
       case "web.avancar":
         // No artefato, ⌘R recarrega a página dele (voltar e avançar ficam com a própria página).
-        if (artifactDoc?.label && id === "web.recarregar") {
-          void browser.go(artifactDoc.label, "reload").catch(() => undefined);
+        if (artifactDoc && id === "web.recarregar") {
+          window.dispatchEvent(new CustomEvent(ARTIFACT_RELOAD, { detail: artifactDoc.key }));
           return true;
         }
         if (!web?.label) return false;
@@ -1914,6 +1915,7 @@ export default function App() {
     { id: "projects", label: "Projetos", hint: "roadmap, kanban e agentes de cada projeto" },
     { id: "kanban", label: "Kanban de projetos" },
     { id: "boards", label: "Quadros" },
+    { id: "artifacts", label: "Artefatos", hint: "os artefatos que os agentes publicaram" },
     { id: "automations", label: "Automações" },
     { id: "connectors", label: "Conectores" },
     { id: "study", label: "Estudo" },
@@ -2522,6 +2524,7 @@ export default function App() {
             mcpAccounts={(harness.connectors ?? []).filter((a) => a.kind === "mcp")}
           />
         )}
+        {view === "artifacts" && <ArtifactsView client={harness.client} onOpenBeside={(url) => void openArtifact(url)} onToast={setToast} />}
         {view === "boards" && (
           <BoardsView
             client={harness.client}
@@ -2751,11 +2754,9 @@ export default function App() {
                     return (
                       <ArtifactView
                         key={doc.key}
-                        label={doc.label!}
+                        tabKey={doc.key}
                         url={doc.path}
-                        info={webInfo[doc.label!]}
-                        store={profiles.find((p) => p.id === defaultProfile)?.identificador ?? null}
-                        shown={docSlot !== "hidden" && view === "term" && !overlayOpen}
+                        client={harness.client!}
                         slot={docSlot}
                         box={boxOf(doc.key)}
                         focused={doc.key === focusedKey}
@@ -2763,10 +2764,8 @@ export default function App() {
                         onFocus={() => focusSlot(doc.key)}
                         onClose={() => closeTab(doc.key)}
                         onExpand={() => toggleArtifactWide(doc.key)}
-                        onOpenInBrowser={(url) => openWeb(url, { root: doc.root, browser: true })}
                         onToast={setToast}
                         onTitle={(title) => setWebInfo((all) => (all[doc.label!] && all[doc.label!].title !== title ? { ...all, [doc.label!]: { ...all[doc.label!], title } } : all))}
-                        onImportLogin={() => (setSection("navegador"), setView("settings"))}
                       />
                     );
                   }

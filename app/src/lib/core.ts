@@ -1,3 +1,4 @@
+import type { StoredArtifact } from "./artifacts";
 import type {
   ActivityItem,
   Lote,
@@ -1417,6 +1418,21 @@ export class CoreClient {
    * v1.2.0: a conversa desenhada. Sem `fonte`, as últimas; com `fonte` e `apos`, só o que mudou
    * depois dessa versão; com `antes`, as mensagens anteriores a esse item.
    */
+  /** v1.15.0: as cópias dos artefatos que os agentes publicaram (`atualizar` lê os transcripts agora). */
+  artifacts(atualizar = false): Promise<{ itens: StoredArtifact[]; lendo: boolean; lido_em: number }> {
+    return this.request("GET", `/artefatos${atualizar ? "?atualizar=true" : ""}`);
+  }
+
+  /** Tira a cópia local (o artefato no claude.ai continua lá). */
+  forgetArtifact(id: string): Promise<{ ok: boolean }> {
+    return this.request("DELETE", `/artefatos/${encodeURIComponent(id)}`);
+  }
+
+  /** Endereço da página do artefato, pela chave dele: sem o token, servida com CSP sandbox. */
+  artifactPageUrl(artifact: StoredArtifact): string {
+    return `${this.info.url}/artefatos/ver/${encodeURIComponent(artifact.chave)}/${artifact.entrada.split("/").map(encodeURIComponent).join("/")}`;
+  }
+
   conversation(id: string, params: { fonte?: string; apos?: number; antes?: number; limite?: number } = {}): Promise<ChatPage> {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== "") query.set(key, String(value));

@@ -4,24 +4,16 @@ Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`R
 
 ## v1.15.0 · visualizador de artefatos
 
-Tarefa do kanban (019fe171, alta): ver os artefatos do Claude sem sair da MÊTIS, com a aparência e o comportamento do visualizador do Claude Code. Levantamento, regras e estrutura em [`docs/ARTEFATOS.md`](docs/ARTEFATOS.md).
+Tarefa do kanban (019fe171, alta): ver os artefatos que o Claude cria dentro da própria MÊTIS, num visualizador de artefatos, sem o claude.ai, sem o navegador do Mac e sem o navegador embutido. Desenho e regras em [`docs/ARTEFATOS.md`](docs/ARTEFATOS.md).
 
-- **Referência:** o visualizador do Claude Code é a página do artefato no claude.ai, que ele abre no navegador ao publicar (`Ctrl+]` reabre o último). O conteúdo roda num iframe de `<id>.frame.claudeusercontent.com`, com sandbox.
-- **Painel do artefato, como no Claude para Mac:** o link de artefato (`claude.ai/artifact/<id>`, `claude.ai/code/artifact/<id>`, `claude.ai/public/artifacts/<id>`, `claude.site/artifacts/<id>`) abre num painel à direita do que está em foco, e o foco fica na conversa. Um segundo artefato toma o lugar do primeiro no mesmo painel; o mesmo artefato não abre duas vezes.
-  - **Uma barra só, fina:** ícone, título (com o menu da MÊTIS: recarregar, copiar o link, abrir no navegador da MÊTIS ou no Mac, mostrar a barra do claude.ai) e ⋯; à direita, comentários com a seta, Compartilhar, ampliar (⤢, o artefato sozinho na tela e de volta ao lado) e fechar. O botão direito na barra abre o mesmo menu da MÊTIS.
-  - **Só o artefato embaixo:** a barra do claude.ai some e o conteúdo vai até em cima. O ⋯, os comentários e o Compartilhar da MÊTIS apertam os botões do próprio claude.ai, então os menus e o painel de compartilhar são os do Claude, abertos logo abaixo da barra. No artefato de design, a linha de páginas e Reproduzir fica.
-  - **Cartão na conversa:** o artefato que o agente publica (ferramenta de publicar) ou manda como link aparece num cartão "Título · Artefato · claude.ai", uma vez por conversa; clicar abre o painel (⇧clique, no Mac).
-- **De onde abre:** ⌘clique no terminal, inclusive no hiperlink OSC 8, a conversa, o kanban, o Estudo, `metis web <link>`, o ⌘K com o link colado e a página que abre um artefato numa janela nova. ⌃] reabre o último e o ⌘K lista os 8 últimos (grupo Artefatos). O agente pelo `navegador_abrir` e o botão de globo continuam no navegador.
-- **Isolamento:** página nativa com rótulo `artifact-…` e o script `artifact.js`, que repassa atalhos, esconde a barra do claude.ai (por CSSOM, porque o CSP dele barra `<style>` injetado) e aperta os botões dele. Ela não recebe o `window.__metis` do navegador, então não tem modo de design nem ações do agente. As `navegador_*` não a enxergam, e o IPC e o token do núcleo não chegam à página. O login do claude.ai é o do perfil padrão do navegador.
-- **Quando não abre:** a página fica escondida e a aba explica o que houve:
-  - sem conexão: abre sozinho quando a internet volta;
-  - sem o login do claude.ai: Entrar aqui ou Trazer o login do Chrome;
-  - não encontrado e sem permissão: Tentar de novo, Abrir no Mac ou Ver a página mesmo assim;
-  - sem resposta em 25 s, ou página em branco: Tentar de novo.
-
-  A leitura usa o endereço e o texto da página e foi conferida no claude.ai de verdade (sem login, aberto e id inexistente).
-- **Por dentro:** o laço que põe a página nativa sobre a interface saiu do `BrowserView` para `useNativePage`, usado pelos dois. O histórico do navegador não guarda os artefatos. O menu de contexto ganhou `openMenuAt` com aviso de fechamento, para a página nativa sair da frente enquanto o menu da MÊTIS está aberto. Trocar só o `#` do endereço não apaga mais o título da aba (o claude.ai faz isso ao abrir).
-- **Testes:** `npm run test:artefatos` (node --test) e `cargo test --lib browser::`.
+- **Cópia local:** o núcleo lê as conversas do Claude Code (os transcripts de cada conta) e guarda uma cópia de cada artefato que um agente publica: o HTML do `publish_version`, os arquivos do `publish_files`, as trocas do `edit_version` e o documento do `read_artifact` lido inteiro. Só conta chamada que deu certo. A leitura é incremental, a cada 10 s, e fica em `<HARNESS_HOME>/artefatos/`.
+- **Tela Artefatos** na barra lateral: a lista (título, projeto e quando foi publicado, com busca) e, ao lado, o artefato rodando dentro da MÊTIS, com recarregar, copiar o link, abrir ao lado da conversa, abrir no claude.ai e tirar a cópia.
+- **Painel ao lado da conversa:** o link de artefato (⌘clique no terminal, cartão da conversa, kanban, Estudo, `metis web <link>`, ⌘K) abre numa aba à direita do painel em foco, com uma barra fina (título, recarregar, abrir no claude.ai, ampliar, fechar) e o artefato embaixo. ⌃] reabre o último.
+- **Isolamento:** o artefato roda num iframe com `sandbox` sem `allow-same-origin`, e o núcleo serve os arquivos pela chave do artefato (sem o token) com `Content-Security-Policy: sandbox`. A página fica numa origem opaca: não lê a tela, os cookies nem o núcleo da MÊTIS. Funciona igual no app e na tela aberta no Chrome.
+- **Quando não tem:** artefato feito fora disso (no claude.ai ou antes desta versão) mostra "A MÊTIS ainda não tem este artefato", com Abrir no claude.ai e Procurar de novo. Cópia que pode estar atrás do claude.ai (edição que não casou) ou com arquivo que sumiu do disco ganha aviso.
+- **Limite:** artefato que usa os recursos do claude.ai (banco, conectores, perguntar ao Claude) abre, mas essas partes só funcionam no claude.ai.
+- **Por dentro:** o laço que põe a página nativa sobre a interface saiu do `BrowserView` para `useNativePage`; duas aberturas da mesma aba ao mesmo tempo não dão mais erro (`browser.rs`). O menu de contexto ganhou `openMenuAt`. Trocar só o `#` do endereço não apaga o título da aba.
+- **Testes:** `npm run test:artefatos` e `core/tests/test_v1150_artefatos.py`.
 
 ## v1.14.0 · o lote concluído sai da coluna Auto
 

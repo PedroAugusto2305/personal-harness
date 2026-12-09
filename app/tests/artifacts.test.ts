@@ -1,25 +1,23 @@
-// Visualizador de artefatos (v1.15.0): links, leitura da página e recentes.
+// Visualizador de artefatos (v1.15.0): links, cópia local, recentes e cartão da conversa.
 // Roda com `npm run test:artefatos` (node --test, tipos tirados pelo próprio Node).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   artifactTitle,
-  classifyArtifact,
   findArtifactLinks,
+  findStored,
   isArtifactTool,
-  pressScript,
   publishedTitle,
-  readSync,
-  shareSummary,
-  syncScript,
   isArtifactUrl,
   parseArtifactUrl,
   parseRecent,
   pushRecent,
   renameRecent,
-  readProbe,
   RECENT_MAX,
-  type ArtifactProbe,
+  storedPlace,
+  storedTitle,
+  storedWhen,
+  type StoredArtifact,
 } from "../src/lib/artifacts.ts";
 
 test("reconhece os links de artefato do Claude", () => {
@@ -61,42 +59,6 @@ test("título da aba vem da página, sem o nome do Claude", () => {
 });
 
 const probe = (p: Partial<ArtifactProbe>): ArtifactProbe => ({ href: "https://claude.ai/artifact/RqWtdNFCsyUkZ9DNL2KCPP", title: "", text: "", frames: 0, nodes: 0, ...p });
-
-test("lê o estado da página carregada", () => {
-  assert.deepEqual(classifyArtifact(probe({ frames: 1, nodes: 80, text: "Protótipo Share" })), { kind: "ready" });
-  assert.deepEqual(classifyArtifact(probe({ href: "https://claude.ai/login?returnTo=%2Fartifact%2Fx" })), { kind: "login" });
-  assert.deepEqual(classifyArtifact(probe({ href: "https://accounts.google.com/o/oauth2/auth" })), { kind: "login" });
-  assert.deepEqual(classifyArtifact(probe({ text: "Page not found", nodes: 12 })), { kind: "not-found" });
-  assert.deepEqual(classifyArtifact(probe({ text: "You don't have access to this artifact", nodes: 12 })), { kind: "forbidden" });
-  assert.deepEqual(classifyArtifact(probe({ href: "https://claude.ai/", text: "Log in Continue with Google", nodes: 30 })), { kind: "login" });
-  assert.deepEqual(classifyArtifact(probe({ href: "https://claude.ai/", text: "Good afternoon", nodes: 30 })), { kind: "not-found" });
-  // O que o claude.ai mostra sem sessão, no próprio endereço do artefato (WebKit, 2026-12-08).
-  assert.deepEqual(classifyArtifact(probe({ text: "Claude Faça login para ver esta página Entrar", nodes: 14 })), { kind: "login" });
-  assert.deepEqual(classifyArtifact(probe({ text: "Claude Log in to view this page Log in", nodes: 14, frames: 1 })), { kind: "login" });
-  // Lidos no claude.ai de verdade (Chrome com login, 2026-12-08): o artefato aberto e um id que não existe.
-  assert.deepEqual(
-    classifyArtifact(probe({ href: "https://claude.ai/artifact/RqWtdNFCsyUkZ9DNL2KCPP#page-910d9128c06e", title: "MÊTIS: interface nova", text: "MÊTIS: interface nova Conversar Interface nova P Traduzir Compartilhar Conversar", frames: 1, nodes: 160 })),
-    { kind: "ready" },
-  );
-  assert.deepEqual(
-    classifyArtifact(probe({ href: "https://claude.ai/artifact/ZzZzNaoExiste12345abc", title: "Página não encontrada – Claude", text: "Página não encontrada O Claude ajuda em muitas coisas, mas encontrar essa página não é uma delas. Voltar para a página inicial", nodes: 26 })),
-    { kind: "not-found" },
-  );
-  // Ainda montando: quem chama espera e tenta de novo.
-  assert.equal(classifyArtifact(probe({ nodes: 3 })), null);
-  assert.equal(classifyArtifact(probe({ href: "about:blank" })), null);
-  // Página longa com a palavra "permission" no meio do artefato não é erro.
-  assert.deepEqual(classifyArtifact(probe({ text: `${"texto do artefato ".repeat(40)} permission`, nodes: 200 })), { kind: "ready" });
-});
-
-test("desembrulha a resposta do WebKit", () => {
-  const inner = JSON.stringify({ href: "https://claude.ai/artifact/x1y2z3", title: "T", text: "a", frames: 2, nodes: 50 });
-  assert.equal(readProbe(JSON.stringify(inner))?.frames, 2);
-  assert.equal(readProbe(inner)?.title, "T");
-  assert.equal(readProbe("lixo"), null);
-  assert.equal(readProbe(null), null);
-  assert.equal(readProbe(JSON.stringify({ title: "sem href" })), null);
-});
 
 test("recentes: o último aberto no topo, sem repetir e com teto", () => {
   const a = { id: "aaaaaa", url: "https://claude.ai/artifact/aaaaaa", title: "A", at: 1 };
@@ -173,26 +135,39 @@ test("cartão da conversa: título da ferramenta de publicar e quais ferramentas
   assert.equal(isArtifactTool(undefined), false);
 });
 
-test("barra: com quem está compartilhado, pelo rótulo do Compartilhar do claude.ai", () => {
-  assert.equal(shareSummary("Compartilhar, compartilhado com qualquer pessoa que tenha o link"), "Qualquer pessoa com o link");
-  assert.equal(shareSummary("Share, shared with anyone with the link"), "Qualquer pessoa com o link");
-  assert.equal(shareSummary("Compartilhar, privado"), "Só você");
-  assert.equal(shareSummary("Compartilhar, compartilhado com a sua organização"), "Sua organização");
-  assert.equal(shareSummary("Compartilhar, compartilhado com 2 pessoas"), "Compartilhado com 2 pessoas");
-  assert.equal(shareSummary("Compartilhar"), "");
-  assert.equal(shareSummary(""), "");
+const stored = (extra: Partial<StoredArtifact> = {}): StoredArtifact => ({
+  id: "RqWtdNFCsyUkZ9DNL2KCPP",
+  slug: "c9217301-77d4-453c-a6b6-78039cf4819e",
+  url: "https://claude.ai/artifact/RqWtdNFCsyUkZ9DNL2KCPP",
+  titulo: "Painel",
+  chave: "k",
+  arquivos: ["index.html"],
+  faltando: [],
+  desatualizado: false,
+  cwd: "/Users/p/metis/worktrees/personal-harness/main/",
+  origem: "publicado",
+  versao: "v1",
+  atualizado: "2026-12-09T10:00:00Z",
+  entrada: "index.html",
+  pronto: true,
+  ...extra,
 });
 
-test("barra: scripts da página e a leitura do estado", () => {
-  assert.match(pressScript("compartilhar"), /acionar\("compartilhar"\)/);
-  assert.match(syncScript(true), /\.so\(true\)/);
-  assert.match(syncScript(false), /\.so\(false\)/);
-  assert.deepEqual(readSync(JSON.stringify(JSON.stringify({ share: "Compartilhar, privado", commenting: true, title: "Painel | Claude", only: true }))), {
-    share: "Compartilhar, privado",
-    commenting: true,
-    title: "Painel | Claude",
-  });
-  assert.deepEqual(readSync('{"share":1}'), { share: "", commenting: null, title: "" });
-  assert.equal(readSync("null"), null);
-  assert.equal(readSync("{"), null);
+test("cópia local: acha pelo link, pelo id ou pelo slug", () => {
+  const list = [stored(), stored({ id: "Outro123456", slug: "", url: "" })];
+  assert.equal(findStored(list, "https://claude.ai/artifact/RqWtdNFCsyUkZ9DNL2KCPP#page-1")?.titulo, "Painel");
+  assert.equal(findStored(list, "c9217301-77d4-453c-a6b6-78039cf4819e")?.id, "RqWtdNFCsyUkZ9DNL2KCPP");
+  assert.equal(findStored(list, "Outro123456")?.id, "Outro123456");
+  assert.equal(findStored(list, "https://claude.ai/artifact/NaoTem123456"), null);
+  assert.equal(storedTitle(stored({ titulo: "  " })), "Artefato sem título");
+  assert.equal(storedPlace(stored()), "main");
+});
+
+test("cópia local: quando foi publicada, em palavras", () => {
+  const now = new Date(2026, 11, 9, 15, 0);
+  assert.match(storedWhen(new Date(2026, 11, 9, 10, 5).toISOString(), now), /^hoje, 10:05$/);
+  assert.match(storedWhen(new Date(2026, 11, 8, 18, 30).toISOString(), now), /^ontem, 18:30$/);
+  assert.match(storedWhen(new Date(2026, 10, 2, 9, 0).toISOString(), now), /^02\/11, 09:00$/);
+  assert.equal(storedWhen("", now), "");
+  assert.equal(storedWhen("lixo", now), "");
 });
