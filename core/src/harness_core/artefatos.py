@@ -180,11 +180,19 @@ class ArtifactStore:
                     row = json.loads(line)
                 except ValueError:
                     continue
-                changed += self._row(row)
+                changed += self._row(row, self._owner(path))
             self.state["lidos"][key] = start + end + 1
         return changed
 
-    def _row(self, row: dict) -> int:
+    @staticmethod
+    def _owner(path: Path) -> str:
+        """O transcript da conversa principal: o de um subagente
+        (`<sessão>/subagents/agent-….jsonl`) conta como o da sessão que o chamou."""
+        if path.parent.name == "subagents":
+            return str(path.parent.parent.with_suffix(".jsonl"))
+        return str(path)
+
+    def _row(self, row: dict, transcript: str = "") -> int:
         message = row.get("message") or {}
         content = message.get("content")
         if not isinstance(content, list):
@@ -203,6 +211,7 @@ class ArtifactStore:
                         "ferramenta": tool,
                         "entrada": block["input"],
                         "cwd": row.get("cwd") or "",
+                        "transcript": transcript,
                         "quando": row.get("timestamp") or "",
                         "em": time.time(),
                     }
@@ -251,6 +260,7 @@ class ArtifactStore:
                 "versao": "",
                 "atualizado": "",
                 "entrada": "index.html",
+                "transcript": "",
             }
             items[ident] = found
         if link_id and found["id"] != link_id:
@@ -353,6 +363,10 @@ class ArtifactStore:
         item["atualizado"] = summary.get("updated_at") or call.get("quando") or item.get("atualizado") or ""
         if call.get("cwd") and not item.get("cwd"):
             item["cwd"] = call["cwd"]
+        # A conversa que mexeu por último: a MÊTIS abre o artefato ao lado do terminal dela.
+        if call.get("transcript") and call["ferramenta"] != "read_artifact":
+            item["transcript"] = call["transcript"]
+        item.setdefault("transcript", "")
         return True
 
     def _forget(self, item: dict, rel: str) -> None:
@@ -371,6 +385,7 @@ class ArtifactStore:
         items = [i for i in items if i["arquivos"] or i["faltando"]]
         for item in items:
             item["pronto"] = "index.html" in item["arquivos"]
+            item.setdefault("transcript", "")
         items.sort(key=lambda i: i.get("atualizado") or "", reverse=True)
         return items
 

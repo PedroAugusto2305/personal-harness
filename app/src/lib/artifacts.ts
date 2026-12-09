@@ -183,6 +183,8 @@ export interface StoredArtifact {
   atualizado: string;
   entrada: string;
   pronto: boolean;
+  /** Transcript da conversa que publicou por último (o terminal ao lado do qual ele abre). */
+  transcript: string;
 }
 
 /** A cópia de um artefato pelo id do link ou pelo slug. */

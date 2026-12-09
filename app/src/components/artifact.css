@@ -30,7 +30,7 @@
 }
 
 .artifact-title {
-  min-width: 0;
+  min-width: 48px;
   max-width: 100%;
   flex: 0 1 auto;
   display: inline-flex;
@@ -234,6 +234,12 @@
 }
 
 /* Painel estreito: some o que é secundário, como no Claude. */
+@container (max-width: 420px) {
+  .artifact-share.btn {
+    display: none;
+  }
+}
+
 @container (max-width: 380px) {
   .artifact-status {
     display: none;

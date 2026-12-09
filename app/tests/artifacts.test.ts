@@ -150,6 +150,7 @@ const stored = (extra: Partial<StoredArtifact> = {}): StoredArtifact => ({
   atualizado: "2026-12-09T10:00:00Z",
   entrada: "index.html",
   pronto: true,
+  transcript: "",
   ...extra,
 });
 

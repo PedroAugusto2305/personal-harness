@@ -23,6 +23,7 @@
 - **Onde fica:** `<HARNESS_HOME>/artefatos/indice.json` e uma pasta por artefato.
 - **Tela Artefatos** (barra lateral, depois de Quadros): a lista, com título, projeto e quando foi publicado, e a busca. Ao lado, o artefato escolhido rodando dentro da MÊTIS, com recarregar, copiar o link, abrir ao lado da conversa, abrir no claude.ai e tirar a cópia. O artefato no claude.ai continua lá.
 - **Painel ao lado da conversa:** todo link de artefato que abriria o navegador abre uma aba de artefato à direita do painel em foco, e o foco fica na conversa. Vale para o ⌘clique no terminal (inclusive o hiperlink OSC 8), o cartão da conversa, o kanban, o Estudo, `metis web <link>` e o ⌘K com o link colado. ⌃] reabre o último, e o ⌘K lista os 8 últimos. A barra tem título (menu com recarregar, abrir no claude.ai, copiar o link, ampliar e fechar), recarregar (⌘R), Abrir no claude.ai, ampliar e fechar.
+- **Agente e artefato lado a lado:** quando o agente de um terminal aberto publica um artefato (ou uma versão nova), ele abre sozinho na metade ao lado do terminal desse agente, na worktree dele, e o foco continua no terminal. O núcleo guarda em cada cópia o transcript da conversa que publicou por último (o de um subagente conta como o da sessão principal), e a tela casa com o transcript da statusline de cada terminal. Se a tela da worktree já tem um painel de artefato, o novo entra nele. Fora dessa worktree ou noutra tela, nada muda de lugar e um aviso diz que ele está ao lado do terminal. Artefatos que já existiam quando a tela abriu não abrem sozinhos.
 - **Cartão na conversa:** o artefato que o agente publicou ou mandou como link aparece num cartão. Clicar abre o painel; ⇧clique abre no Mac.
 
 ## 3. Isolamento
@@ -56,4 +57,4 @@ O artefato de design (feito a partir de um tipo, `create_from_type`) é desenhad
 ## 6. Falta conferir na janela
 
 - No app (Tauri), o iframe vindo de `http://127.0.0.1:<porta>` com o CSP da janela (`frame-src http://127.0.0.1:*` já permite).
-- Um agente publicando um artefato novo: ele aparece na tela Artefatos em até uns 10 s.
+- Um agente de verdade publicando um artefato novo: ele aparece na tela Artefatos e ao lado do terminal dele em até uns 15 s (10 s da leitura do núcleo e 5 s da tela). Conferido no Chrome em 2026-12-09 com uma conversa simulada no núcleo de teste.

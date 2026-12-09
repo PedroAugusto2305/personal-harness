@@ -76,6 +76,17 @@ def test_publicar_editar_e_ler_viram_copia_local(bed):
     dois = items["Zzz999888777"]
     assert dois["arquivos"] == ["index.html"] and dois["faltando"] == ["css/a.css"] and dois["titulo"] == "Painel"
     assert dois["cwd"] == "/projeto" and dois["url"] == "https://claude.ai/artifact/Zzz999888777"
+    # A conversa que publicou: é ao lado do terminal dela que a MÊTIS abre o artefato.
+    assert um["transcript"] == str(transcript) and dois["transcript"] == str(transcript)
+
+
+def test_artefato_de_subagente_conta_como_da_sessao_principal(bed):
+    store, transcript, _tmp = bed
+    sub = transcript.parent / "sessao" / "subagents" / "agent-1.jsonl"
+    write(sub, [use("a", "publish_version", {"content": "<title>Sub</title>"}), result("a", summary("uuid-5", "Sub123456789"))])
+    store.scan()
+    (item,) = store.list()
+    assert item["transcript"] == str(transcript)
 
 
 def test_erro_edicao_que_nao_casa_e_leitura_parcial(bed):

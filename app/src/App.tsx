@@ -30,7 +30,15 @@ import { MiniMap } from "./components/MiniMap";
 import { ContextMenuHost } from "./components/ContextMenu";
 import { TooltipHost } from "./ui/Tooltips";
 import { setMenuActions, type MenuEntry } from "./lib/contextMenu";
-import { artifactTitle, loadRecent, parseArtifactUrl, pushRecent, renameRecent, saveRecent, type RecentArtifact } from "./lib/artifacts";
+import { artifactTitle, loadRecent, parseArtifactUrl, pushRecent, renameRecent, saveRecent, storedTitle, type RecentArtifact } from "./lib/artifacts";
+import { useArtifacts } from "./lib/useArtifacts";
+
+/** Como abrir um artefato: na worktree de `root`, ao lado da aba `beside`, sem trocar de tela (`quiet`). */
+interface ArtifactOpen {
+  root?: string;
+  beside?: string;
+  quiet?: boolean;
+}
 import { ARTIFACT_RELOAD, ArtifactView } from "./components/ArtifactView";
 import { agentAction, agentJs, browser, describePick, normalizeUrl, onBrowserEvent, openExternal, STUDY_WEB_LABEL, type BrowserState, type DesignPick, type ForwardedKey } from "./lib/browser";
 import { applyAppearance, applyTheme, BUILTIN_THEMES, customOf, loadAppearance, nextZoom, saveAppearance, setCustomThemes, themeKey, themeLabel, type Appearance } from "./lib/appearance";
@@ -760,13 +768,13 @@ export default function App() {
    * Visualizador de artefatos (v1.15.0): o link de artefato do Claude abre numa aba própria, ao
    * lado dos terminais da worktree. O mesmo artefato já aberto ganha o foco, sem aba repetida.
    */
-  const openArtifact = (url: string, options: { root?: string } = {}): string | null => {
+  const openArtifact = (url: string, options: ArtifactOpen = {}): string | null => {
     const artifact = parseArtifactUrl(url);
     if (!artifact) return null;
     setRecentArtifacts((list) => pushRecent(list, { id: artifact.id, url: artifact.url, title: "Artefato", at: Date.now() }));
     const open = docsRef.current.find((d) => d.type === "artifact" && parseArtifactUrl(d.path)?.id === artifact.id);
     if (open?.label) {
-      showArtifact(open.key, open.root ? placeKeyOf(open.root) : "");
+      showArtifact(open.key, open.root ? placeKeyOf(open.root) : "", options);
       return open.label;
     }
     const root = options.root ?? contextPlace?.worktree.path ?? "";
@@ -775,24 +783,28 @@ export default function App() {
     const key = `doc:artifact:${label}`;
     setDocs((all) => [...all, { key, type: "artifact", root, path: artifact.url, label }]);
     setWebInfo((all) => ({ ...all, [label]: { url: artifact.url, title: null, loading: true, design: false } }));
-    showArtifact(key, root ? placeKeyOf(root) : "");
+    showArtifact(key, root ? placeKeyOf(root) : "", options);
     return label;
   };
 
   /**
-   * O artefato aparece num painel à direita do que está em foco, como no Claude para Mac, e o foco
-   * fica na conversa. Já à mostra, nada muda; com outro artefato num painel, toma o lugar dele;
-   * com o painel em foco vazio (ou já de artefato), ocupa ele.
+   * O artefato aparece num painel à direita, como no Claude para Mac, e o foco fica na conversa.
+   * Já à mostra, nada muda; com outro artefato num painel da worktree, toma o lugar dele. Sem
+   * `beside`, vale o painel em foco (vazio ou já de artefato, ocupa ele); com `beside` (o terminal
+   * do agente que publicou), divide ao lado dele. `quiet` não troca de tela nem de worktree.
    */
-  const showArtifact = (key: string, place: string) => {
-    setView("term");
-    setFloatFocused(false);
-    if (place !== placeKey) goToPlace(place);
+  const showArtifact = (key: string, place: string, options: ArtifactOpen = {}) => {
+    if (!options.quiet) {
+      setView("term");
+      setFloatFocused(false);
+      if (place !== placeKey) goToPlace(place);
+    }
     updateLayout(place, (layout) => {
       if (leafWithTab(layout.root, key)) return layout;
       const isArtifact = (tab: string | null) => !!tab && tab.startsWith("doc:artifact:");
-      const here = findLeaf(layout.root, layout.focus) ?? leaves(layout.root)[0];
-      if (!here.tab || isArtifact(here.tab)) return { ...layout, root: setTab(layout.root, here.id, key) };
+      const anchor = options.beside ? leafWithTab(layout.root, options.beside) : null;
+      const here = anchor ?? findLeaf(layout.root, layout.focus) ?? leaves(layout.root)[0];
+      if (!anchor && (!here.tab || isArtifact(here.tab))) return { ...layout, root: setTab(layout.root, here.id, key) };
       const other = leaves(layout.root).find((l) => isArtifact(l.tab));
       if (other) return { ...layout, root: setTab(layout.root, other.id, key) };
       const { root } = splitLeaf(layout.root, here.id, "right", key);
@@ -800,7 +812,29 @@ export default function App() {
     });
   };
 
-  /** Divisão de antes de ampliar um artefato (por worktree), para o ⤢ voltar a ela. */
+  /**
+   * Artefato publicado pelo agente de um terminal aberto: abre sozinho ao lado desse terminal, na
+   * worktree dele (o núcleo diz de que conversa veio cada cópia). A primeira leitura só marca o
+   * que já existia; depois, artefato novo ou com versão nova abre.
+   */
+  const storedArtifacts = useArtifacts(harness.client);
+  const artifactsSeen = useRef<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (!storedArtifacts.loaded) return;
+    const now = new Map(storedArtifacts.items.map((a) => [a.id, `${a.versao}|${a.atualizado}|${a.arquivos.length}`]));
+    const before = artifactsSeen.current;
+    artifactsSeen.current = now;
+    if (!before) return;
+    for (const a of storedArtifacts.items) {
+      if (before.get(a.id) === now.get(a.id) || !a.pronto || !a.url || !a.transcript) continue;
+      const session = harness.sessions.find((s) => s.statusline?.transcript === a.transcript);
+      if (!session) continue;
+      openArtifact(a.url, { root: session.cwd, beside: session.id, quiet: true });
+      const place = placeKeyOf(session.cwd);
+      if (view !== "term" || place !== placeKey) setToast(`${session.title || "O agente"} publicou "${storedTitle(a)}": está ao lado do terminal dele.`);
+    }
+  }, [storedArtifacts.items, storedArtifacts.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const artifactWide = useRef<Record<string, PaneNode>>({});
 
   /** ⤢ do visualizador: o artefato sozinho na tela da worktree, ou de volta ao lado da conversa. */
