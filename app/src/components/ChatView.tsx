@@ -522,7 +522,7 @@ function ArtifactCards({ mentions }: { mentions: ArtifactMention[] }) {
             onClick={(event) => openLink(m.url, event.shiftKey)}
           >
             <span className="chat-artifact-icon" aria-hidden>
-              <Icon d={ICON.squaresFour} size={18} />
+              <Icon d={ICON.artifact} size={18} />
             </span>
             <span className="chat-artifact-text">
               <b>{title}</b>

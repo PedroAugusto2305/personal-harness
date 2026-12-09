@@ -2031,7 +2031,7 @@ export default function App() {
     const url = normalizeUrl(text);
     const looksLikeAddress = !url.startsWith("https://www.google.com/search");
     const root = contextPlace?.worktree.path;
-    if (parseArtifactUrl(text)) out.push({ id: "artifact-open", group: "Artefatos", label: "Abrir o artefato no visualizador", hint: text.replace(/^https?:\/\//, "").slice(0, 60), glyph: <Icon d={ICON.squaresFour} size={14} />, run: () => void openArtifact(text, { root }) });
+    if (parseArtifactUrl(text)) out.push({ id: "artifact-open", group: "Artefatos", label: "Abrir o artefato no visualizador", hint: text.replace(/^https?:\/\//, "").slice(0, 60), glyph: <Icon d={ICON.artifact} size={14} />, run: () => void openArtifact(text, { root }) });
     else if (looksLikeAddress) out.push({ id: "addr-open", group: "Navegador", label: `Abrir ${url.replace(/^https?:\/\//, "")}`, hint: "nova aba", glyph: <Icon d={ICON.globe} size={14} />, run: () => openWeb(url, { root }) });
     const found = harness.client ? (await harness.client.webHistory(text, 6).catch(() => ({ itens: [] }))).itens : [];
     for (const item of found) {
@@ -2107,7 +2107,7 @@ export default function App() {
             group: "Artefatos",
             label: item.title,
             hint: index === 0 ? `${hint("artefato.reabrir")} · o último aberto` : item.url.replace(/^https?:\/\//, ""),
-            glyph: <Icon d={ICON.squaresFour} size={14} />,
+            glyph: <Icon d={ICON.artifact} size={14} />,
             run: () => (setView("term"), void openArtifact(item.url)),
           })),
           { id: "web", group: "Navegador", label: "Abrir navegador", hint: contextPlace ? wtName(contextPlace.worktree) : undefined, run: () => openWeb() },

@@ -75,7 +75,7 @@ export function ArtifactsView({ client, onOpenBeside, onToast }: Props) {
               onDoubleClick={() => a.url && onOpenBeside(a.url)}
             >
               <span className="arts-item-icon" aria-hidden>
-                <Icon d={ICON.squaresFour} size={15} />
+                <Icon d={ICON.artifact} size={15} />
               </span>
               <span className="arts-item-text">
                 <span className="arts-item-title">{storedTitle(a)}</span>
@@ -100,7 +100,7 @@ export function ArtifactsView({ client, onOpenBeside, onToast }: Props) {
           <>
             <header className="artifact-bar">
               <span className="artifact-glyph" aria-hidden>
-                <Icon d={ICON.squaresFour} size={15} />
+                <Icon d={ICON.artifact} size={15} />
               </span>
               <span className="artifact-title-text arts-title">{storedTitle(current)}</span>
               <span className="artifact-status small">{[storedPlace(current), storedWhen(current.atualizado)].filter(Boolean).join(" · ")}</span>
@@ -147,7 +147,7 @@ export function ArtifactsView({ client, onOpenBeside, onToast }: Props) {
               {loaded ? (
                 <>
                   <span className="artifact-state-icon" aria-hidden>
-                    <Icon d={ICON.squaresFour} size={22} />
+                    <Icon d={ICON.artifact} size={22} />
                   </span>
                   <strong>Os artefatos dos agentes aparecem aqui</strong>
                   <p className="small">

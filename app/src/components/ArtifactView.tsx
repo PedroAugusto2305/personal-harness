@@ -63,7 +63,7 @@ export function ArtifactMissing({ url, loaded }: { url: string; loaded: boolean 
   return (
     <div className="artifact-state" role="alert">
       <span className="artifact-state-icon" aria-hidden>
-        <Icon d={ICON.squaresFour} size={22} />
+        <Icon d={ICON.artifact} size={22} />
       </span>
       <strong>A MÊTIS ainda não tem este artefato</strong>
       <p className="small">
@@ -164,7 +164,7 @@ export function ArtifactView(props: Props) {
         }}
       >
         <span className="artifact-glyph" aria-hidden>
-          <Icon d={ICON.squaresFour} size={15} />
+          <Icon d={ICON.artifact} size={15} />
         </span>
         <button type="button" className="artifact-title" title={`${title}: mais opções`} aria-haspopup="menu" onClick={menuFromButton}>
           <span className="artifact-title-text">{title}</span>
