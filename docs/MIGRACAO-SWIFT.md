@@ -687,7 +687,7 @@ Contexto: Última fase obrigatória: o app novo vira a MÊTIS. Plano na seção 
 - ~~Formato do projeto e onde o app mora~~: decidido na F0. É SwiftPM puro, montado por `mac/scripts/montar.sh`, e mora na pasta `mac/` deste repositório, com o identificador `dev.pedroaquino.metis.nativo` ([`F0-PROVA-SWIFT.md`](F0-PROVA-SWIFT.md)).
 - O tema escolhido na tela React fica no `localStorage` do WebKit, que o Swift não lê. Para os dois apps mostrarem o mesmo tema, a escolha vai para o núcleo na F1.
 
-**Próximo passo sugerido:** rodar a etapa 1 do [`ETAPAS-MIGRACAO-SWIFT.md`](ETAPAS-MIGRACAO-SWIFT.md) (A1, A2 e F0, num lote da coluna Auto) e responder as perguntas da seção 8, a da revisão antes de a F0 terminar. As outras etapas entram quando a condição de cada uma se cumprir.
+**Próximo passo sugerido:** a etapa 1 do [`ETAPAS-MIGRACAO-SWIFT.md`](ETAPAS-MIGRACAO-SWIFT.md) (A1, A2 e F0) foi integrada no lote a0138050, na v1.17.0, e a F0 passou nos seis critérios (seção 6.1). Agora: a etapa 2 (A3 e A5) e as perguntas da seção 8 que faltam (a da revisão já foi respondida). As outras etapas entram quando a condição de cada uma se cumprir.
 
 ## Fontes consultadas (09/12/2026)
 
