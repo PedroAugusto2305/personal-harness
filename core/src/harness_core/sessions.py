@@ -523,8 +523,9 @@ class SessionManager:
 
     def _sync(self, session: Session) -> None:
         """Manda ao guardião o que o núcleo sabe da sessão (estado, conversa, atenção)."""
-        if isinstance(session.pty, PtyRemota) and session.pty.alive:
-            session.pty.save_meta(self.meta(session))
+        pty = getattr(session, "pty", None)
+        if isinstance(pty, PtyRemota) and pty.alive:
+            pty.save_meta(self.meta(session))
 
     def adopt(self, states: list[dict]) -> list[Session]:
         """Depois de reiniciar: as sessões cujos terminais seguiram vivos no guardião voltam com o

@@ -1647,7 +1647,8 @@ def create_app(
         taken = {s.conversa for s in manager.sessions.values() if s.conversa}
         for entry in entries:
             label = entry["title"] or entry["kind"]
-            if entry["id"] and entry["id"] in manager.sessions:
+            alive = manager.sessions.get(entry["id"]) if entry["id"] else None
+            if alive is not None and isinstance(alive.pty, PtyRemota) and alive.pty.alive:
                 continue  # A5: o terminal seguiu vivo no guardião e já voltou como estava
             if not os.path.isdir(os.path.expanduser(entry["cwd"])):
                 failed.append({"id": entry["id"], "titulo": label, "erro": f"a pasta não existe mais: {entry['cwd']}"})
