@@ -19,6 +19,7 @@
 | O que fica fora do Swift? | O núcleo em Python (por enquanto), o editor de código (Monaco), o editor de notas, o Mermaid e os artefatos, que são web por natureza. As CLIs dos agentes (Claude Code em Node, Codex em Rust) e o `notebooklm-py` nunca foram e nunca serão Swift |
 | Quanto custa? | Fases 0 a 5 (app novo inteiro e troca, núcleo em Python): **26 a 48 dias de trabalho ativo**, mais **20 a 40%** de trabalho repetido pelas atualizações que entrarem na MÊTIS atual durante o paralelo: **cerca de 30 a 65 dias ativos, 3 a 5,5 meses** no ritmo de dezembro. O núcleo em Swift, se um dia for decidido: mais 15 a 30 dias |
 | Como a MÊTIS atual segue no ar? | Ela não é tocada: continua instalada, em uso e recebendo atualizações. O app novo é instalado ao lado, com outro nome, e se liga ao mesmo núcleo, aos mesmos dados (`~/.harness`) e aos mesmos terminais (seção 5) |
+| E a atualização da MÊTIS? | Passa a ser sem mão: a versão nova é lançada, montada e testada em segundo plano e se aplica sozinha quando nenhum agente está trabalhando ou na próxima abertura, com uma tela de novidades; os terminais sobrevivem ao reinício do núcleo. É uma trilha à parte, de 7 a 12 dias ativos, que entra já na MÊTIS atual (seção 10) |
 
 **"100% Apple" de verdade não existe aqui**, e vale saber disso antes de decidir: as CLIs dos agentes, o git, o `notebooklm-py` e o conteúdo dos artefatos continuam fora do mundo Swift em qualquer cenário. O ganho real é trocar três linguagens e três cadeias de build (TypeScript/npm, Rust/cargo, Python/uv) por duas (Swift/Xcode e Python/uv), com a tela nativa.
 
@@ -255,7 +256,7 @@ flowchart LR
 
 **Total das fases 0 a 5: 26 a 48 dias ativos, mais o trabalho repetido (6.2): cerca de 30 a 65 dias ativos, 3 a 5,5 meses de calendário.** Com a F6: mais 3 a 8. Com a F7: mais 15 a 30 dias ativos (1,5 a 3 meses).
 
-**Caminho crítico:** F0 → F1 → F2. O terminal é o risco que decide tudo, por isso entra já na prova e é a primeira tela de uso diário.
+**Caminho crítico:** F0 → F1 → F2. O terminal é o risco que decide tudo, por isso entra já na prova e é a primeira tela de uso diário. O guardião dos terminais (A5, seção 10.4) precisa estar pronto antes da F2.
 
 ### 6.1 Critérios para seguir depois da F0
 
@@ -375,6 +376,94 @@ A lista de funções de cada tela está em [`INTERFACE.md`](INTERFACE.md) (seç�
 
 ---
 
+## 10. Atualização da MÊTIS
+
+Trilha à parte das fases: entra já na MÊTIS atual (quase tudo mora no núcleo, que é compartilhado) e o app novo herda. Cada item, ao entrar, é registrado na tabela 9.2 como qualquer atualização.
+
+### 10.1 Como é hoje
+
+```mermaid
+flowchart LR
+  A["lote termina"] --> B["main por fast-forward<br/>a mao"]
+  B --> C["tag e push<br/>a mao, push as vezes bloqueado"]
+  C --> D["metis atualizar<br/>num terminal"]
+  D --> E["uv sync, npm ci, build do Rust<br/>3 a 4 min no Intel, esperando"]
+  E --> F["fechar e abrir<br/>a mao"]
+  F --> G["reiniciar o nucleo<br/>fecha todos os terminais"]
+```
+
+| Dor | De onde vem |
+|---|---|
+| **Passos manuais** do lote até a versão nova rodando (main, tag, push, atualizar, fechar e abrir, reiniciar) | `scripts/instalar.sh`, `metis atualizar` (`core/src/harness_core/updates.py`) e o fluxo de lançamento feito à mão a cada versão |
+| **Reiniciar o núcleo fecha os terminais e os agentes**, então a janela nova acaba rodando com o núcleo velho até haver uma hora em que dá para perder tudo | O núcleo é dono dos PTYs (`pty_session.py`); o terminal morre com o processo |
+| Espera do build na hora de atualizar, mesmo quando a mudança foi só no Python | `instalar.sh` compila a cópia inteira no momento em que é chamado |
+| Cadeia frágil: a cópia instalada procura a versão nova na pasta de onde o instalador rodou | Incidente "metis atualizar não achava a v1.9.0 porque a cópia instalada apontava para uma worktree apagada" |
+
+### 10.2 O que o Pedro quer (2026-12-09)
+
+1. **Acabar com os passos manuais** e **não perder os terminais ao reiniciar** (as duas dores maiores).
+2. **Aplicar sozinha**: quando nenhum agente estiver trabalhando, ou da próxima vez que a MÊTIS abrir, com uma tela de carregamento e as novidades da versão.
+3. **Build no próprio Mac** enquanto só ele usa; o build pelo GitHub fica no radar (10.6).
+
+### 10.3 Como fica
+
+```mermaid
+flowchart LR
+  A["lote termina<br/>ou metis lancar"] --> B["Lancar<br/>main, versao, changelog, tag, push"]
+  B --> C["Preparar em segundo plano<br/>copia, build, teste rapido"]
+  C --> D{"pronta"}
+  D -- "nenhum agente trabalhando" --> E["Aplicar"]
+  D -- "MÊTIS abre" --> E
+  D -- "Atualizar agora" --> E
+  E --> F["tela de carregamento<br/>com as novidades"]
+  F --> G["app trocado e aberto de novo<br/>nucleo reiniciado<br/>terminais vivos"]
+  G -- "nucleo novo nao sobe" --> H["volta sozinha<br/>para a versao anterior"]
+```
+
+1. **Lançar (sem mão).** Um comando, `metis lancar` (nome a confirmar), que o fim do lote chama sozinho e que também roda à mão: confere que o main está verde, sobe o main por fast-forward, propõe a versão pelo SemVer a partir dos commits (`feat:` sobe a menor, `fix:` a correção), escreve a entrada do `CHANGELOG.md`, cria a tag e faz o push. Se o push for bloqueado (a proteção automática dos agentes), a versão fica pronta e o sino mostra "publicar vX" com um botão, que o Pedro aperta.
+2. **Repositório fixo.** A MÊTIS guarda o caminho do repositório principal (o `git rev-parse --git-common-dir`, nunca a worktree de onde algo rodou) e procura a versão nova só nele. Fecha o buraco do incidente da worktree apagada.
+3. **Preparar em segundo plano.** Ao ver a tag nova (logo depois de lançar e a cada poucas horas), o núcleo monta a cópia em `~/.harness/versoes/<tag>` com prioridade baixa (`uv sync`, `npm ci`, build), enquanto o Pedro trabalha. Depois faz um **teste rápido**: sobe o núcleo novo numa porta à parte com uma pasta de dados temporária (para não rodar rotinas e automações em dobro) e confere se ele responde. Só então a versão fica **pronta**; se algo falhar, ela fica **com erro**, com o log, e a versão em uso segue intacta.
+4. **Aplicar sozinha**, por um destes gatilhos, o que vier primeiro:
+   - **Nenhum agente trabalhando:** nenhuma sessão em "trabalhando", nenhum lote ou tarefa da coluna Auto rodando, nenhuma automação em execução, nada digitado nos últimos minutos (5 min de partida, ajustável);
+   - **Na abertura:** a janela abre e há versão pronta;
+   - **Atualizar agora:** o botão no sino ou em Ajustes → Sobre.
+   Se a versão ainda não estiver pronta, nenhum gatilho espera o build na frente do Pedro: ela continua preparando e aplica no próximo gatilho.
+5. **Tela de carregamento com as novidades.** Na hora de aplicar, uma tela cobre a janela com o passo atual (trocando o app, reiniciando o núcleo, religando os terminais) e **"O que há de novo"**: as entradas do `CHANGELOG.md` entre a versão em uso e a nova, já em português do jeito que o changelog é escrito. A tela some sozinha quando a MÊTIS nova está de pé.
+6. **A janela se troca sozinha.** Um ajudante espera a MÊTIS fechar, troca o `MÊTIS.app`, abre de novo e passa à janela nova que deve mostrar a tela das novidades. Sem ⌘Q.
+7. **Terminais vivos ao reiniciar o núcleo:**
+   - **Paliativo, primeiro:** ao reiniciar, o núcleo reabre as conversas do Claude e do Codex que estavam abertas, cada uma com `--resume` na mesma pasta, aba e lugar da divisão (a MÊTIS já sabe retomar uma sessão). Perde-se só o turno que estivesse no meio, e o gatilho do item 4 já evita isso. Terminais de shell comum voltam vazios na mesma pasta.
+   - **Definitivo: o guardião dos terminais.** Um processo pequeno, separado do núcleo, que só segura os PTYs (abre, guarda o backlog, repassa entrada e saída) e fala com o núcleo por um socket local. O núcleo pode reiniciar quantas vezes quiser e se liga de novo aos terminais vivos. O guardião quase nunca muda: o protocolo dele tem versão, e ele só é trocado quando nenhum terminal está aberto (ou no próximo login).
+8. **Voltar.** Se o núcleo novo não responder em alguns segundos depois de aplicar, a MÊTIS volta sozinha para a cópia anterior e avisa. Voltar de propósito continua sendo um clique em Ajustes → Sobre (as duas cópias mais novas ficam guardadas).
+9. **A MÊTIS de desenvolvimento não muda:** continua rodando do repositório, em `~/.harness-dev`, sem se atualizar sozinha.
+
+### 10.4 Ordem e esforço
+
+Pela prioridade do Pedro (passos manuais e terminais), nesta ordem:
+
+| # | Item | Onde mora | Esforço | Depende de |
+|---|---|---|---|---|
+| A1 | Lançar sem mão + repositório fixo (itens 1 e 2) | Núcleo e `metis` | 1 a 1,5 dia | — |
+| A2 | Conversas reabertas com `--resume` depois de reiniciar (item 7, paliativo) | Núcleo | 0,5 a 1 dia | — |
+| A3 | Preparar em segundo plano com teste rápido (item 3) | Núcleo e `instalar.sh` | 1 a 2 dias | A1 |
+| A4 | Aplicar sozinha, tela de carregamento com novidades, troca da janela e volta automática (itens 4, 5, 6 e 8) | Núcleo, casca e tela (a tela registrada em 9.2 como "falta no Swift") | 1,5 a 2,5 dias | A2, A3 |
+| A5 | Guardião dos terminais (item 7, definitivo) | Processo novo, no pacote do núcleo | 3 a 5 dias | — |
+
+**Total: 7 a 12 dias ativos**, na MÊTIS atual, antes ou junto da F0. O A5 precisa estar pronto **antes da F2**, porque é a partir dela que os terminais passam a ser usados no app novo, e os dois apps reiniciando o mesmo núcleo não podem derrubar os agentes. O A5 mexe no PTY, a parte mais sensível do núcleo: entra com os testes de terminal de hoje (`test_pty_session`, `test_v180_terminal`) como régua.
+
+### 10.5 No app em Swift
+
+- **F1:** o app novo já nasce com a tela de carregamento e a troca de si mesmo; a parte de núcleo (lançar, preparar, gatilhos, guardião) é a mesma e não se repete.
+- **Durante o paralelo:** a preparação monta as duas coisas, a MÊTIS atual e o app novo (`xcodebuild`), na mesma cópia da versão.
+- **F5:** o `instalar.sh` passa a montar só o app Swift; sem Rust e sem o pacote React, o build da versão fica mais curto (o tempo do `xcodebuild` de release no i9 é medido na F0).
+- **Sparkle** (o atualizador padrão de apps de Mac) **não entra**: ele serve para distribuir um app pronto a outras pessoas; aqui é um Mac e um usuário, e o build é local.
+
+### 10.6 No radar
+
+- **Build pelo GitHub:** a cada tag, um runner macOS do GitHub Actions monta o app e a MÊTIS só baixa a versão pronta. Mais rápido para o Pedro e sem ferramentas de build no Mac de uso. Custo: minutos de máquina macOS num repositório privado, que contam em dobro ou mais no plano do GitHub (a verificar), e a assinatura passa a importar (app baixado da internet). Vale quando houver outra pessoa usando, ou se o build local incomodar.
+- **Assinatura e notarização da Apple** (conta de desenvolvedor paga, a verificar): só se a MÊTIS for para outras pessoas; aí o Sparkle volta a fazer sentido.
+
+---
+
 ## Premissas, pontos em aberto e próximo passo
 
 **Premissas**
@@ -389,7 +478,7 @@ A lista de funções de cada tela está em [`INTERFACE.md`](INTERFACE.md) (seç�
 - Se o OpenAPI que o FastAPI gera é bom o bastante para gerar o cliente Swift (swift-openapi-generator) ou se os tipos de `app/src/types.ts` são portados à mão.
 - Formato do projeto: SwiftPM puro com script que monta o `.app`, ou XcodeGen; e se o app novo mora neste repositório (ex.: pasta `mac/`) ou num repositório próprio.
 
-**Próximo passo sugerido:** o Pedro responde as perguntas da seção 8 e, se for sim, vira tarefa dele a F0 (o esqueleto do app novo com o SwiftTerm e uma tela nativa), com os critérios da seção 6.1 como critério de aceite.
+**Próximo passo sugerido:** o Pedro responde as perguntas da seção 8 e, se for sim, vira tarefa dele a F0 (o esqueleto do app novo com o SwiftTerm e uma tela nativa), com os critérios da seção 6.1 como critério de aceite. A trilha de atualização (seção 10) não depende da F0 e pode começar já, pelo A1 (lançar sem mão) e pelo A2 (conversas reabertas depois de reiniciar), como tarefas dele na MÊTIS atual.
 
 ## Fontes consultadas (09/12/2026)
 
