@@ -99,4 +99,4 @@ fi
 
 say "pronto: MÊTIS $TAG instalada"
 echo "  Feche a MÊTIS (⌘Q) e abra de novo. Os terminais continuam abertos: quando quiser,"
-echo "  a janela oferece reiniciar o núcleo para a $TAG (isso fecha os terminais)."
+echo "  a janela oferece reiniciar o núcleo para a $TAG (os agentes seguem no guardião dos terminais)."

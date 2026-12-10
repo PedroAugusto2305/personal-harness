@@ -2,6 +2,23 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.18.0 · reiniciar o núcleo sem derrubar os agentes
+
+### Guardião dos terminais (A5)
+
+Tarefa do kanban (3ebdd2a8, alta; A5 da trilha de atualização em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md), seção 10.3, item 7): o núcleo era dono dos PTYs, então reiniciá-lo derrubava todos os agentes (o A2 os reabria com `--resume`, perdendo o turno do meio). Tinha de estar pronto antes da F2, quando os dois apps passam a usar os mesmos terminais.
+
+- **Guardião dos terminais** (`core/src/harness_core/guardiao.py`): um processo pequeno, solto do núcleo, que só segura os terminais (abre, guarda o histórico de 2 MB com os modos, repassa entrada e saída, para, continua e encerra). O núcleo o sobe na primeira vez, com o mesmo Python, e fala com ele por `~/.harness/guardiao.sock` (0600, com a chave de `~/.harness/guardiao.chave`). Saída em `~/.harness/guardiao.log`.
+- **Protocolo 1**, com versão: quadros com cabeçalho JSON e corpo cru, `ola` fixo para sempre, e daqui para a frente só cresce (a tabela está na docstring do `guardiao.py`).
+- **No núcleo** (`guardiao_cliente.py`): o terminal no guardião (`PtyRemota`) tem a mesma interface do de antes e um espelho do histórico, então a janela, o `tail_lines` e a entrega leem daqui. O histórico, os modos e quem assiste passaram para `Historico`, em `pty_session.py`, comum aos dois.
+- **Reiniciar com agentes trabalhando:** o núcleo se solta do guardião e o seguinte se religa aos terminais vivos, com o mesmo id, processo, título, estado, conversa e histórico (inclusive o que saiu com o núcleo fora do ar). A janela de hoje já religava sozinha: limpa a tela e recebe o histórico de novo. O `/desligar` que vem logo depois do `/sistema/reabrir/guardar` (o que a janela faz ao reiniciar) mantém os terminais; `/desligar?terminais=manter|fechar` diz explicitamente; desligar de vez (`metis desligar`, Ajustes, trocar de perfil) fecha os terminais e o guardião.
+- **Mensagem da barra:** a espera continua no núcleo (CLI pronta, menu fechado). A que espera a vez fica guardada também no guardião, e o núcleo seguinte a entrega, depois de dar uns segundos para a janela religar e contar se há um menu na tela. Quando chega a vez, colagem, espera e Enter vão ao guardião de uma vez, então o Enter sai mesmo que o núcleo reinicie no meio.
+- **Hooks e central de MCP dos agentes religados:** o relay lê o endereço e o token do núcleo de agora em `~/.harness/nucleo.env` e, com o núcleo reiniciando, tenta de novo por até 15 s (o `UserPromptSubmit` não espera). Os tokens da central de MCP das sessões religadas continuam valendo.
+- **Coluna Auto:** a tarefa cujo terminal seguiu vivo volta a "rodando", e o fim do turno dela move o cartão para Em teste, como antes.
+- **Troca do guardião:** a versão é a impressão do código dele. Um núcleo que acha um guardião de outra versão segue com ele enquanto houver terminal vivo e troca quando o último fecha; sem terminais, troca na hora; no próximo login sobe o da versão instalada.
+- **Sem guardião** (`HARNESS_GUARDIAO=0`, ou ele não subiu), os terminais abrem no núcleo como antes, e o A2 segue de reserva. Estado em `GET /sistema/guardiao`.
+- **Testes:** `core/tests/test_a5_guardiao.py` (reinício com agentes trabalhando e a tela religada, terminal que sai com o núcleo fora, histórico de 3 MB com os modos, mensagem que esperava o menu durante o reinício, Enter que sai com o núcleo parado no meio da entrega, colagem de 350 KB pelo guardião, troca do guardião com e sem terminais, reinício e desligar pelo app inteiro, relay achando o núcleo novo, tarefa da coluna Auto). `test_pty_session` e `test_v180_terminal` seguem como régua.
+
 ## v1.17.1 · a instalação não apaga mais a cópia do núcleo em uso
 
 Achado ao instalar a v1.17.0: o `metis atualizar` apagou `~/.harness/versoes/v1.15.0`, que era de onde rodava o núcleo em uso. O núcleo seguiu de pé, com o código na memória, mas o comando `metis` dos terminais ficou apontando para uma pasta que não existia mais até o núcleo reiniciar.

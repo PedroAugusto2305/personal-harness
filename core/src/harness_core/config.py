@@ -36,6 +36,10 @@ class Settings:
     #: A pasta foi imposta pelo ambiente (HARNESS_HOME, como no app de desenvolvimento e nos
     #: testes): dá para ver os perfis, não dá para trocar daqui.
     locked: bool = False
+    #: A5: os terminais moram no guardião (`guardiao.py`) e sobrevivem a reiniciar o núcleo.
+    #: Ligado no núcleo de verdade; HARNESS_GUARDIAO=0 desliga. Nos testes, desligado (cada
+    #: teste do guardião liga o seu).
+    guardiao: bool = False
 
     @property
     def url(self) -> str:
@@ -85,4 +89,5 @@ def load_settings() -> Settings:
         claude_json=claude_json,
         profile=profile_id,
         locked=locked,
+        guardiao=os.environ.get("HARNESS_GUARDIAO", "1") != "0",
     )

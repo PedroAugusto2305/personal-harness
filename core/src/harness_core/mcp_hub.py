@@ -180,6 +180,11 @@ class Hub:
         self.tokens[token] = session_id
         return token
 
+    def adopt(self, session_id: str, token: str) -> None:
+        """A5: a sessão religada depois de reiniciar o núcleo segue com o token que já tinha."""
+        if token and self.tokens.get(token, session_id) == session_id:
+            self.tokens[token] = session_id
+
     def forget(self, session_id: str) -> None:
         self.tokens = {t: s for t, s in self.tokens.items() if s != session_id}
         self.session_notes.pop(session_id, None)

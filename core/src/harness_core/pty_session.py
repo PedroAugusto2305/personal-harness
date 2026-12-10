@@ -10,6 +10,11 @@ v1.8.0: os modos do terminal que mudam o que se manda a ele (colagem entre marca
 aplicação, mouse, tela alternativa) são acompanhados na saída. O histórico guarda só os últimos
 2 MB, e o Codex liga a colagem uma vez, ao abrir: sem isso, a janela que se ligava depois de uma
 sessão longa não sabia mais que devia colar entre marcas.
+
+A5 (v1.18.0): o histórico, os modos e quem assiste ficam em `Historico`, que o guardião dos
+terminais (`guardiao.py`) usa com o terminal de verdade e o núcleo usa no espelho do terminal que
+mora no guardião (`guardiao_cliente.PtyRemota`). Os dois lados falam a mesma interface: abrir,
+escrever, entregar a mensagem da barra (`deliver`), mudar o tamanho, parar, continuar e encerrar.
 """
 
 from __future__ import annotations
@@ -73,7 +78,85 @@ def _set_winsize(fd: int, cols: int, rows: int) -> None:
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
 
-class PtySession:
+class Historico:
+    """O que se vê de um terminal: os últimos 2 MB da saída, os modos de agora e os do começo do
+    histórico, e as janelas que assistem. Comum ao terminal de verdade e ao espelho do núcleo."""
+
+    def __init__(self) -> None:
+        self.alive = False
+        self.exit_code: int | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._buffer = bytearray()
+        # Modos de agora e os do começo do histórico guardado (o que a janela nova recebe antes dele).
+        self.modes = ModeTracker()
+        self._base_modes = ModeTracker()
+        self._subscribers: set[asyncio.Queue[bytes | None]] = set()
+        # v0.9.8: hibernação. A hora da última saída e da última entrada, se o grupo do
+        # processo está parado (SIGSTOP) e quem avisar quando uma escrita o acorda.
+        self.last_output = time.time()
+        self.last_input = time.time()
+        self.paused = False
+        self.on_wake: Callable[[], None] | None = None
+
+    def _ingest(self, data: bytes) -> None:
+        """Saída nova: entra no histórico e vai para quem assiste."""
+        self.last_output = time.time()
+        self.modes.feed(data)
+        self._buffer.extend(data)
+        if len(self._buffer) > SCROLLBACK_BYTES:
+            self._trim()
+        for queue in list(self._subscribers):
+            queue.put_nowait(data)
+
+    def _trim(self) -> None:
+        """Corta o começo do histórico numa quebra de linha (não no meio de um comando de tela) e
+        guarda os modos que valiam no novo começo. Corta um oitavo a mais, para não mover os 2 MB
+        a cada leitura."""
+        cut = len(self._buffer) - SCROLLBACK_BYTES * 7 // 8
+        newline = self._buffer.find(b"\n", cut, cut + 65536)
+        if newline >= 0:
+            cut = newline + 1
+        self._base_modes.feed(bytes(self._buffer[:cut]))
+        del self._buffer[:cut]
+
+    def backlog(self) -> bytes:
+        """O histórico para uma janela que se liga agora, com os modos que valiam no começo dele."""
+        return self._base_modes.preamble() + bytes(self._buffer)
+
+    @property
+    def last_activity(self) -> float:
+        return max(self.last_output, self.last_input)
+
+    def subscribe(self) -> tuple[bytes, asyncio.Queue[bytes | None]]:
+        queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+        self._subscribers.add(queue)
+        if not self.alive:
+            queue.put_nowait(None)
+        return self.backlog(), queue
+
+    def unsubscribe(self, queue: asyncio.Queue[bytes | None]) -> None:
+        self._subscribers.discard(queue)
+
+    def _closed(self) -> None:
+        for queue in list(self._subscribers):
+            queue.put_nowait(None)
+
+    # --- o que o núcleo usa e só o terminal do guardião precisa de verdade (A5) ----------------
+
+    def queue_message(self, item: dict) -> None:
+        """Uma mensagem da barra que ainda espera a vez (só o guardião a guarda entre reinícios)."""
+
+    def drop_message(self, item_id: str) -> None:
+        """A mensagem não será entregue (o terminal saiu)."""
+
+    def save_meta(self, meta: dict) -> None:
+        """O que o núcleo sabe da sessão, para o núcleo seguinte (só o guardião guarda)."""
+
+    def discard(self) -> None:
+        """O núcleo esqueceu a sessão: o guardião pode soltar o terminal que saiu."""
+
+
+class PtySession(Historico):
     def __init__(
         self,
         argv: list[str],
@@ -83,29 +166,16 @@ class PtySession:
         rows: int = 32,
         on_exit: Callable[[int | None], None] | None = None,
     ) -> None:
+        super().__init__()
         self.argv = argv
         self.cwd = cwd
         self.env = env
         self.cols = cols
         self.rows = rows
         self.on_exit = on_exit
-        self.alive = False
-        self.exit_code: int | None = None
         self._proc: subprocess.Popen | None = None
         self._fd: int | None = None
-        self._loop: asyncio.AbstractEventLoop | None = None
-        self._buffer = bytearray()
-        # Modos de agora e os do começo do histórico guardado (o que a janela nova recebe antes dele).
-        self.modes = ModeTracker()
-        self._base_modes = ModeTracker()
         self._pending = bytearray()
-        self._subscribers: set[asyncio.Queue[bytes | None]] = set()
-        # v0.9.8: hibernação. A hora da última saída e da última entrada, se o grupo do
-        # processo está parado (SIGSTOP) e quem avisar quando uma escrita o acorda.
-        self.last_output = time.time()
-        self.last_input = time.time()
-        self.paused = False
-        self.on_wake: Callable[[], None] | None = None
 
     @property
     def pid(self) -> int | None:
@@ -147,28 +217,7 @@ class PtySession:
         if not data:
             self._finish()
             return
-        self.last_output = time.time()
-        self.modes.feed(data)
-        self._buffer.extend(data)
-        if len(self._buffer) > SCROLLBACK_BYTES:
-            self._trim()
-        for queue in list(self._subscribers):
-            queue.put_nowait(data)
-
-    def _trim(self) -> None:
-        """Corta o começo do histórico numa quebra de linha (não no meio de um comando de tela) e
-        guarda os modos que valiam no novo começo. Corta um oitavo a mais, para não mover os 2 MB
-        a cada leitura."""
-        cut = len(self._buffer) - SCROLLBACK_BYTES * 7 // 8
-        newline = self._buffer.find(b"\n", cut, cut + 65536)
-        if newline >= 0:
-            cut = newline + 1
-        self._base_modes.feed(bytes(self._buffer[:cut]))
-        del self._buffer[:cut]
-
-    def backlog(self) -> bytes:
-        """O histórico para uma janela que se liga agora, com os modos que valiam no começo dele."""
-        return self._base_modes.preamble() + bytes(self._buffer)
+        self._ingest(data)
 
     @property
     def input_raw(self) -> bool:
@@ -209,14 +258,9 @@ class PtySession:
         if self._fd is not None:
             os.close(self._fd)
             self._fd = None
-        for queue in list(self._subscribers):
-            queue.put_nowait(None)
+        self._closed()
         if self.on_exit:
             self.on_exit(self.exit_code)
-
-    @property
-    def last_activity(self) -> float:
-        return max(self.last_output, self.last_input)
 
     def pause(self) -> bool:
         """Para o grupo do processo (SIGSTOP): o agente hiberna sem perder nada."""
@@ -278,15 +322,18 @@ class PtySession:
         if self.alive and self._fd is not None:
             _set_winsize(self._fd, cols, rows)
 
-    def subscribe(self) -> tuple[bytes, asyncio.Queue[bytes | None]]:
-        queue: asyncio.Queue[bytes | None] = asyncio.Queue()
-        self._subscribers.add(queue)
+    async def deliver(self, payload: bytes, enter: bool, gap: float, item_id: str | None = None) -> bool:
+        """A mensagem da barra já decidida pelo núcleo: a colagem e, se pedido, o Enter depois de a
+        colagem inteira ter chegado ao terminal e de uma pausa `gap`. Devolve se o Enter saiu."""
+        self.write(payload)
+        if not enter:
+            return False
+        await self.drain()
+        await asyncio.sleep(gap)
         if not self.alive:
-            queue.put_nowait(None)
-        return self.backlog(), queue
-
-    def unsubscribe(self, queue: asyncio.Queue[bytes | None]) -> None:
-        self._subscribers.discard(queue)
+            return False
+        self.write(b"\r")
+        return True
 
     async def terminate(self, grace: float = 1.0) -> None:
         """SIGHUP no grupo do processo (como fechar um terminal); SIGKILL se não sair."""

@@ -22,7 +22,8 @@ from .claude_settings import claude_argv, mcp_args
 from .codex_usage import read_codex_limits
 from .config import Settings
 from .ports import ports_by_session
-from .pty_session import BRACKETED_PASTE, PtySession
+from .guardiao_cliente import GuardiaoCliente, GuardiaoIndisponivel, PtyRemota
+from .pty_session import BRACKETED_PASTE, Historico, PtySession
 from .prefs import Prefs, codex_trust_args, permission_args, trust_claude_folder
 from .model_usage import load_plan_usage, save_plan_usage
 from .statusline import parse_statusline
@@ -89,6 +90,9 @@ DELIVER_MENU_WAIT = 30 * 60.0
 DELIVER_MENU_SETTLE = 0.4
 # v1.8.0: depois de um menu fechar, até quanto esperar a tela da CLI parar antes de escrever.
 DELIVER_AFTER_MENU = 15.0
+#: A5: depois de religar ao guardião, as mensagens esperam este tempo pela janela religar e dizer
+#: se há um menu na tela do agente (ela manda o menu de novo ao religar o terminal).
+REATTACH_MENU_WAIT = 4.0
 #: Pausa entre a colagem e o Enter (as CLIs fecham a colagem antes de aceitar o Enter); cresce um
 #: pouco com o tamanho, depois de a colagem inteira já ter saído para o terminal.
 ENTER_GAP = 0.15
@@ -180,7 +184,8 @@ class Session:
     title: str
     cwd: str
     created_at: float
-    pty: PtySession
+    #: O terminal: dentro do núcleo (`PtySession`) ou no guardião (`PtyRemota`, A5).
+    pty: Historico
     account: str | None = None
     tag: str | None = None
     agent: str | None = None
@@ -213,6 +218,10 @@ class Session:
     #: A2: a sessão voltou depois de o núcleo reiniciar ("conversa", "nova", "shell") ou voltou
     #: depois de perder o turno que estava no meio ("interrompida"). None: aberta neste núcleo.
     reaberta: str | None = None
+    #: A5: as mensagens da barra que esperam a vez (o guardião guarda uma cópia, para o núcleo
+    #: seguinte entregar o que este não chegou a entregar) e o token da central de MCP da sessão.
+    fila: list[dict] = field(default_factory=list)
+    mcp_token: str | None = None
 
     @property
     def menu_aberto(self) -> bool:
@@ -330,6 +339,10 @@ class SessionManager:
         # Central de MCP: dá um token por sessão de agente e esquece ao fechar (ligada pelo app).
         self.mcp_token: Callable[[str], str] | None = None
         self.mcp_forget: Callable[[str], None] | None = None
+        #: A5: aceita de novo o token de uma sessão religada (o agente segue com o mesmo).
+        self.mcp_adopt: Callable[[str, str], None] | None = None
+        #: A5: o guardião dos terminais (ligado pelo app). Sem ele, os terminais nascem no núcleo.
+        self.guardiao: GuardiaoCliente | None = None
         # Ajustes (v0.9.2): modo de permissão e pastas confiáveis (ligados pelo app).
         self.prefs = Prefs(settings.home)
         self.trusted_roots: Callable[[], list[str]] = lambda: [str(settings.worktrees)]
@@ -439,6 +452,7 @@ class SessionManager:
             if resume:
                 # Retomar: no Claude é --resume <id>; no Codex, o subcomando `codex resume <id>`.
                 argv = argv + ["--resume", resume] if kind == "claude" else [argv[0], "resume", resume, *argv[1:]]
+        token = None
         if kind in ("claude", "codex") and self.mcp_token is not None:
             token = self.mcp_token(session_id)
             argv = argv + mcp_args(kind, self.settings.url, token)
@@ -447,14 +461,7 @@ class SessionManager:
             # Primeira mensagem da sessão interativa (rotinas). Vai logo depois do executável:
             # no Claude, o --mcp-config aceita vários valores e engoliria o que viesse depois.
             argv = [argv[0], prompt, *argv[1:]]
-        pty = PtySession(
-            argv=argv,
-            cwd=workdir,
-            env=env,
-            cols=cols,
-            rows=rows,
-            on_exit=lambda code: self._on_exit(session_id, code),
-        )
+        pty = self._new_pty(session_id, argv, workdir, env, cols, rows)
         pty.on_wake = lambda: self._woke(session_id)
         default_title = {"claude": "Claude", "codex": "Codex"}.get(kind, Path(argv[0]).name)
         session = Session(
@@ -468,6 +475,7 @@ class SessionManager:
             tag=tag,
             agent=agent.id if agent else None,
             status="starting" if kind == "claude" else "running",
+            mcp_token=token,
         )
         if kind == "codex" and resume:
             session.conversa = resume  # v1.2.0: a conversa retomada já é conhecida, antes do primeiro turno
@@ -476,7 +484,13 @@ class SessionManager:
             session.esforco = effort or None
             session.permissao = permission or None
         self.sessions[session_id] = session
-        pty.start()
+        if isinstance(pty, PtyRemota):
+            pty.meta = self.meta(session)  # vai junto no `abrir`
+        try:
+            pty.start()
+        except BaseException:
+            self.sessions.pop(session_id, None)
+            raise
         if prompt and other_cli:
             # A CLI "outra" não tem flag conhecida para o pedido: ele entra digitado, como se viesse
             # da barra, quando ela terminar de se desenhar (antes, ele sumia sem aviso).
@@ -484,6 +498,90 @@ class SessionManager:
         self.events.publish({"type": "session.created", "session": session.to_dict()})
         self._activity(session, "inicio")
         return session
+
+    def _new_pty(self, session_id: str, argv: list[str], cwd: str, env: dict[str, str], cols: int, rows: int) -> Historico:
+        """A5: o terminal nasce no guardião (sobrevive a reiniciar o núcleo). Sem guardião (desligado
+        nos Ajustes do ambiente, ou ele não subiu), nasce no núcleo, como antes."""
+        on_exit = lambda code: self._on_exit(session_id, code)  # noqa: E731
+        if self.guardiao is not None:
+            try:
+                self.guardiao.conectar()
+                return PtyRemota(self.guardiao, session_id, argv, cwd, env, cols, rows, on_exit)
+            except (GuardiaoIndisponivel, OSError) as exc:
+                print(f"metis: guardião dos terminais indisponível ({exc}); o terminal abre no núcleo", flush=True)
+        return PtySession(argv=argv, cwd=cwd, env=env, cols=cols, rows=rows, on_exit=on_exit)
+
+    # --- A5: o que o guardião guarda para o núcleo seguinte -----------------------------------
+
+    #: O que vai na `meta` de cada sessão (o resto vem do próprio terminal: pasta, tamanho, pid).
+    META_FIELDS = ("kind", "title", "created_at", "account", "tag", "agent", "status", "statusline", "exit_code",
+                   "atencao", "status_desde", "conversa", "modelo", "esforco", "permissao", "pronta", "reaberta",
+                   "mcp_token")  # fmt: skip
+
+    def meta(self, session: Session) -> dict:
+        return {name: getattr(session, name) for name in self.META_FIELDS}
+
+    def _sync(self, session: Session) -> None:
+        """Manda ao guardião o que o núcleo sabe da sessão (estado, conversa, atenção)."""
+        if isinstance(session.pty, PtyRemota) and session.pty.alive:
+            session.pty.save_meta(self.meta(session))
+
+    def adopt(self, states: list[dict]) -> list[Session]:
+        """Depois de reiniciar: as sessões cujos terminais seguiram vivos no guardião voltam com o
+        mesmo id, estado e histórico, e as mensagens da barra que esperavam a vez são entregues."""
+        adopted: list[Session] = []
+        assert self.guardiao is not None
+        for state in sorted(states, key=lambda st: (st.get("meta") or {}).get("created_at") or 0):
+            session_id = str(state.get("id") or "")
+            if not session_id or session_id in self.sessions:
+                continue
+            meta = state.get("meta") or {}
+            pty = PtyRemota.adotar(self.guardiao, state, on_exit=lambda code, sid=session_id: self._on_exit(sid, code))
+            pty.on_wake = lambda sid=session_id: self._woke(sid)
+            kind = meta.get("kind") if meta.get("kind") in KINDS else "shell"
+            session = Session(
+                id=session_id,
+                kind=kind,
+                title=self._unique_title(str(meta.get("title") or {"claude": "Claude", "codex": "Codex"}.get(kind, "Terminal"))),
+                cwd=pty.cwd,
+                created_at=float(meta.get("created_at") or time.time()),
+                pty=pty,
+            )
+            for name in ("account", "tag", "agent", "statusline", "atencao", "conversa", "modelo", "esforco", "permissao", "reaberta", "mcp_token"):
+                if meta.get(name) is not None:
+                    setattr(session, name, meta[name])
+            session.status = str(meta.get("status") or ("starting" if kind == "claude" else "running"))
+            session.status_desde = float(meta.get("status_desde") or session.created_at)
+            session.pronta = bool(meta.get("pronta"))
+            session.hibernando = pty.paused
+            # O menu que a janela via morreu com o núcleo anterior: até ela religar e contar de novo,
+            # a entrega segura como se um menu tivesse acabado de mudar.
+            session.menu_mudou = time.monotonic() + REATTACH_MENU_WAIT
+            if not pty.alive:
+                session.status, session.exit_code = "exited", pty.exit_code
+            if session.mcp_token and self.mcp_adopt is not None:
+                self.mcp_adopt(session_id, session.mcp_token)
+            self.sessions[session_id] = session
+            self.events.publish({"type": "session.created", "session": session.to_dict()})
+            for item in state.get("fila") or []:
+                if isinstance(item, dict) and item.get("id") and pty.alive:
+                    session.fila.append(item)
+                    self._schedule(session, item, new=False)
+            adopted.append(session)
+        return adopted
+
+    def detach(self) -> int:
+        """A5: o núcleo vai reiniciar. Guarda no guardião o estado de cada sessão e se solta dele;
+        os terminais seguem vivos para o núcleo seguinte. Devolve quantos seguem."""
+        if self.guardiao is None or not self.guardiao.conectado:
+            return 0
+        alive = 0
+        for session in self.sessions.values():
+            if isinstance(session.pty, PtyRemota) and session.pty.alive:
+                self._sync(session)
+                alive += 1
+        self.guardiao.soltar()
+        return alive
 
     def _type_prompt(self, session_id: str, prompt: str, deadline: float) -> None:
         """Digita o pedido inicial de uma CLI "outra" quando a saída dela para por um instante
@@ -544,33 +642,47 @@ class SessionManager:
         loop = session.pty._loop if session is not None else None
         if session is None or not session.pty.alive or loop is None or loop.is_closed():
             return False
-        future = asyncio.run_coroutine_threadsafe(self._deliver(session, text.replace("\x1b", ""), paste, enter, force), loop)
-        self._deliveries.add(future)
-        future.add_done_callback(self._deliveries.discard)
+        item = {"id": uuid.uuid4().hex[:12], "texto": text.replace("\x1b", ""), "paste": paste, "enter": enter, "force": force}
+        self._schedule(session, item, new=True)
         return True
 
-    async def _deliver(self, session: Session, text: str, paste: bool, enter: bool, force: bool) -> None:
+    def _schedule(self, session: Session, item: dict, new: bool) -> None:
+        """Põe a entrega na fila da sessão, no loop dono do terminal (a rota pode ser de outra thread).
+        A5: `new` é a mensagem que acabou de chegar; as que voltam do guardião já estão guardadas lá."""
+        loop = session.pty._loop
+        if loop is None or loop.is_closed():
+            return
+        future = asyncio.run_coroutine_threadsafe(self._deliver(session, item, new), loop)
+        self._deliveries.add(future)
+        future.add_done_callback(self._deliveries.discard)
+
+    async def _deliver(self, session: Session, item: dict, new: bool = True) -> None:
+        pty = session.pty
+        if new:
+            # Antes de qualquer espera: se o núcleo reiniciar enquanto ela espera a CLI ficar pronta
+            # ou o menu fechar, o guardião a devolve ao núcleo seguinte.
+            session.fila.append(item)
+            pty.queue_message(item)
         if session.entrega is None:
             session.entrega = asyncio.Lock()
         async with session.entrega:
-            pty = session.pty
             if session.kind in PROVIDERS:
-                await self._until_ready(session, force)
+                await self._until_ready(session, bool(item.get("force")))
+            if item in session.fila:
+                session.fila.remove(item)
             if not pty.alive:
+                pty.drop_message(item["id"])
                 return
-            if paste:
+            text = str(item.get("texto") or "")
+            if item.get("paste", True):
                 # Como o xterm cola: cada quebra de linha vira \r, e entre as marcas quando a CLI pede.
                 body = text.replace("\r\n", "\n").replace("\n", "\r").encode("utf-8", "replace")
                 payload = b"\x1b[200~" + body + b"\x1b[201~" if pty.modes.get(BRACKETED_PASTE) else body
             else:
                 payload = "\r".join(text.splitlines()).encode("utf-8", "replace")
-            pty.write(payload)
-            if not enter:
-                return
-            await pty.drain()
-            await asyncio.sleep(ENTER_GAP + min(0.85, len(payload) / 120_000))
-            if pty.alive:
-                pty.write(b"\r")
+            # A colagem, a espera de ela chegar ao terminal, a pausa e o Enter (no guardião, de uma vez).
+            entered = await pty.deliver(payload, bool(item.get("enter", True)), ENTER_GAP + min(0.85, len(payload) / 120_000), item["id"])
+            if entered:
                 self.note_input(session.id, "\r")
 
     async def _until_ready(self, session: Session, force: bool) -> None:
@@ -643,6 +755,7 @@ class SessionManager:
             session.pty.resume()  # acorda antes de terminar
             session.hibernando = False
         await session.pty.terminate()
+        session.pty.discard()
         if self.mcp_forget is not None:
             self.mcp_forget(session_id)
         self.events.publish({"type": "session.closed", "id": session_id})
@@ -712,6 +825,7 @@ class SessionManager:
         event: dict[str, Any] = {"type": "session.status", "id": session.id, "status": status, "atencao": session.atencao, "status_desde": session.status_desde}
         if status == "exited":
             event["exit_code"] = session.exit_code  # a faixa do agente que saiu mostra o código
+        self._sync(session)
         self.events.publish(event)
         if self.on_status is not None:
             self.on_status(session, before, status)
@@ -732,9 +846,12 @@ class SessionManager:
         if session is None:
             return None
         parsed = parse_statusline(payload)
+        before_line = session.statusline or {}
         session.statusline = parsed
         if session.status == "starting":
             self._set_status(session, "waiting")
+        elif (before_line.get("session_id"), before_line.get("transcript")) != (parsed.get("session_id"), parsed.get("transcript")):
+            self._sync(session)  # A5: a conversa do Claude, para continuar depois de reiniciar
         self.events.publish({"type": "session.statusline", "id": session_id, "statusline": parsed})
         # Só o Claude Code manda statusline; os limites são da conta, não da sessão.
         if parsed["rate_limits"]:
@@ -774,6 +891,8 @@ class SessionManager:
             self.events.publish(
                 {"type": "session.status", "id": session.id, "status": session.status, "atencao": session.atencao, "status_desde": session.status_desde}
             )
+        if changed or (session.kind == "codex" and isinstance(thread, str) and thread):
+            self._sync(session)
         event = {"type": "session.hook", "id": session_id, "name": name, "message": message, "atencao": session.atencao}
         if self.describe_hook is not None and not idle:
             try:
@@ -794,6 +913,7 @@ class SessionManager:
         if session is None or session.pty.alive:
             return False
         self.sessions.pop(session_id, None)
+        session.pty.discard()
         if self.mcp_forget is not None:
             self.mcp_forget(session_id)
         self.events.publish({"type": "session.closed", "id": session_id})
