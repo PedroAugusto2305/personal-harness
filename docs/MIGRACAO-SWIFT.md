@@ -2,7 +2,10 @@
 
 > Tarefa do kanban do Pedro (id 3b1a1870, coluna Auto): analisar se vale migrar a MÊTIS para Swift e SwiftUI, como e em que ordem. **Atualizado em:** 2026-12-09, sobre a `v1.15.0`.
 > Só análise e plano: nenhum código do app mudou.
-> **Estratégia escolhida pelo Pedro (2026-12-09):** a MÊTIS atual continua em uso e recebendo atualizações na arquitetura de hoje, cada uma registrada neste plano (seção 9), enquanto uma MÊTIS nova em Swift e SwiftUI é construída do zero, em paralelo, sobre o mesmo núcleo.
+> **Decidido pelo Pedro (2026-12-09):**
+> - **Estratégia:** a MÊTIS atual continua em uso e recebendo atualizações na arquitetura de hoje, cada uma registrada neste plano (seção 9), enquanto uma MÊTIS nova em Swift e SwiftUI é construída do zero, em paralelo, sobre o mesmo núcleo.
+> - **Atualização:** a versão nova é lançada sem mão, preparada em segundo plano e aplicada sozinha quando nenhum agente está trabalhando ou na próxima abertura, com uma tela de novidades, e os terminais sobrevivem ao reinício do núcleo (seção 10).
+> - **Build:** no próprio Mac enquanto só o Pedro usa; o build pelo GitHub fica no radar (seção 10.6).
 
 ---
 
@@ -17,7 +20,7 @@
 | Completa ou por etapas? | O app novo é construído por etapas, em paralelo, e a troca acontece de uma vez, quando ele cobrir o uso (F5). A MÊTIS atual nunca para |
 | Por que o núcleo fica compartilhado? | Porque é o que torna o paralelo possível: o que cada atualização põe no núcleo já chega pronto para o app novo, e só a parte visual se repete. Com o núcleo refeito junto, o Swift perseguiria um alvo que anda mais rápido que ele |
 | O que fica fora do Swift? | O núcleo em Python (por enquanto), o editor de código (Monaco), o editor de notas, o Mermaid e os artefatos, que são web por natureza. As CLIs dos agentes (Claude Code em Node, Codex em Rust) e o `notebooklm-py` nunca foram e nunca serão Swift |
-| Quanto custa? | Fases 0 a 5 (app novo inteiro e troca, núcleo em Python): **26 a 48 dias de trabalho ativo**, mais **20 a 40%** de trabalho repetido pelas atualizações que entrarem na MÊTIS atual durante o paralelo: **cerca de 30 a 65 dias ativos, 3 a 5,5 meses** no ritmo de dezembro. O núcleo em Swift, se um dia for decidido: mais 15 a 30 dias |
+| Quanto custa? | Fases 0 a 5 (app novo inteiro e troca, núcleo em Python): **26 a 48 dias de trabalho ativo**, mais **20 a 40%** de trabalho repetido pelas atualizações que entrarem na MÊTIS atual durante o paralelo: **cerca de 30 a 65 dias ativos, 3 a 5,5 meses** no ritmo de dezembro. Somada a trilha de atualização (7 a 12 dias, seção 10): **37 a 77 dias ativos, cerca de 3,5 a 6,5 meses**. O núcleo em Swift, se um dia for decidido: mais 15 a 30 dias |
 | Como a MÊTIS atual segue no ar? | Ela não é tocada: continua instalada, em uso e recebendo atualizações. O app novo é instalado ao lado, com outro nome, e se liga ao mesmo núcleo, aos mesmos dados (`~/.harness`) e aos mesmos terminais (seção 5) |
 | E a atualização da MÊTIS? | Passa a ser sem mão: a versão nova é lançada, montada e testada em segundo plano e se aplica sozinha quando nenhum agente está trabalhando ou na próxima abertura, com uma tela de novidades; os terminais sobrevivem ao reinício do núcleo. É uma trilha à parte, de 7 a 12 dias ativos, que entra já na MÊTIS atual (seção 10) |
 
@@ -108,7 +111,7 @@ Legenda: ✅ nativo direto (framework da Apple) · 📦 biblioteca Swift madura 
 | Navegador embutido (abas, foto, cookies por perfil, user agent, zoom, downloads, modo de design) | `WKWebView` (ou `WebView`/`WebPage` do WebKit para SwiftUI, novo no macOS 26), `WKWebsiteDataStore(forIdentifier:)` por perfil, `WKScriptMessageHandler` no lugar do `metis://`, `takeSnapshot`, `WKDownloadDelegate` | ✅ | **Ganho grande:** deixa de ser uma janela por cima da tela; vira uma view normal no layout, e o problema do menu que abre por baixo acaba |
 | Ponte do navegador para os agentes (`navegador_*` do MCP) | `evaluateJavaScript`, `callAsyncJavaScript` | ✅ | O núcleo continua dono do protocolo (`browser_bridge.py`); o app só executa |
 | Captura rápida, ⌘K | SwiftUI + `NSPanel` | ✅ | |
-| Instalação e `metis atualizar` | `xcodebuild` no lugar de `cargo` + `npm` | ✅ | Remove Rust da instalação; Node só enquanto houver ilha web |
+| Instalação e atualização | `xcodebuild` no lugar de `cargo` + `npm`, dentro da atualização sem mão da seção 10 | ✅ | Remove Rust da instalação; Node só enquanto houver ilha web |
 
 ### 2.2 Telas
 
@@ -218,13 +221,14 @@ Legenda: ✅ nativo direto (framework da Apple) · 📦 biblioteca Swift madura 
 
 ## 5. Como a MÊTIS atual continua funcionando
 
-- **Ela não é tocada.** Continua em `/Applications/MÊTIS.app`, instalada e atualizada pelo `instalar.sh` e pelo `metis atualizar` de sempre, recebendo funcionalidade até o corte (fim da F3) e correção até a troca (F5).
+- **Ela não é tocada.** Continua em `/Applications/MÊTIS.app`, recebendo funcionalidade até o corte (fim da F3) e correção até a troca (F5). As atualizações dela passam a seguir a trilha da seção 10 conforme os itens entram (até lá, o `instalar.sh` e o `metis atualizar` de sempre).
 - **O app novo mora ao lado.** Outro identificador (ex.: `dev.pedroaquino.metis.nativo`) e outro nome na pasta de Aplicativos até a troca. Ele se liga ao núcleo que estiver no ar pelo `runtime.json`, do mesmo jeito que a MÊTIS atual; se não houver núcleo, sobe um.
 - **Mesmos terminais nos dois apps.** O WebSocket do PTY já aceita mais de uma janela ligada à mesma sessão (cada uma é um `viewer`). Cuidado conhecido: duas janelas na mesma sessão com tamanhos diferentes brigam pelo tamanho do PTY; abrir cada sessão em um app de cada vez.
 - **Coisas que só um app pode fazer:** o atalho global ⌥Espaço e os avisos com a janela fechada (`--aviso`) ficam com a MÊTIS atual até a troca; o app novo liga os dele por um ajuste, para testar.
 - **Núcleo: uma versão só, para os dois.** Como a API só cresce, a MÊTIS atual e o app novo funcionam com a versão do núcleo que estiver instalada. O app novo que precisar de rota nova pede essa rota ao núcleo, e ela entra no núcleo da MÊTIS atual como atualização normal (registrada na seção 9).
+- **Atualização aplicada sozinha vale para os dois.** Ao aplicar uma versão, o núcleo reinicia para os dois apps: o app novo se religa sozinho e mostra a mesma tela de novidades. O gatilho "nenhum agente trabalhando" é decidido pelo núcleo, então conta as sessões abertas nos dois apps.
 - **A coluna Auto continua rodando.** Os agentes seguem usando o núcleo, o `metis` e o MCP de sempre; tarefa do app novo é tarefa como outra qualquer, na pasta dele.
-- **Voltar depois da troca:** `metis atualizar` para a última versão Tauri, que o `instalar.sh` guarda entre as duas cópias mais novas; os terminais seguem vivos porque o núcleo não cai.
+- **Voltar depois da troca:** Ajustes → Sobre (ou `metis atualizar <versão>`) para a última versão Tauri, que fica guardada entre as duas cópias mais novas; a volta automática da seção 10.3 cobre o caso de o núcleo novo não subir. Com o guardião dos terminais (A5), os agentes seguem vivos na volta.
 
 ---
 
@@ -241,20 +245,21 @@ flowchart LR
   F4 --> F5["F5 Troca<br/>1–3 dias<br/>sai o Tauri"]
   F5 -.-> F6["F6 Ilhas web<br/>opcional<br/>3–8 dias"]
   F5 -.-> F7["F7 Nucleo em Swift<br/>decisao separada<br/>15–30 dias"]
+  A["Trilha de atualizacao A1 a A5<br/>7–12 dias, na MÊTIS atual<br/>pode comecar ja"] -. A5 guardiao antes da F2 .-> F2
 ```
 
 | Fase | Entrega | O que entra | Esforço | Riscos | Ganho | Pronto quando |
 |---|---|---|---|---|---|---|
 | **F0 Prova (decide se segue)** | O esqueleto do app novo, ao lado da MÊTIS | Projeto SwiftPM/XcodeGen montado por script; janela ligada ao núcleo de uso; um terminal **SwiftTerm** ligado ao WebSocket do PTY de uma sessão real do Claude Code e uma do Codex; uma tela simples nativa (Ajustes → Sistema) com os tokens do tema; medidas | 2–4 dias | Terminal não ficar fiel; build lento demais; agente não acertar SwiftUI sem várias voltas | Resposta com dado, não com opinião | Os critérios da seção 6.1 batem. Se não, opção D |
-| **F1 Base do app novo** | Um app que abre, acha o núcleo e navega | Janela e moldura; achar, subir e reiniciar o núcleo (`runtime.json`, token, PATH do shell de login); perfis; cliente da API com os tipos de `app/src/types.ts` portados (ou gerados do OpenAPI do FastAPI, a verificar); tokens do tema e fontes; barra lateral com Equipe e Projetos; avisos; captura e ⌥Espaço atrás de um ajuste; menus nativos; `scripts/` para compilar e instalar o app novo ao lado | 3–6 dias | Tipos da API divergirem do React; assinatura ad-hoc e permissão de avisos | Base onde cada tela nova só pluga | O app novo abre, troca de perfil e mostra o núcleo da MÊTIS de uso sem atrapalhar a atual |
+| **F1 Base do app novo** | Um app que abre, acha o núcleo e navega | Janela e moldura; achar, subir e reiniciar o núcleo (`runtime.json`, token, PATH do shell de login); perfis; cliente da API com os tipos de `app/src/types.ts` portados (ou gerados do OpenAPI do FastAPI, a verificar); tokens do tema e fontes; barra lateral com Equipe e Projetos; avisos; captura e ⌥Espaço atrás de um ajuste; menus nativos; tela de carregamento com novidades e troca de si mesmo ao aplicar uma versão (seção 10.5); o app novo entra na preparação em segundo plano, montado ao lado da MÊTIS atual | 3–6 dias | Tipos da API divergirem do React; assinatura ad-hoc e permissão de avisos | Base onde cada tela nova só pluga | O app novo abre, troca de perfil e mostra o núcleo da MÊTIS de uso sem atrapalhar a atual |
 | **F2 Terminais e navegador** | A parte mais usada, já no dia a dia | Terminais (cartões de worktree, abas, divisão, layouts, terminal flutuante, ⌘J/⌘K, hibernação, histórico); **SwiftTerm** com tema do Ghostty e Fira Code/Geist Mono; barra de entrada (voz, anexo com prévia, modelo e força, `@nota`, `/comando`) entregando pelo núcleo como hoje; barra de status; **conversa como ilha web**; **navegador embutido nativo** como view do layout (perfis de cookies, foto, user agent, downloads, modo de design, comandos `navegador_*` dos agentes) | 6–11 dias | Fidelidade do terminal em sessão longa; foco e teclado entre terminal e ilha web; os comandos do navegador chegarem ao app certo com os dois abertos | Terminal desenhado por Metal; colar imagem nativo; navegador sem a janela por cima | Uma semana usando os terminais e o navegador só no app novo, sem mensagem da barra perdida (os testes `test_v180_terminal` e `test_v100_navegador` do núcleo seguem verdes) |
 | **F3 Telas de lista e formulário** | As telas "de dados"; **no fim, o corte** | Início e Entrada (aprovações, perguntas, entregas), Kanban (colunas, arrastar, cartão aberto, lote, coluna Auto), Projetos e roadmap, Conectores (galeria, contas, permissões, aprovação), Ajustes (todas as seções, Contas e uso com Swift Charts), Artefatos (`WKWebView` isolado), Git (diff com notas), ⌘K | 6–10 dias | Volume; o cartão do kanban é grande (1.160 linhas hoje) | Arrastar e teclado nativos | Cada tela passa no checklist de paridade (seção 9) e o Pedro aprova; daí em diante a MÊTIS atual só recebe correção |
 | **F4 Telas ricas** | O que tem desenho e animação | Agentes (Templo de dia e de noite, sprites por estado, câmera, ficha), **efeitos vivos** em shaders Metal, estúdio da sprite e chat; Estudo (com o NotebookLM em `WKWebView`); Brain (árvore, nota, grafo de forças; editor como ilha web); **Quadros e Automações** (canvas próprio) | 8–14 dias | Canvas das automações é o maior pedaço sem equivalente; os efeitos vivos podem não ficar iguais | Animações na GPU | Toda linha da seção 9 está "pronta no Swift" ou foi descartada pelo Pedro |
-| **F5 Troca** | O app novo vira a MÊTIS | O app novo assume o identificador, o nome e o lugar em `/Applications`; `instalar.sh` e `metis atualizar` passam a compilar com `xcodebuild`; ⌥Espaço e `--aviso` passam para ele; saem o Tauri, o Rust e a tela React (Node só para montar as ilhas web); versão `v2.0.0` | 1–3 dias | Algo do dia a dia que só existia no app antigo e ninguém registrou | Uma linguagem a menos; instalação sem Rust | Uso de uma semana sem abrir o app antigo |
+| **F5 Troca** | O app novo vira a MÊTIS | O app novo assume o identificador, o nome e o lugar em `/Applications`; a preparação em segundo plano (seção 10) passa a montar só o app Swift, com `xcodebuild`; ⌥Espaço e `--aviso` passam para ele; saem o Tauri, o Rust e a tela React (Node só para montar as ilhas web); versão `v2.0.0` | 1–3 dias | Algo do dia a dia que só existia no app antigo e ninguém registrou | Uma linguagem a menos; instalação sem Rust | Uso de uma semana sem abrir o app antigo |
 | **F6 Ilhas web (opcional)** | Menos WebKit | Conversa em Textual nativo, se a ilha incomodar; editor de nota em TextKit 2, se valer; Monaco fica | 3–8 dias | Listas longas de texto rico no SwiftUI | Menos memória | Decisão caso a caso, com medida |
 | **F7 Núcleo em Swift (opcional, decisão separada)** | Uma linguagem só para o código próprio | Núcleo Swift na frente (Hummingbird), portando módulo por módulo e repassando o resto ao Python; PTY por último; voz e significado com troca de modelo | 15–30 dias | Regressão no PTY e na entrega de mensagens; refazer os vetores do Brain; reescrever 68 arquivos de teste | Sai o Python e o `uv`; um processo a menos | Só faz sentido se, depois da troca, o Python ainda incomodar na prática |
 
-**Total das fases 0 a 5: 26 a 48 dias ativos, mais o trabalho repetido (6.2): cerca de 30 a 65 dias ativos, 3 a 5,5 meses de calendário.** Com a F6: mais 3 a 8. Com a F7: mais 15 a 30 dias ativos (1,5 a 3 meses).
+**Total das fases 0 a 5: 26 a 48 dias ativos, mais o trabalho repetido (6.2): cerca de 30 a 65 dias ativos, 3 a 5,5 meses de calendário.** Com a trilha de atualização (seção 10, 7 a 12 dias): **37 a 77 dias ativos, cerca de 3,5 a 6,5 meses**. Com a F6: mais 3 a 8. Com a F7: mais 15 a 30 dias ativos (1,5 a 3 meses).
 
 **Caminho crítico:** F0 → F1 → F2. O terminal é o risco que decide tudo, por isso entra já na prova e é a primeira tela de uso diário. O guardião dos terminais (A5, seção 10.4) precisa estar pronto antes da F2.
 
@@ -286,6 +291,7 @@ Cada atualização que entra na MÊTIS atual antes do corte tem uma parte no nú
 | Ganho | Tamanho | Base |
 |---|---|---|
 | A ferramenta do dia a dia nunca para nem quebra durante a migração | **Grande** | A MÊTIS atual não é tocada até a troca |
+| Atualização sem passo manual e sem perder os agentes | **Grande** | Vale já na MÊTIS atual, antes do Swift (seção 10) |
 | Integração com o macOS (menus, colar, arrastar, Quick Look, barra de menus, Atalhos e App Intents, avisos, teclado) | **Grande** | Vários incidentes e aprendizados do Brain são manias do WebKit que somem com AppKit/SwiftUI |
 | Navegador embutido como view normal | Grande | Acaba a janela por cima da tela, o `unstable` do Tauri e as pontes `objc2` |
 | Manutenção: duas cadeias de build em vez de três; instalação sem Rust | Médio | Hoje: uv + Node + Rust + Xcode CLT |
@@ -298,6 +304,7 @@ Cada atualização que entra na MÊTIS atual antes do corte tem uma parte no nú
 - **Revisão pelo Chrome deixa de existir** para o app novo. É a troca mais sensível para o Pedro e para os agentes.
 - **O ganho só chega de verdade na troca.** Até lá, há dois apps para manter, e o app novo só substitui o atual nas telas já prontas.
 - **Agentes menos fluentes** em SwiftUI no macOS do que em React; mais voltas por tela.
+- **A atualização se aplica sozinha:** o Pedro deixa de decidir a hora de cada versão (fica o botão "Atualizar agora" e a volta em Ajustes → Sobre).
 - **Duas linguagens para sempre** se o núcleo ficar em Python (e é a recomendação).
 - **Decisões de mão única:** começar o app novo é fácil de abandonar (a MÊTIS atual segue intacta); o **corte** (fim da F3) é o ponto em que voltar ao React fica caro, porque ele deixa de receber funcionalidade; a F7 é a mais difícil de desfazer.
 
@@ -314,6 +321,9 @@ Cada atualização que entra na MÊTIS atual antes do corte tem uma parte no nú
 | Compilação lenta no Mac Intel atrasar cada ciclo | Média | Médio | Código em módulos SwiftPM pequenos; medir na F0 |
 | Conflito do projeto do Xcode no lote em paralelo | Alta se usar `.pbxproj` | Médio | Projeto descrito em texto (SwiftPM/XcodeGen) |
 | Paridade: função esquecida na troca | Alta | Médio | Checklist da seção 9 a partir da `INTERFACE.md` e da `PARIDADE-ORCA.md`; o Pedro aprova cada leva |
+| Separar o guardião dos terminais quebrar a entrega de mensagens ou o backlog | Média | Alto | A5 com os testes de terminal de hoje como régua (`test_pty_session`, `test_v180_terminal`); o paliativo A2 entra antes e segura enquanto isso |
+| O guardião precisar mudar e não poder ser trocado sem fechar os terminais | Baixa | Médio | Guardião mínimo, protocolo com versão; troca só sem terminais abertos ou no próximo login |
+| Versão aplicada sozinha chegar quebrada | Baixa | Alto | Teste rápido antes de ficar "pronta" (10.3, item 3) e volta automática se o núcleo novo não subir (item 8) |
 | macOS 26 ser o último no Intel | Certa | Baixo | O app funciona igual no próximo Mac; não usar recursos que exigem Apple Silicon |
 | Bibliotecas jovens (Textual 0.x, SDK de MCP em Swift 0.x, Grape sem manutenção clara) | Média | Baixo | Ficam fora do caminho crítico; ilha web ou código próprio onde não houver biblioteca estável |
 
@@ -324,9 +334,12 @@ Cada atualização que entra na MÊTIS atual antes do corte tem uma parte no nú
 1. **Fazer a F0 (2 a 4 dias)** antes de começar o app novo de verdade. Ela responde as três perguntas que decidem tudo: o terminal fica fiel, os agentes rendem em SwiftUI e como o Pedro passa a revisar.
 2. **Se a F0 passar, construir a MÊTIS nova em paralelo (F1 a F4), sobre o mesmo núcleo**, com a MÊTIS atual seguindo em uso e evoluindo pelas regras de 4.2, e trocar na F5.
 3. **Não refazer o núcleo agora.** Reabrir a pergunta depois da troca, com a experiência do Swift no projeto e com um motivo concreto (não o de "uma linguagem só").
-4. **Se a F0 falhar, não migrar** e atacar as dores pontuais no Tauri: medir o que gasta a CPU da tela (efeitos vivos, xterm), considerar o desenho do xterm por WebGL, e reduzir as manias do WebKit uma a uma.
+4. **Começar já a trilha de atualização (seção 10)**, pelo A1 (lançar sem mão) e pelo A2 (conversas reabertas depois de reiniciar). Ela não depende da F0, vale para a MÊTIS atual mesmo se a migração parar, e o A5 (guardião) tem de estar pronto antes da F2.
+5. **Se a F0 falhar, não migrar** e atacar as dores pontuais no Tauri: medir o que gasta a CPU da tela (efeitos vivos, xterm), considerar o desenho do xterm por WebGL, e reduzir as manias do WebKit uma a uma.
 
 ### Perguntas para o Pedro (último item do checklist)
+
+Já respondidas em 2026-12-09: a estratégia (duas MÊTIS em paralelo, seção 4) e a atualização (aplicar com os agentes parados ou na abertura, build no Mac, GitHub no radar, seção 10). Faltam:
 
 1. **Revisão:** aceita trocar a revisão pelo Chrome por foto da tela tirada pelo agente e pelo app de desenvolvimento aberto ao lado? Sem isso, a recomendação muda.
 2. **Corte:** Terminais, navegador, Kanban e Início cobertos (fim da F3) é o momento certo para a MÊTIS atual passar a receber só correções, ou outro conjunto de telas?
@@ -341,7 +354,7 @@ Cada atualização que entra na MÊTIS atual antes do corte tem uma parte no nú
 
 É aqui que a MÊTIS atual e a nova se encontram. Duas tabelas: a das telas, que diz o que o app novo já cobre, e a das atualizações, que diz o que entrou na MÊTIS atual depois da `v1.15.0` e ainda falta no Swift.
 
-**Como registrar:** quem fizer uma atualização na MÊTIS atual (o Pedro ou o agente da tarefa) acrescenta uma linha na tabela 9.2 no mesmo commit, dizendo o que ficou no núcleo e o que é tela. Quem levar a tela para o Swift marca a linha como pronta. O `CHANGELOG.md` continua sendo a lista completa; aqui fica só o que importa para o app novo.
+**Como registrar:** quem fizer uma atualização na MÊTIS atual (o Pedro ou o agente da tarefa) acrescenta uma linha na tabela 9.2 no mesmo commit, dizendo o que ficou no núcleo e o que é tela. Quem levar a tela para o Swift marca a linha como pronta. O `CHANGELOG.md` continua sendo a lista completa; aqui fica só o que importa para o app novo. Os itens da trilha de atualização (A1 a A5, seção 10.4) também entram aqui quando forem lançados.
 
 **Situações:** `falta` · `em andamento` · `pronta` · `descartada` (o Pedro decidiu não levar).
 
@@ -367,6 +380,7 @@ A lista de funções de cada tela está em [`INTERFACE.md`](INTERFACE.md) (seç�
 | Quadros | F4 | falta | Canvas próprio |
 | Automações | F4 | falta | Canvas próprio |
 | Captura rápida (⌥Espaço) | F1/F5 | falta | Fica com a MÊTIS atual até a troca |
+| Atualização (tela de carregamento com novidades, Ajustes → Sobre, aviso de versão no sino) | F1 | falta | O resto da trilha (seção 10) mora no núcleo e serve aos dois |
 
 ### 9.2 Atualizações na MÊTIS atual depois da `v1.15.0`
 
@@ -470,12 +484,14 @@ Pela prioridade do Pedro (passos manuais e terminais), nesta ordem:
 - O Mac de uso continua o i9 com macOS 26 durante a migração; o alvo mínimo do app novo é macOS 26.
 - O núcleo continua em Python e compartilhado pelos dois apps até a troca; a API só cresce.
 - O ritmo de trabalho segue parecido com o de novembro e dezembro.
+- As versões são montadas no próprio Mac enquanto só o Pedro usa a MÊTIS.
 - As versões de bibliotecas citadas vieram de pesquisa em 09/12/2026 e algumas são de fontes de terceiros; confirmar na F0: SwiftTerm (1.15?), libghostty-vt 1.0, swift-sdk de MCP 0.12.x, Textual 0.x, Hummingbird 2.
 
 **Em aberto**
 - Se o `SpeechTranscriber` roda em português no Intel (só importa se o núcleo for para Swift).
 - Se a CPU da tela web vem da tecnologia ou das animações (medir na F0).
 - Se o OpenAPI que o FastAPI gera é bom o bastante para gerar o cliente Swift (swift-openapi-generator) ou se os tipos de `app/src/types.ts` são portados à mão.
+- Detalhes da trilha de atualização: o nome do comando de lançar (`metis lancar`?), quantos minutos sem atividade contam como "nenhum agente trabalhando" (5 de partida) e o protocolo entre o núcleo e o guardião dos terminais.
 - Formato do projeto: SwiftPM puro com script que monta o `.app`, ou XcodeGen; e se o app novo mora neste repositório (ex.: pasta `mac/`) ou num repositório próprio.
 
 **Próximo passo sugerido:** o Pedro responde as perguntas da seção 8 e, se for sim, vira tarefa dele a F0 (o esqueleto do app novo com o SwiftTerm e uma tela nativa), com os critérios da seção 6.1 como critério de aceite. A trilha de atualização (seção 10) não depende da F0 e pode começar já, pelo A1 (lançar sem mão) e pelo A2 (conversas reabertas depois de reiniciar), como tarefas dele na MÊTIS atual.

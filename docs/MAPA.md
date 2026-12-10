@@ -3,7 +3,7 @@
 > **Estado:** em construção, na `v1.9.0` (lista de mudanças em [`../CHANGELOG.md`](../CHANGELOG.md)). **Atualizado em:** 2026-12-03.
 > As decisões, com o porquê e as alternativas descartadas, ficam no Brain, em `01-PROJETOS/Personal Harness/`.
 > A lista de tudo o que o Orca faz, com o que você usa, fica em [`PARIDADE-ORCA.md`](PARIDADE-ORCA.md).
-> A análise de migrar a MÊTIS para Swift e SwiftUI (mapa das partes, equivalentes, fases), em [`MIGRACAO-SWIFT.md`](MIGRACAO-SWIFT.md).
+> O plano de migrar a MÊTIS para Swift e SwiftUI (mapa das partes, equivalentes, duas MÊTIS em paralelo, fases) e a atualização sem mão, em [`MIGRACAO-SWIFT.md`](MIGRACAO-SWIFT.md).
 
 ---
 
