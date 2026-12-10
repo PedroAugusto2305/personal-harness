@@ -28,6 +28,9 @@ from pathlib import Path
 from . import guardiao
 from .pty_session import Historico, ModeTracker
 
+#: A pasta do código do guardião (a do pacote, dentro da cópia instalada), sem resolver links: o
+#: `instalar.sh` procura o caminho como ele montou a cópia.
+CODE_DIR = os.path.dirname(os.path.abspath(guardiao.__file__))
 #: Quanto esperar o guardião recém-subido atender no socket.
 SPAWN_WAIT = 10.0
 #: Quanto esperar a resposta do `ola`.
@@ -154,7 +157,8 @@ class GuardiaoCliente:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("HARNESS_TOKEN", "HARNESS_PARENT_PID"))}
         with open(self.home / guardiao.LOG_NAME, "ab") as out:
             self._proc = subprocess.Popen(
-                [sys.executable, "-m", "harness_core.guardiao", "--home", str(self.home)],
+                # `--pasta` deixa a cópia à vista do `pgrep` do instalar.sh (ver `guardiao.py`).
+                [sys.executable, "-m", "harness_core.guardiao", "--home", str(self.home), "--pasta", CODE_DIR],
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=subprocess.STDOUT,

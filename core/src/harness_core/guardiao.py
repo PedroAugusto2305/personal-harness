@@ -50,7 +50,14 @@ começo) e `pronto`; em seguida `saida` (corpo), `aberto` (`id`, `pid`), `saiu` 
 vivo; com terminais abertos, segue com ele e troca quando o último fechar. No próximo login não
 há guardião (o macOS encerra tudo ao sair) e o primeiro núcleo sobe o da versão instalada.
 
-Uso: python -m harness_core.guardiao --home <HARNESS_HOME>
+Uso: python -m harness_core.guardiao --home <HARNESS_HOME> [--pasta <pasta do código>]
+
+**Cópia em uso (lote 611bbfa2, A3 × A5).** O `--pasta` só aparece na linha de comando: é como o
+`instalar.sh` (`pgrep -a -f "<dados>/versoes/<tag>/core"`) sabe de que cópia o guardião roda e não
+a apaga. Sem ele, com o Python do Homebrew (framework, que se reexecuta), o `ps` mostra só
+`…/Python.app/… -m harness_core.guardiao`, e a cópia de um guardião de versão anterior, ainda com
+terminais, podia sair na próxima instalação; daí ele não abria mais terminal (o `ptyexec` roda do
+Python dessa cópia).
 """
 
 from __future__ import annotations
@@ -576,6 +583,7 @@ def log(message: str) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m harness_core.guardiao", description="Guardião dos terminais da MÊTIS")
     parser.add_argument("--home", required=True, help="pasta da MÊTIS (HARNESS_HOME)")
+    parser.add_argument("--pasta", help="pasta do código (só para o instalar.sh achar a cópia em uso)")
     args = parser.parse_args(argv)
     home = Path(args.home).expanduser()
     try:

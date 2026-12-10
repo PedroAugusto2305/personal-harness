@@ -25,6 +25,7 @@ instalação feita à mão). A MÊTIS de desenvolvimento não prepara nada.
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import json
 import os
@@ -197,8 +198,8 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 
-def _get(url: str, token: str = "", timeout: float = 2.0) -> tuple[int, object]:
-    request = urllib.request.Request(url, headers={"X-Harness-Token": token} if token else {})
+def _get(url: str, token: str = "", timeout: float = 2.0, method: str = "GET") -> tuple[int, object]:
+    request = urllib.request.Request(url, headers={"X-Harness-Token": token} if token else {}, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - só 127.0.0.1
             body = response.read().decode("utf-8", "replace")
@@ -227,6 +228,62 @@ def _stop(proc: subprocess.Popen) -> None:
         except OSError:
             pass
         proc.wait(timeout=5)
+
+
+def _guardians_of(home: Path) -> list[int]:
+    """Os guardiões dos terminais (A5) que servem a pasta de dados `home`, pela linha de comando."""
+    try:
+        out = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found = []
+    for line in out.splitlines():
+        pid, _, command = line.strip().partition(" ")
+        flag = f"--home {home}"
+        served = f"{flag} " in command or command.endswith(flag)  # não a de uma pasta de nome parecido
+        if "harness_core.guardiao" in command and served and pid.isdigit():
+            found.append(int(pid))
+    return found
+
+
+def _stop_guardians(home: Path, log: Callable[[str], None]) -> None:
+    """Lote 611bbfa2 (A3 × A5): o núcleo de teste sobe o guardião dos terminais da pasta temporária,
+    numa sessão própria (o `killpg` não chega nele) e feito para sobreviver ao núcleo. O fim pelo
+    `/desligar?terminais=fechar` já o fecha; o que sobrar (núcleo que não respondeu, morto no SIGKILL)
+    sai aqui, para não ficar um guardião largado numa pasta apagada."""
+    pids = _guardians_of(home)
+    if pids:
+        log(f"· teste rápido: o guardião de teste ficou de pé depois do núcleo; derrubado ({', '.join(map(str, pids))})")
+    for pid in pids:
+        with contextlib.suppress(OSError):
+            os.kill(pid, signal.SIGTERM)
+    deadline = time.monotonic() + 5
+    while pids and time.monotonic() < deadline:
+        time.sleep(0.1)
+        pids = [pid for pid in pids if _alive(pid)]
+    for pid in pids:
+        with contextlib.suppress(OSError):
+            os.kill(pid, signal.SIGKILL)
+    try:
+        from .guardiao import socket_path
+    except ImportError:
+        return
+    with contextlib.suppress(OSError):
+        socket_path(home).unlink()  # o do /tmp, quando o caminho da pasta é comprido; o da pasta sai com ela
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    # Zumbi de um filho nosso conta como fora: não segura terminal nenhum.
+    with contextlib.suppress(ChildProcessError, OSError):
+        if os.waitpid(pid, os.WNOHANG)[0] == pid:
+            return False
+    return True
 
 
 def smoke_test(copy: Path, tag: str, log: Callable[[str], None], timeout: float = SMOKE_TIMEOUT) -> None:
@@ -281,9 +338,19 @@ def smoke_test(copy: Path, tag: str, log: Callable[[str], None], timeout: float 
         if status != 200 or not isinstance(sessions, list):
             raise PrepError(f"o núcleo da {tag} subiu, mas o /sessions respondeu {status or 'nada'}")
         log(f"· teste rápido: o núcleo da {tag} respondeu (/health e /sessions)")
+        status, guardian = _get(f"{url}/sistema/guardiao", token, timeout=10)
+        if status == 200 and isinstance(guardian, dict):
+            ligado = guardian.get("ativo") and guardian.get("ligado")
+            log(f"· teste rápido: guardião dos terminais {'ligado' if ligado else 'fora (os terminais abririam no núcleo)'}")
     finally:
         if proc is not None:
+            # Desligar de vez (A5): fecha os terminais e o guardião de teste. SIGTERM sozinho seria
+            # um reinício, e o guardião ficaria vivo esperando o núcleo seguinte.
+            if proc.poll() is None and _get(f"{url}/desligar?terminais=fechar", token, timeout=5, method="POST")[0] == 202:
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    proc.wait(timeout=15)
             _stop(proc)
+        _stop_guardians(dados, log)
         try:
             text = output.read_text(encoding="utf-8", errors="replace").strip()
         except OSError:

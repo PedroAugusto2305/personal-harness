@@ -33,6 +33,12 @@ Tarefa do kanban (3ebdd2a8, alta; A5 da trilha de atualização em [`docs/MIGRAC
 - **Sem guardião** (`HARNESS_GUARDIAO=0`, ou ele não subiu), os terminais abrem no núcleo como antes, e o A2 segue de reserva. Estado em `GET /sistema/guardiao`.
 - **Testes:** `core/tests/test_a5_guardiao.py` (reinício com agentes trabalhando e a tela religada, terminal que sai com o núcleo fora, histórico de 3 MB com os modos, mensagem que esperava o menu durante o reinício, Enter que sai com o núcleo parado no meio da entrega, colagem de 350 KB pelo guardião, troca do guardião com e sem terminais, reinício e desligar pelo app inteiro, relay achando o núcleo novo, tarefa da coluna Auto). `test_pty_session` e `test_v180_terminal` seguem como régua.
 
+### Na junção da A3 com a A5 (integração do lote)
+
+- **Teste rápido sem guardião largado:** o núcleo de teste da A3 sobe o guardião dos terminais da pasta temporária dele, numa sessão própria e feito para sobreviver ao núcleo. O `killpg` da A3 não chegava nele, e, para a A5, um SIGTERM é um reinício: cada teste rápido deixava um guardião rodando numa pasta já apagada. Agora o teste rápido desliga o núcleo de teste de vez (`/desligar?terminais=fechar`, que fecha o guardião junto), derruba o guardião que ainda sobrar daquela pasta e registra no log se o guardião do núcleo novo subiu.
+- **A cópia do guardião não é apagada:** o `instalar.sh` só poupa a cópia de uma versão se o `pgrep` achar um processo dela. Com o Python do Homebrew, que se reexecuta, o guardião aparecia no `ps` como `…/Python.app/… -m harness_core.guardiao`, sem o caminho da cópia. A cópia de um guardião de versão anterior, ainda com terminais vivos, sairia na instalação seguinte, e ele não abriria mais terminal (o `ptyexec` roda do Python dessa cópia). O guardião passa a levar `--pasta <cópia>/core/src/harness_core` na linha de comando, e a mesma regra do instalador o enxerga.
+- **Testes:** `core/tests/test_lote_611bbfa2_juncao.py`.
+
 ## v1.17.1 · a instalação não apaga mais a cópia do núcleo em uso
 
 Achado ao instalar a v1.17.0: o `metis atualizar` apagou `~/.harness/versoes/v1.15.0`, que era de onde rodava o núcleo em uso. O núcleo seguiu de pé, com o código na memória, mas o comando `metis` dos terminais ficou apontando para uma pasta que não existia mais até o núcleo reiniciar.
