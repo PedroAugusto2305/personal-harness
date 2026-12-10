@@ -160,7 +160,7 @@ OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de v
 
 **Na 0.9.2, sessões, agentes e avisos (paridade com o Orca):**
 
-- **Agentes sobrevivem a fechar o app.** O núcleo roda por conta própria: fechar, recarregar ou atualizar a janela não fecha os terminais, e as rotinas e automações seguem com a janela fechada (Mac acordado). Desligar de vez: Ajustes → Desligar a MÊTIS, ou `metis desligar`. Se o núcleo em execução for de outra versão, a tela oferece reiniciá-lo.
+- **Agentes sobrevivem a fechar o app.** O núcleo roda por conta própria: fechar, recarregar ou atualizar a janela não fecha os terminais, e as rotinas e automações seguem com a janela fechada (Mac acordado). Desligar de vez: Ajustes → Desligar a MÊTIS, ou `metis desligar`. Se o núcleo em execução for de outra versão, a tela oferece reiniciá-lo: os terminais fecham e voltam no mesmo lugar, as conversas do Claude e do Codex com o histórico (`--resume`) e os shells vazios; um agente no meio de uma resposta perde esse turno e a MÊTIS avisa.
 - **Retomar uma conversa** (⌘K): o histórico do Claude e do Codex de todas as contas, com busca; retomar abre `claude --resume` ou `codex resume` na pasta certa.
 - **Agente que saiu:** Reiniciar, ou Continuar a conversa. **Passar o trabalho** do Claude para o Codex (e o contrário), com o registro da conversa e as últimas mensagens.
 - **Ajustes → Agentes e avisos:** modo de permissão das sessões novas por CLI (padrão, manual, auto, yolo), pastas dos projetos e worktrees como confiáveis, Mac acordado (nunca, com agente trabalhando, sempre), avisos do macOS e som quando o agente termina ou espera você, aprovações e erros. Os avisos do agente seguem os hooks do Claude Code: o `Stop` é "terminou" e o `Notification` (pedido de licença ou pergunta) é "espera você". O Codex não tem esses hooks e por enquanto não avisa.
@@ -308,7 +308,7 @@ Precisa de `uv`, Node 22+, Rust e o Xcode Command Line Tools.
 - Cada versão vira uma cópia em `~/.harness/versoes/<versão>`, com o núcleo dela; o app vai para `/Applications/MÊTIS.app`. Ficam as duas cópias mais novas (e qualquer uma cujo núcleo ainda esteja rodando).
 - A primeira instalação compila o app inteiro e demora vários minutos num Mac Intel; as seguintes reaproveitam o cache em `~/.harness/build`.
 - Os dados (agentes, rotinas, automações, contas, conectores) seguem em `~/.harness`, de qualquer versão.
-- Depois de instalar ou atualizar: feche a MÊTIS (⌘Q) e abra de novo. Os terminais continuam; quando quiser, a janela oferece reiniciar o núcleo para a versão nova (isso fecha os terminais).
+- Depois de instalar ou atualizar: feche a MÊTIS (⌘Q) e abra de novo. Os terminais continuam; quando quiser, a janela oferece reiniciar o núcleo para a versão nova (os terminais fecham e voltam sozinhos no mesmo lugar, com as conversas).
 
 ## Desenvolver
 

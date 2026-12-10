@@ -47,6 +47,9 @@ export interface Session {
   /** v1.7.0: modelo e força escolhidos para esta conversa (null é o padrão da CLI). */
   modelo?: string | null;
   esforco?: string | null;
+  /** A2: voltou depois de o núcleo reiniciar ("conversa", "nova", "shell") ou voltou sem o turno
+   *  que estava no meio ("interrompida"); null quando nasceu neste núcleo. */
+  reaberta?: "conversa" | "nova" | "shell" | "interrompida" | null;
 }
 
 /** v1.7.0: o tipo de um anexo, pela extensão (o núcleo e a barra usam os mesmos nomes). */
