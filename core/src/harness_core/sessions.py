@@ -117,6 +117,8 @@ EFFORTS_BY_KIND: dict[str, tuple[str, ...]] = {
     "codex": ("minimal", "low", "medium", "high", "xhigh", "max", "ultra"),
 }
 #: Nome de modelo que pode ir para a linha de comando e para o `/model` digitado no terminal.
+#: A2: id de sessão que pode voltar depois de reiniciar o núcleo (o mesmo formato que nasce aqui).
+SESSION_ID_RE = re.compile(r"^[A-Za-z0-9]{4,32}$")
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,79}$")
 
 
@@ -208,6 +210,9 @@ class Session:
     menu_mudou: float = 0.0
     entrega: asyncio.Lock | None = None
     pronta: bool = False
+    #: A2: a sessão voltou depois de o núcleo reiniciar ("conversa", "nova", "shell") ou voltou
+    #: depois de perder o turno que estava no meio ("interrompida"). None: aberta neste núcleo.
+    reaberta: str | None = None
 
     @property
     def menu_aberto(self) -> bool:
@@ -233,6 +238,7 @@ class Session:
             "status_desde": self.status_desde,
             "modelo": self.modelo,
             "esforco": self.esforco,
+            "reaberta": self.reaberta,
         }
 
 
@@ -368,7 +374,10 @@ class SessionManager:
         extra_args: list[str] | None = None,
         model: str | None = None,
         effort: str | None = None,
+        session_id: str | None = None,
     ) -> Session:
+        """`session_id` (A2): o id que a sessão tinha no núcleo anterior. Reaberta com o mesmo id,
+        ela volta à mesma aba e ao mesmo painel da divisão, que a janela guarda pelo id."""
         other_cli = agent is not None and agent.cli == "outra"
         if agent is not None:
             kind = agent.cli
@@ -379,7 +388,8 @@ class SessionManager:
                 agent = replace(agent, model=model)  # o modelo do pedido vence o do agente
         if kind != "outra" and kind not in KINDS:
             raise UnknownKind(kind)
-        session_id = uuid.uuid4().hex[:8]
+        if session_id is None or not SESSION_ID_RE.match(session_id) or session_id in self.sessions:
+            session_id = uuid.uuid4().hex[:8]
         workdir = str(Path(cwd or Path.home()).expanduser())
         try:
             agent_env = parse_env(agent.env) if agent is not None else {}

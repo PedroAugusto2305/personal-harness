@@ -117,7 +117,8 @@ export function Bell({ items, unread, open, onToggle, onClose, onPick, onMarkAll
 /**
  * Faixa sob a barra de título quando o núcleo em execução é de outra versão. Desde a v0.9.2,
  * fechar a janela não derruba o núcleo nem os agentes: a janela nova se liga ao que já está
- * no ar, que pode ser de antes de uma atualização. Reiniciar fecha os terminais.
+ * no ar, que pode ser de antes de uma atualização. Reiniciar fecha os terminais e, desde a A2,
+ * reabre cada um no mesmo lugar: as conversas com o histórico, os shells vazios.
  */
 export function CoreVersionBanner({ core, open }: { core: string; open: number }) {
   const [confirming, setConfirming] = useState(false);
@@ -147,7 +148,8 @@ export function CoreVersionBanner({ core, open }: { core: string; open: number }
       {confirming ? (
         <>
           <span className="core-banner-warn">
-            Fecha {terminals} {open === 1 ? "aberto" : "abertos"}. Continuar?
+            {open === 1 ? "O terminal fecha e volta" : `Os ${terminals} fecham e voltam`} no mesmo lugar: as conversas com o histórico, os shells vazios.
+            Um agente no meio de uma resposta perde esse turno. Continuar?
           </span>
           <button type="button" className="btn danger" disabled={busy} onClick={() => void restart()}>
             {busy ? "Reiniciando…" : "Reiniciar agora"}
@@ -161,7 +163,7 @@ export function CoreVersionBanner({ core, open }: { core: string; open: number }
           <button type="button" className="btn" disabled={busy} onClick={() => (open > 0 ? setConfirming(true) : void restart())}>
             {busy ? "Reiniciando…" : "Reiniciar o núcleo"}
           </button>
-          <span className="small">{open > 0 ? `(fecha ${terminals})` : "(nenhum terminal aberto)"}</span>
+          <span className="small">{open > 0 ? `(${terminals} fecha${open === 1 ? "" : "m"} e volta${open === 1 ? "" : "m"})` : "(nenhum terminal aberto)"}</span>
         </>
       )}
       {error && <span className="core-banner-error">{error}</span>}

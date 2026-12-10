@@ -161,11 +161,60 @@ export async function switchProfile(): Promise<boolean> {
   return true;
 }
 
+/** A2: a janela está reiniciando o núcleo. Até ela recarregar, o "fechou" que o núcleo velho manda
+ *  de cada sessão não tira o painel dela da divisão: a sessão volta com o mesmo id. */
+let restarting = false;
+export const restartingCore = (): boolean => restarting;
+
+/**
+ * Reinicia o núcleo (versão nova do código). A2: antes, o núcleo guarda as sessões abertas e o
+ * novo as reabre ao subir (as conversas do Claude e do Codex com o histórico, os shells vazios),
+ * com o mesmo id: cada uma volta à mesma aba e ao mesmo painel. Núcleo de antes desta versão não
+ * sabe guardar: a janela leva a lista dele para o novo. Só na janela do app.
+ */
 export async function restartCore(): Promise<boolean> {
   if (!inTauri()) return false;
   const { invoke } = await import("@tauri-apps/api/core");
-  await invoke("core_restart");
-  return true;
+  restarting = true;
+  try {
+    const fromOldCore = await storeForReopen();
+    const info = await invoke<CoreInfo>("core_restart");
+    if (fromOldCore?.length) {
+      try {
+        const core = new CoreClient(info);
+        await core.waitUntilHealthy();
+        await core.reopenSessions(fromOldCore);
+      } catch {
+        // as conversas seguem no Histórico; o núcleo novo está de pé
+      }
+    }
+    return true;
+  } catch (cause) {
+    restarting = false;
+    throw cause;
+  }
+}
+
+/** Pede ao núcleo em uso para guardar as sessões abertas. Devolve a lista dele só quando ele é de
+ *  antes da A2 (404) e a janela tem de levá-la; desligado ou guardado, nada. */
+async function storeForReopen(): Promise<Session[] | null> {
+  let core: CoreClient;
+  try {
+    core = new CoreClient(await getCoreInfo());
+  } catch {
+    return null;
+  }
+  try {
+    await core.storeSessionsForReopen();
+    return null;
+  } catch (cause) {
+    if (!(cause instanceof CoreError) || cause.status !== 404) return null; // desligado: nada a guardar
+  }
+  try {
+    return await core.listSessions();
+  } catch {
+    return null;
+  }
 }
 
 /** Número no ícone do Dock (avisos não lidos); 0 tira. Só na janela do app. */
@@ -802,6 +851,16 @@ export class CoreClient {
   /** Desliga o núcleo de vez (fecha os terminais). A janela não faz isso sozinha ao fechar. */
   shutdown(): Promise<{ fechando: number }> {
     return this.request("POST", "/desligar");
+  }
+
+  /** A2: guarda as sessões abertas para o próximo núcleo reabrir (logo antes de reiniciar). */
+  storeSessionsForReopen(): Promise<{ guardadas: number; conversas: number; trabalhando: string[] }> {
+    return this.request("POST", "/sistema/reabrir/guardar");
+  }
+
+  /** A2: reabre no núcleo novo a lista de um núcleo de antes desta versão. */
+  reopenSessions(sessoes: Session[]): Promise<{ reabertas: number; falhas: { titulo: string; erro: string }[] }> {
+    return this.request("POST", "/sistema/reabrir", { sessoes });
   }
 
   // --- Quadros (v0.9.1) -------------------------------------------------------------

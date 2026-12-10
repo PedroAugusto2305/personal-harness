@@ -229,7 +229,7 @@ export function ProfilesSection({ client, openSessions }: { client: CoreClient |
         )}
         {done?.includes("Reinicie o núcleo") && (
           <div className="setting-row">
-            <span className="setting-label small">Os terminais deste perfil fecham ao reiniciar.</span>
+            <span className="setting-label small">Os terminais deste perfil fecham e voltam ao reiniciar (as conversas com o histórico).</span>
             <button type="button" className="btn" onClick={() => void restartCore().then((ok) => ok && window.location.reload())}>
               Reiniciar o núcleo
             </button>

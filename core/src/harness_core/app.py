@@ -7,6 +7,7 @@ import base64
 import hashlib
 import os
 import json
+import re
 import mimetypes
 from datetime import datetime
 import secrets
@@ -51,7 +52,7 @@ from .history import codex_rollout_for, sources as history_sources
 from .history import list_sessions as history_sessions
 from .system import Awake, list_skills, mac_notify, notifier, process_table, set_notifier, tree_usage, wants_awake
 from .prefs import PrefsError
-from . import avisos, barra, ghostty, github, lancar, pastas, system, themes, updates
+from . import avisos, barra, ghostty, github, lancar, pastas, reabrir, system, themes, updates
 from . import app_themes, barra_lateral
 from .commands import CommandError, CommandStore, Keymap, UnknownCommand
 from .transcript import context_breakdown, last_messages
@@ -89,6 +90,9 @@ from .sessions import CommandError as LaunchError
 from .sessions import ExecutableNotFound, SessionManager, UnknownKind
 from .statusline import render_statusline
 from .voice import AudioFormatError, Transcriber
+
+#: A2: o id de conversa que vai para `--resume` (o mesmo formato do `NewSession.resume`).
+RESUME_RE = re.compile(r"^[A-Za-z0-9-]{8,80}$")
 
 ALLOWED_ORIGINS = [
     "tauri://localhost",
@@ -637,6 +641,12 @@ class RestartBody(BaseModel):
     continuar: bool = False
 
 
+class ReopenBody(BaseModel):
+    """A2: a lista do `GET /sessions` de um núcleo de antes desta versão, que não sabe guardar."""
+
+    sessoes: list[dict] = Field(default_factory=list, max_length=200)
+
+
 class AjustesBody(BaseModel):
     """v1.7.0: modelo e força da conversa, escolhidos na barra (vazio é o padrão da CLI)."""
 
@@ -1124,6 +1134,9 @@ def create_app(
     async def lifespan(_: FastAPI):
         install_relay(settings.relay_path)
         install_cli_shim(settings.relay_path.parent, settings.home, settings.profile)
+        # A2: as conversas que o núcleo anterior guardou antes de reiniciar voltam antes de a janela
+        # pedir a lista (assim a divisão dela não perde o painel de quem ainda não voltou).
+        await restore_saved()
         engine.bind(asyncio.get_running_loop())  # eventos de outras threads disparam automações neste loop
         app.state.auto.bind(asyncio.get_running_loop())  # v0.9.9: a fila Auto do kanban roda neste loop
         app.state.lotes.bind(asyncio.get_running_loop())  # v1.9.0: os lotes da coluna Auto também
@@ -1502,6 +1515,130 @@ def create_app(
             found = await asyncio.to_thread(codex_rollout_of, session)
             return found["id"] if found else None
         return None
+
+    # --- A2: conversas que voltam depois de reiniciar o núcleo ---------------------------------
+
+    def resume_from_hints(entry: dict, taken: set[str]) -> str | None:
+        """A conversa de uma sessão que veio da janela (núcleo velho, sem o `resume`): a do Claude
+        pela statusline (só se o transcript existe), a do Codex pela pasta e pela hora de abertura."""
+        if entry["kind"] == "claude":
+            line = entry.get("statusline") or {}
+            transcript = line.get("transcript")
+            if transcript and os.path.isfile(os.path.expanduser(transcript)):
+                return line.get("session_id")
+            return None
+        if entry["kind"] == "codex" and entry["created_at"]:
+            found = codex_rollout_for(manager.accounts.list(), entry["cwd"], entry["created_at"] - 5, app.state.cli_homes, skip=taken)
+            return found["id"] if found else None
+        return None
+
+    def reopen_entry(entry: dict, resume: str | None):
+        """Uma sessão guardada de volta, com o mesmo id, pasta, conta, agente e ajustes."""
+        agent = None
+        if entry["agent"]:
+            try:
+                agent = agents.get(entry["agent"])
+            except AgentError:
+                agent = None
+        kind = entry["kind"]
+        if agent is not None and agent.cli != kind and not (kind == "shell" and agent.cli == "outra"):
+            agent = None  # o agente mudou de CLI depois: a sessão volta sem ele
+        common = dict(cols=entry["cols"], rows=entry["rows"], tag=entry["tag"], session_id=entry["id"],
+                      title=None if agent else entry["title"])  # fmt: skip
+        if kind == "shell":
+            return manager.create("shell", entry["cwd"], agent=agent, **common)
+        extra = ["-c", "check_for_update_on_startup=false"] if kind == "codex" else None
+        args = dict(agent=agent, resume=resume, permission=entry["permissao"], model=entry["modelo"], effort=entry["esforco"],
+                    extra_args=extra, **common)  # fmt: skip
+        try:
+            return manager.create(kind, entry["cwd"], account_id=entry["account"], **args)
+        except UnknownAccount:
+            return manager.create(kind, entry["cwd"], **args)  # a conta saiu: volta na conta ativa
+
+    async def reopen_saved(entries: list[dict]) -> dict:
+        """Reabre o que foi guardado, na ordem das abas. Cada falha fica no resumo e não segura as outras."""
+        opened: list[dict] = []
+        failed: list[dict] = []
+        taken = {s.conversa for s in manager.sessions.values() if s.conversa}
+        for entry in entries:
+            label = entry["title"] or entry["kind"]
+            if not os.path.isdir(os.path.expanduser(entry["cwd"])):
+                failed.append({"id": entry["id"], "titulo": label, "erro": f"a pasta não existe mais: {entry['cwd']}"})
+                continue
+            resume = entry["resume"]
+            if entry.get("sem_resume") and entry["kind"] in ("claude", "codex"):
+                resume = await asyncio.to_thread(resume_from_hints, entry, taken)
+            if resume and not RESUME_RE.match(resume):
+                resume = None
+            if resume:
+                taken.add(resume)
+            try:
+                session = reopen_entry(entry, resume)
+            except (LaunchError, UnknownKind, ExecutableNotFound, AgentError, OSError, ValueError) as exc:
+                failed.append({"id": entry["id"], "titulo": label, "erro": str(exc)})
+                continue
+            como = "shell" if entry["kind"] == "shell" else ("conversa" if resume else "nova")
+            interrompida = bool(entry["trabalhando"]) and entry["kind"] != "shell"
+            session.reaberta = "interrompida" if interrompida else como
+            opened.append({"id": session.id, "antes": entry["id"], "titulo": session.title, "kind": session.kind, "cwd": session.cwd,
+                           "como": como, "interrompida": interrompida})  # fmt: skip
+        result = reabrir.report(opened, failed)
+        warn_reopened(result)
+        return result
+
+    def warn_reopened(result: dict) -> None:
+        """Avisa o Pedro da conversa que perdeu o turno do meio e do que não voltou. O aviso sai
+        pelo núcleo: ao reiniciar, a janela ainda não está ligada ao núcleo novo."""
+        notices = manager.prefs.get()["avisos"]
+        if notices["silencio"]:
+            return
+        lost, failed = result["interrompidas"], result["falhas"]
+        if len(lost) == 1:
+            item = lost[0]
+            origin = avisos.origem(item["cwd"], projects.list(), settings.worktrees)
+            notice = avisos.aviso_reaberta(item["titulo"], origin)
+            mac_notify(notice["titulo"], notice["texto"], notices["som"], f"sessao:{item['id']}", item["id"], notice["subtitulo"])
+        elif lost:
+            notice = avisos.aviso_reabertas([item["titulo"] for item in lost])
+            mac_notify(notice["titulo"], notice["texto"], notices["som"], f"sessao:{lost[0]['id']}", "reabrir", notice["subtitulo"])
+        if failed:
+            notice = avisos.aviso_nao_reabertas([item["titulo"] for item in failed])
+            mac_notify(notice["titulo"], notice["texto"], notices["som"], "", "reabrir", notice["subtitulo"])
+
+    async def restore_saved() -> None:
+        """Ao subir: reabre o que o núcleo anterior guardou antes de reiniciar (se guardou)."""
+        entries = reabrir.take(settings.home)
+        if not entries:
+            return
+        try:
+            result = await reopen_saved(entries)
+        except Exception as exc:  # noqa: BLE001 - reabrir nunca impede o núcleo de subir
+            print(f"metis: não consegui reabrir as conversas: {exc}", flush=True)
+            return
+        print(f"metis: {result['reabertas']} sessão(ões) reaberta(s) depois de reiniciar"
+              f" ({result['conversas']} conversa(s), {result['novas']} do zero, {result['shells']} shell(s);"
+              f" {len(result['interrompidas'])} no meio de um turno, {len(result['falhas'])} falha(s))", flush=True)  # fmt: skip
+
+    @app.post("/sistema/reabrir/guardar", dependencies=[Depends(require_token)])
+    async def reopen_store() -> dict:
+        """A2: guarda as sessões abertas para o próximo núcleo reabrir (pedido logo antes de reiniciar)."""
+        entries = []
+        for session in sorted(manager.sessions.values(), key=lambda s: s.created_at):
+            if session.status == "exited" or not session.pty.alive:
+                continue
+            resume = await conversation_id(session) if session.kind in ("claude", "codex") else None
+            entries.append(reabrir.entry(session, resume))
+        reabrir.save(settings.home, entries)
+        return {
+            "guardadas": len(entries),
+            "conversas": sum(1 for e in entries if e["resume"]),
+            "trabalhando": [e["title"] for e in entries if e["trabalhando"]],
+        }
+
+    @app.post("/sistema/reabrir", dependencies=[Depends(require_token)])
+    async def reopen_now(body: ReopenBody) -> dict:
+        """A2: reabre a lista que a janela trouxe de um núcleo de antes desta versão."""
+        return await reopen_saved(reabrir.ordered(body.sessoes))
 
     @app.get("/sessions/{session_id}/modelos", dependencies=[Depends(require_token)])
     def session_models(session_id: str) -> dict:

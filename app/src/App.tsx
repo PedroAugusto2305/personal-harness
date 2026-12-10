@@ -42,7 +42,7 @@ interface ArtifactOpen {
 import { ARTIFACT_RELOAD, ArtifactView } from "./components/ArtifactView";
 import { agentAction, agentJs, browser, describePick, normalizeUrl, onBrowserEvent, openExternal, STUDY_WEB_LABEL, type BrowserState, type DesignPick, type ForwardedKey } from "./lib/browser";
 import { applyAppearance, applyTheme, BUILTIN_THEMES, customOf, loadAppearance, nextZoom, saveAppearance, setCustomThemes, themeKey, themeLabel, type Appearance } from "./lib/appearance";
-import { appExecutable, CoreError, inTauri, onNativeNoticeClick, takePendingNotice, type NewSessionOptions } from "./lib/core";
+import { appExecutable, CoreError, inTauri, onNativeNoticeClick, restartingCore, takePendingNotice, type NewSessionOptions } from "./lib/core";
 import { KIND_LABEL, STATUS_COLOR, fold, movedKeys, movedPath, shortPath } from "./lib/format";
 import { tipoOf } from "./lib/agentType";
 import type { Notice } from "./lib/inbox";
@@ -433,8 +433,9 @@ export default function App() {
   // Aba fechada sai da divisão de todas as worktrees: o painel dela some (a vizinha cresce);
   // o último painel fica, com a aba mais nova da worktree ou vazio. Só depois de o núcleo
   // mandar a lista: antes disso, aba que falta não é aba fechada.
+  // A2: reiniciando o núcleo, as sessões fecham e voltam com o mesmo id: a divisão fica como está.
   useEffect(() => {
-    if (!harness.hydrated) return;
+    if (!harness.hydrated || restartingCore()) return;
     const keys = new Set(tabKeys);
     const exists = (k: string) => keys.has(k) || keepTabs.current.has(k);
     setLayouts((all) => {

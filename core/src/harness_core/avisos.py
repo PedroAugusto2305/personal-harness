@@ -123,3 +123,25 @@ def aviso_lancamento(state: dict) -> dict | None:
     if estado == "erro":
         return aviso("Lançamento da MÊTIS parou", where, state.get("erro") or "Veja o registro em Ajustes → Sobre.")
     return None
+
+
+def aviso_reaberta(quem: str, origin: str) -> dict:
+    """A2: a conversa voltou depois de reiniciar o núcleo, mas o turno que estava no meio se perdeu."""
+    quem = (quem or "").strip() or "O agente"
+    return aviso(f"{quem} perdeu o turno do meio", origin or "Núcleo reiniciado",
+                 "O núcleo reiniciou com ele trabalhando. A conversa voltou até o que ele gravou: confira e peça para continuar.")
+
+
+def aviso_reabertas(quem: list[str]) -> dict:
+    """A2: mais de uma conversa voltou sem o turno que estava no meio."""
+    nomes = ", ".join(n for n in quem if n) or "os agentes"
+    return aviso(f"{len(quem)} agentes perderam o turno do meio", "Núcleo reiniciado",
+                 f"{nomes}: as conversas voltaram até o que eles gravaram. Confira e peça para continuar.")
+
+
+def aviso_nao_reabertas(quem: list[str]) -> dict:
+    """A2: sessões que não voltaram depois de reiniciar (pasta apagada, CLI fora do PATH)."""
+    nomes = ", ".join(n for n in quem if n) or "algumas sessões"
+    um = len(quem) == 1
+    return aviso(f"{len(quem)} {'sessão não voltou' if um else 'sessões não voltaram'}", "Núcleo reiniciado",
+                 f"{nomes}: veja o motivo no nucleo.log. A conversa continua no Histórico.")

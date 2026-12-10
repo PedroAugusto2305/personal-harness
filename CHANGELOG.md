@@ -2,7 +2,11 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## v1.17.0 · lançar a versão nova sem passos à mão
+## v1.17.0 · lançar a versão nova sem passos à mão e as conversas de volta depois de reiniciar o núcleo
+
+A 1.17.0 junta tarefas do kanban feitas em paralelo no lote a0138050, cada uma na sua worktree, num lançamento só.
+
+### Lançar a versão nova sem passos à mão (A1)
 
 Tarefa do kanban (c43ec0ce, alta; A1 da trilha de atualização em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md), seção 10.3, itens 1 e 2): do lote terminado até a versão nova, tudo era à mão (subir o main, tag, push às vezes bloqueado), e a cópia instalada procurava a versão nova na pasta de onde o instalador rodou, o que quebrou quando uma worktree foi apagada.
 
@@ -21,6 +25,21 @@ Tarefa do kanban (c43ec0ce, alta; A1 da trilha de atualização em [`docs/MIGRAC
 - **A instalação e o `metis atualizar` de hoje** seguem iguais; só o repositório de onde vêm passou a ser sempre o principal.
 - **Teste que dependia do terminal:** `test_harness_command_works_inside_app_terminals` falhava quando a suíte rodava de dentro de um terminal da MÊTIS (o `metis` de verdade vinha antes no PATH); agora tira do PATH os outros `metis`, e o lançamento roda os testes sem as variáveis da sessão.
 - **Testes:** `core/tests/test_v1170_lancar.py` (lançar à mão, de uma worktree, main vermelho, push bloqueado e publicar, versão subida pela tarefa, só docs, GitHub à frente e divergente, um por vez, CLI num terminal de agente, rotas e sino, fim do lote, instalador numa worktree apagada e cópia antiga consertada) e `npm run test:lancamento`.
+
+### As conversas dos agentes voltam depois de reiniciar o núcleo (A2)
+
+Tarefa do kanban (90117716, alta, A2 da trilha de atualização em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md), seção 10.3, item 7): reiniciar o núcleo fechava todos os terminais e agentes, porque o núcleo é dono dos PTYs. Paliativo até o guardião dos terminais (A5).
+
+- **Antes de reiniciar**, a janela pede ao núcleo para guardar o que está aberto (`POST /sistema/reabrir/guardar`): cada sessão viva com pasta, conta, agente, etiqueta, modelo, força, modo de permissão, tamanho do terminal e a conversa (o id da statusline do Claude, o rollout do Codex). Vai para `<HARNESS_HOME>/reabrir.json`.
+- **Ao subir**, o núcleo novo lê esse arquivo (vale 10 minutos e uma vez só), apaga e reabre tudo antes de aceitar a primeira conexão:
+  - Claude e Codex com `--resume` / `codex resume` da mesma conversa (o histórico volta na tela); sem conversa no disco, abrem do zero no mesmo lugar; o Codex reabre sem o aviso de atualização;
+  - shells vazios na mesma pasta (agente de CLI "outra" roda a CLI de novo);
+  - **com o mesmo id de sessão**, então cada uma volta à mesma aba (mesma ordem) e ao mesmo painel da divisão, que a janela guarda pelo id. Enquanto o núcleo velho fecha as sessões, a janela não tira os painéis da divisão.
+- **Turno no meio:** se perde (o processo morreu com o núcleo). A conversa volta parada no que a CLI gravou e nada é reenviado sozinho, para não repetir metade de uma ação (um commit, uma mensagem). O Pedro recebe o aviso "Hermes perdeu o turno do meio" (ou "n agentes perderam…"), com clique na sessão. A sessão traz `reaberta`: `conversa`, `nova`, `shell` ou `interrompida`.
+- **O que não volta** (pasta apagada, CLI fora do PATH) vira o aviso "n sessões não voltaram", com o motivo no `nucleo.log`; a conversa continua no Histórico. Conta que sumiu: volta na conta ativa. Sessão que já tinha saído não volta.
+- **Núcleo de antes desta versão** (o caso de instalar esta versão e reiniciar o núcleo velho pela faixa): ele não sabe guardar, então a janela leva a lista dele (`GET /sessions`) ao núcleo novo (`POST /sistema/reabrir`), que acha a conversa pela statusline (Claude) ou pela pasta e hora (Codex).
+- **Desligar não guarda:** Desligar a MÊTIS e `metis desligar` continuam fechando tudo de vez; na próxima abertura ela começa sem terminais. Trocar de perfil também.
+- **Testes:** `core/tests/test_a2_reabrir.py` (3 conversas, uma no meio de um turno, e um shell entre dois núcleos; conversa sem histórico; pasta apagada; arquivo velho ou estragado; lista de núcleo velho). Prova real com o Claude e o Codex de verdade num núcleo à parte: o histórico voltou na tela reaberta.
 
 ## v1.16.0 · avisos do Mac claros, com a sessão de origem
 

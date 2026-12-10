@@ -387,6 +387,7 @@ A lista de funções de cada tela está em [`INTERFACE.md`](INTERFACE.md) (seç�
 | Versão | Data | O que mudou | Parte no núcleo (pronta para os dois) | Parte de tela (falta no Swift) | Situação no Swift |
 |---|---|---|---|---|---|
 | v1.17.0 | 2026-12-09 | **A1:** lançar sem passos à mão (`metis lancar`, chamado sozinho no fim do lote do repositório da MÊTIS) e repositório fixo | Tudo: `lancar.py` (main verde e por fast-forward, versão pelo SemVer, CHANGELOG, tag, push), rotas `/sistema/lancamento*` e evento `lancamento`, `on_land` do lote, `updates.find_repo` e o `instalar.sh` no repositório principal | O aviso com botão **Publicar vX** no sino (aviso com ação, `releaseNotice` em `app/src/lib/lancamento.ts`) | falta |
+| v1.17.0 | 2026-12-10 | **A2:** conversas dos agentes voltam depois de reiniciar o núcleo (`--resume`, mesmo id, mesma pasta, aba e painel; shells vazios; turno do meio perdido com aviso) | Tudo: `reabrir.py`, `POST /sistema/reabrir/guardar` (antes de reiniciar), reabertura ao subir, `POST /sistema/reabrir` (lista de núcleo velho), `reaberta` na sessão | O reinício pede para guardar antes de trocar o núcleo e não tira painel da divisão enquanto as sessões fecham e voltam (`restartCore`); texto da faixa de versão | falta |
 
 ---
 
@@ -445,7 +446,7 @@ flowchart LR
 5. **Tela de carregamento com as novidades.** Na hora de aplicar, uma tela cobre a janela com o passo atual (trocando o app, reiniciando o núcleo, religando os terminais) e **"O que há de novo"**: as entradas do `CHANGELOG.md` entre a versão em uso e a nova, já em português do jeito que o changelog é escrito. A tela some sozinha quando a MÊTIS nova está de pé.
 6. **A janela se troca sozinha.** Um ajudante espera a MÊTIS fechar, troca o `MÊTIS.app`, abre de novo e passa à janela nova que deve mostrar a tela das novidades. Sem ⌘Q.
 7. **Terminais vivos ao reiniciar o núcleo:**
-   - **Paliativo, primeiro:** ao reiniciar, o núcleo reabre as conversas do Claude e do Codex que estavam abertas, cada uma com `--resume` na mesma pasta, aba e lugar da divisão (a MÊTIS já sabe retomar uma sessão). Perde-se só o turno que estivesse no meio, e o gatilho do item 4 já evita isso. Terminais de shell comum voltam vazios na mesma pasta.
+   - **Paliativo, primeiro (A2, feito em 2026-12-10, `core/src/harness_core/reabrir.py`):** ao reiniciar, o núcleo reabre as conversas do Claude e do Codex que estavam abertas, cada uma com `--resume` na mesma pasta, aba e lugar da divisão (a MÊTIS já sabe retomar uma sessão). Perde-se só o turno que estivesse no meio, e o gatilho do item 4 já evita isso. Terminais de shell comum voltam vazios na mesma pasta.
    - **Definitivo: o guardião dos terminais.** Um processo pequeno, separado do núcleo, que só segura os PTYs (abre, guarda o backlog, repassa entrada e saída) e fala com o núcleo por um socket local. O núcleo pode reiniciar quantas vezes quiser e se liga de novo aos terminais vivos. O guardião quase nunca muda: o protocolo dele tem versão, e ele só é trocado quando nenhum terminal está aberto (ou no próximo login).
 8. **Voltar.** Se o núcleo novo não responder em alguns segundos depois de aplicar, a MÊTIS volta sozinha para a cópia anterior e avisa. Voltar de propósito continua sendo um clique em Ajustes → Sobre (as duas cópias mais novas ficam guardadas).
 9. **A MÊTIS de desenvolvimento não muda:** continua rodando do repositório, em `~/.harness-dev`, sem se atualizar sozinha.
@@ -457,7 +458,7 @@ Pela prioridade do Pedro (passos manuais e terminais), nesta ordem:
 | # | Item | Onde mora | Esforço | Depende de |
 |---|---|---|---|---|
 | A1 | Lançar sem mão + repositório fixo (itens 1 e 2) · **feito na v1.17.0** | Núcleo e `metis` | 1 a 1,5 dia | — |
-| A2 | Conversas reabertas com `--resume` depois de reiniciar (item 7, paliativo) | Núcleo | 0,5 a 1 dia | — |
+| A2 | Conversas reabertas com `--resume` depois de reiniciar (item 7, paliativo) · **feito na v1.17.0** | Núcleo | 0,5 a 1 dia | — |
 | A3 | Preparar em segundo plano com teste rápido (item 3) | Núcleo e `instalar.sh` | 1 a 2 dias | A1 |
 | A4 | Aplicar sozinha, tela de carregamento com novidades, troca da janela e volta automática (itens 4, 5, 6 e 8) | Núcleo, casca e tela (a tela registrada em 9.2 como "falta no Swift") | 1,5 a 2,5 dias | A2, A3 |
 | A5 | Guardião dos terminais (item 7, definitivo) | Processo novo, no pacote do núcleo | 3 a 5 dias | — |
