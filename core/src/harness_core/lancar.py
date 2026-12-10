@@ -572,6 +572,54 @@ def publish(home: Path, on_step: Step | None = None) -> dict:
     return state
 
 
+def recover(home: Path) -> dict | None:
+    """O núcleo reiniciou (ou caiu) no meio de um lançamento: fecha o que ficou preso em "lancando".
+
+    Junção da A1 com a A2 (lote a0138050): o lançamento do fim do lote roda numa thread do núcleo
+    (a suíte leva minutos) e a A2 fez do reinício do núcleo uma coisa de rotina. A thread morre com
+    o núcleo velho; sem isto o estado ficaria em "lancando" para sempre, sem aviso, e a worktree
+    temporária ficaria largada. O núcleo novo chama ao subir:
+    - com a tag já criada, a versão está pronta: vira "publicar" (o botão Publicar vX faz o push;
+      se ele já tinha ido, o push só confirma);
+    - antes da tag, vira "erro" com o passo onde parou, para rodar `metis lancar` de novo.
+    None quando não há o que fechar (nenhum preso, ou um `metis lancar` de verdade rodando)."""
+    state = read_state(home)
+    if state.get("estado") != "lancando" or running(home):
+        return None
+    logs = home / LOG_DIR
+    repo = main_repo(state.get("repo") or "")
+    for leftover in sorted(logs.glob("lancar-*")) if logs.is_dir() else []:
+        if not leftover.is_dir():
+            continue
+        if repo is not None:
+            git(repo, "worktree", "remove", "--force", str(leftover), check=False)
+        shutil.rmtree(leftover, ignore_errors=True)
+    if repo is not None:
+        git(repo, "worktree", "prune", check=False)
+    versao = state.get("versao") or ""
+    passo = state.get("passo") or "começando"
+    tagged = bool(repo is not None and versao and _ok(repo, "rev-parse", "--verify", "--quiet", f"refs/tags/{versao}"))
+    if tagged:
+        commit = git(repo, "rev-list", "-n", "1", versao, check=False)
+        state.update(estado="publicar", commit=state.get("commit") or commit, fim=time.time(), passo=f"{versao} pronta: falta publicar",
+                     push_erro="o núcleo da MÊTIS reiniciou antes de confirmar o push: aperte Publicar no sino ou rode `metis lancar --publicar`")  # fmt: skip
+    else:
+        state.update(estado="erro", fim=time.time(), passo="parou",
+                     erro=f"o núcleo da MÊTIS reiniciou no meio do lançamento{f' da {versao}' if versao else ''} ({passo}). Rode `metis lancar` de novo.")  # fmt: skip
+    current = logs / "atual.log"
+    if current.exists():
+        final = logs / f"{versao or 'sem-versao'}.log"
+        try:
+            with current.open("a", encoding="utf-8") as handle:
+                handle.write(f"· o núcleo reiniciou no meio do lançamento; fechado como {state['estado']}\n")
+            os.replace(current, final)
+            state["log"] = str(final)
+        except OSError:
+            pass
+    _write_state(home, state)
+    return state
+
+
 def is_metis_repo(path: str | Path | None, metis_repo: str | Path | None) -> bool:
     """O repositório de `path` é o da MÊTIS (o fim de lote só lança a MÊTIS, não outros projetos)?"""
     a, b = main_repo(path), main_repo(metis_repo)

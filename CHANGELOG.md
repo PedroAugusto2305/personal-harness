@@ -41,6 +41,11 @@ Tarefa do kanban (90117716, alta, A2 da trilha de atualização em [`docs/MIGRAC
 - **Desligar não guarda:** Desligar a MÊTIS e `metis desligar` continuam fechando tudo de vez; na próxima abertura ela começa sem terminais. Trocar de perfil também.
 - **Testes:** `core/tests/test_a2_reabrir.py` (3 conversas, uma no meio de um turno, e um shell entre dois núcleos; conversa sem histórico; pasta apagada; arquivo velho ou estragado; lista de núcleo velho). Prova real com o Claude e o Codex de verdade num núcleo à parte: o histórico voltou na tela reaberta.
 
+### Na junção das duas (integração do lote)
+
+- **Reiniciar no meio de um lançamento:** o lançamento do fim do lote roda numa thread do núcleo (a suíte leva minutos) e a A2 fez do reinício do núcleo uma coisa de rotina. Reiniciar no meio matava o lançamento em silêncio: o estado ficava em "lancando" para sempre e a worktree temporária ficava largada. Agora o núcleo novo, na mesma subida em que reabre as conversas, fecha o que ficou preso (`lancar.recover`): antes da tag vira **erro** com o passo onde parou ("rode `metis lancar` de novo"); com a tag já criada vira **Publicar vX** no sino. Limpa a worktree temporária e avisa pelo Mac. Um `metis lancar` de verdade rodando num terminal de fora (com a trava) não é tocado.
+- **Testes:** `core/tests/test_lote_a0138050_juncao.py`.
+
 ## v1.16.0 · avisos do Mac claros, com a sessão de origem
 
 Tarefa do kanban (5d92f20c, urgente): os avisos da MÊTIS no Mac saíam sem o ícone dela, com mensagem pouco clara e sem dizer qual sessão avisou. Referência: os avisos do Orca (título com o agente e o que houve, a sessão de origem e a última fala no corpo).

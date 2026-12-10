@@ -1137,6 +1137,8 @@ def create_app(
         # A2: as conversas que o núcleo anterior guardou antes de reiniciar voltam antes de a janela
         # pedir a lista (assim a divisão dela não perde o painel de quem ainda não voltou).
         await restore_saved()
+        # Lote a0138050 (A1 × A2): o lançamento que o núcleo anterior rodava morreu com ele.
+        await asyncio.to_thread(recover_launch)
         engine.bind(asyncio.get_running_loop())  # eventos de outras threads disparam automações neste loop
         app.state.auto.bind(asyncio.get_running_loop())  # v0.9.9: a fila Auto do kanban roda neste loop
         app.state.lotes.bind(asyncio.get_running_loop())  # v1.9.0: os lotes da coluna Auto também
@@ -1302,6 +1304,19 @@ def create_app(
         """O `metis lancar` rodado num terminal terminou: a janela e o sino ficam sabendo."""
         state = lancar.read_state(settings.home)
         if state:
+            launch_announce(state)
+
+    def recover_launch() -> None:
+        """Ao subir (lote a0138050, A1 × A2): o lançamento que estava rodando no núcleo anterior
+        morreu com ele no reinício. Fecha o estado preso e avisa; a janela ainda não está ligada ao
+        núcleo novo, então o aviso sai pelo Mac (e o "Publicar vX" o sino pega ao abrir)."""
+        try:
+            state = lancar.recover(settings.home)
+        except Exception as exc:  # noqa: BLE001 - fechar o lançamento nunca impede o núcleo de subir
+            print(f"metis: não consegui fechar o lançamento interrompido: {exc}", flush=True)
+            return
+        if state:
+            print(f"metis: lançamento interrompido pelo reinício fechado como {state['estado']}", flush=True)
             launch_announce(state)
 
     def lote_landed(lote) -> bool:
