@@ -274,7 +274,7 @@ flowchart LR
 
 Se 1, 4 ou 5 falharem, a recomendação muda para a opção D (seção 4.1).
 
-**Resultado da F0 (2026-12-10, relatório em [`F0-PROVA-SWIFT.md`](F0-PROVA-SWIFT.md)):** passaram 1, 2, 3, 4 e 6; o 5 está montado e funcionando, mas **falta o OK do Pedro**. Recomendação: seguir para a F1 quando o 5 for aprovado.
+**Resultado da F0 (2026-12-10, relatório em [`F0-PROVA-SWIFT.md`](F0-PROVA-SWIFT.md)):** passaram os seis; o 5 (o jeito de revisar) foi aprovado pelo Pedro no mesmo dia. **Recomendação: seguir para a F1** (lote 2 da seção 11).
 
 | # | Dado |
 |---|---|
@@ -282,7 +282,7 @@ Se 1, 4 ou 5 falharem, a recomendação muda para a opção D (seção 4.1).
 | 2 | 8 MB de saída: 0,14 s com Metal (CPU 0,27 s) contra 1,08 s do xterm.js no WebKit (CPU cerca de 2,4 s) |
 | 3 | Mudança numa tela: 2,4 a 3,2 s em debug; do zero: 62 s; sem Rust |
 | 4 | Tela de Recursos pronta em poucas voltas, conferida por foto e sem abrir o Xcode |
-| 5 | Foto da própria janela pelo app (`--foto`, sem permissão do Mac) + app de desenvolvimento em `~/Applications` |
+| 5 | Foto da própria janela pelo app (`--foto`, sem permissão do Mac) + app de desenvolvimento em `~/Applications`. Aprovado pelo Pedro em 2026-12-10 |
 | 6 | Recursos: 57 MB e cerca de 1% de CPU parado no Swift, contra cerca de 485 MB e 8% no React com WebKit |
 
 ### 6.2 O custo do paralelo
@@ -352,7 +352,7 @@ Cada atualização que entra na MÊTIS atual antes do corte tem uma parte no nú
 
 Já respondidas em 2026-12-09: a estratégia (duas MÊTIS em paralelo, seção 4) e a atualização (aplicar com os agentes parados ou na abertura, build no Mac, GitHub no radar, seção 10). Faltam:
 
-1. **Revisão:** aceita trocar a revisão pelo Chrome por foto da tela tirada pelo agente e pelo app de desenvolvimento aberto ao lado? Sem isso, a recomendação muda.
+1. ~~**Revisão:** aceita trocar a revisão pelo Chrome por foto da tela tirada pelo agente e pelo app de desenvolvimento aberto ao lado?~~ Aprovado em 2026-12-10 para as telas nativas.
 2. **Corte:** Terminais, navegador, Kanban e Início cobertos (fim da F3) é o momento certo para a MÊTIS atual passar a receber só correções, ou outro conjunto de telas?
 3. **Núcleo:** "100% Apple" é o objetivo mesmo com o núcleo em Python como motor sem tela, ou o núcleo em Swift é condição? (Muda o custo de 3–5,5 para 4,5–8,5 meses.)
 4. **Ilhas web:** aceita que Monaco, editor de nota, Mermaid e a conversa (no começo) continuem como WebKit dentro da tela nativa?

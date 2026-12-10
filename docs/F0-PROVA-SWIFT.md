@@ -4,7 +4,7 @@ Tarefa 8c3daaa6, 2026-12-09 e 2026-12-10. Plano em [`MIGRACAO-SWIFT.md`](MIGRACA
 
 ## Veredito
 
-**Recomendação: seguir para a F1**, com uma condição: o Pedro precisa aprovar o novo jeito de revisar (critério 5). Esse é o único critério eliminatório que ainda está aberto, e só ele pode decidir isso. Se ele recusar, a recomendação muda para a opção D.
+**Recomendação: seguir para a F1.** Os seis critérios passaram; o critério 5, o jeito de revisar, foi aprovado pelo Pedro em 2026-12-10.
 
 | # | Critério (6.1) | Resultado | Situação |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Tarefa 8c3daaa6, 2026-12-09 e 2026-12-10. Plano em [`MIGRACAO-SWIFT.md`](MIGRACA
 | 2 | Velocidade do terminal | Saída de 8 MB: 0,14 s com Metal (0,46 a 0,75 s no desenho comum) contra 1,08 s do xterm.js. CPU de 0,27 a 0,58 s contra cerca de 2,4 s | ✅ passa com folga |
 | 3 | Build | Incremental de uma tela em 2,4 a 3,2 s (meta: até ~30 s). Do zero: 62 s em debug e cerca de 135 s em release. Não precisa de Rust | ✅ passa com folga |
 | 4 | Agente produtivo em SwiftUI | A tela de Recursos ficou pronta em poucas voltas, conferida por foto e com dados reais. Foram 3 erros de compilação no total. Ninguém abriu o Xcode | ✅ passa |
-| 5 | Revisão do Pedro | Proposta montada e funcionando: foto tirada pelo próprio app, sem pedir permissão ao Mac, mais o app de desenvolvimento instalado ao lado | ⏳ **falta o OK do Pedro** |
+| 5 | Revisão do Pedro | Foto tirada pelo próprio app, sem pedir permissão ao Mac, mais o app de desenvolvimento instalado ao lado | ✅ aprovado pelo Pedro em 2026-12-10 |
 | 6 | Memória e CPU da tela de teste | Recursos: Swift com 57 a 58 MB e 0,9 a 2% de CPU parado; React no WebKit com cerca de 485 MB e 8% | ✅ ganho real, de cerca de 8x |
 
 ## Como foi medido
@@ -93,7 +93,7 @@ O `.app` é montado pelo `mac/scripts/montar.sh` (SwiftPM, `Info.plist` próprio
 - Houve **3 erros de compilação** no caminho: a API do SwiftTerm 1.99, que mudou (sem `getTerminal`); a concorrência estrita do Swift 6; e a captura de uma variável num `main.swift`. Cada um levou uma volta.
 - Ninguém abriu o Xcode. A janela foi conferida por foto tirada pelo próprio app.
 
-## 5. Revisão do Pedro (proposta, falta o OK)
+## 5. Revisão do Pedro (aprovada em 2026-12-10)
 
 Hoje o Pedro revisa pela tela em 127.0.0.1 no Chrome, o que não serve para uma tela nativa. A proposta:
 
@@ -101,7 +101,7 @@ Hoje o Pedro revisa pela tela em 127.0.0.1 no Chrome, o que não serve para uma 
 2. **O Pedro revisa no app de verdade.** `mac/scripts/montar.sh release --instalar` põe a "MÊTIS nativa" em `~/Applications`, ao lado da MÊTIS atual e com outro identificador. Ela se liga ao mesmo núcleo, então o Pedro abre e usa com os dados reais dele.
 3. **Na tarefa, a entrega traz as fotos** das telas mexidas, para revisar antes de abrir o app.
 
-Se aprovar, este é o jeito padrão a partir da F1. Sem esse OK, a recomendação muda para a opção D.
+O Pedro aprovou em 2026-12-10: este é o jeito padrão de revisar as telas nativas a partir da F1. As telas React da MÊTIS atual continuam sendo revisadas no Chrome em 127.0.0.1.
 
 ## 6. Memória e CPU da tela de teste
 
@@ -140,8 +140,7 @@ Nada mais mudou: os estados dos hooks que estão no arquivo são anteriores, e a
 - A comparação sem janela representa o que se vê: o desenho com janela foi conferido por foto nos três casos.
 
 **Em aberto**
-- O OK do Pedro para o jeito de revisar (critério 5).
 - Testar com dado, na F2: mouse (`vim`, `htop`), clique em link, rolagem até o resultado da busca, o U+200A, e a detecção de menu portada.
 - O tema escolhido na tela React fica no `localStorage` do WebKit, que o Swift não lê. Para os dois apps mostrarem o mesmo tema, a escolha precisa ir para o núcleo (F1).
 
-**Próximo passo:** com o OK do critério 5, lançar o lote 2 da seção 11 do plano (F1 em diante).
+**Próximo passo:** lançar o lote 2 da seção 11 do plano (F1 em diante).
