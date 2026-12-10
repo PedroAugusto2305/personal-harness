@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- F0, critério 2: o xterm.js 6.0.0 com desenho (o mesmo da MÊTIS atual, renderizador DOM, sem
+     WebGL) recebe saida.bin em pedaços de 16 KB, um por volta do laço de eventos, como chegam do
+     WebSocket. Mede o tempo até o último write terminar e o maior engasgo de um relógio de 10 ms.
+     Sirva esta pasta junto com xterm.js, xterm.css e saida.bin; o resultado fica em window.__resultado. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="xterm.css">
+<style>html,body{margin:0;height:100%;background:#1e1f29}#t{position:absolute;inset:10px}</style>
+<script src="xterm.js"></script>
+</head>
+<body>
+<div id="t"></div>
+<script>
+const term = new Terminal({ fontFamily: "SF Mono, Menlo, monospace", fontSize: 13, lineHeight: 1.15, scrollback: 5000,
+  theme: { background: "#1e1f29", foreground: "#f8f8f2" } });
+term.open(document.getElementById("t"));
+// Mesmo tamanho de grade que o FitAddon daria: mede uma célula e divide.
+const cell = term._core._renderService.dimensions.css.cell;
+term.resize(Math.floor((innerWidth - 20) / cell.width), Math.floor((innerHeight - 20) / cell.height));
+window.__resultado = null;
+setTimeout(async () => {
+  const bytes = new Uint8Array(await (await fetch("saida.bin")).arrayBuffer());
+  let maior = 0, ultima = performance.now();
+  const relogio = setInterval(() => { const agora = performance.now(); maior = Math.max(maior, agora - ultima); ultima = agora; }, 10);
+  const inicio = performance.now();
+  let i = 0;
+  // Uma volta do laço de eventos por pedaço, sem o piso de 4 ms do setTimeout encadeado
+  // (as mensagens do WebSocket também chegam como eventos, sem esse piso).
+  const canal = new MessageChannel();
+  canal.port1.onmessage = () => proximo();
+  const proximo = () => {
+    if (i >= bytes.length) {
+      term.write(new Uint8Array(0), () => {
+        const fim = performance.now();
+        setTimeout(() => {
+          clearInterval(relogio);
+          const mb = bytes.length / 1048576, s = (fim - inicio) / 1000;
+          window.__resultado = JSON.stringify({ emulador: "xterm.js-janela", mb: +mb.toFixed(2), segundos: +s.toFixed(3),
+            mb_s: +(mb / s).toFixed(1), maior_engasgo_ms: Math.round(maior), cols: term.cols, rows: term.rows });
+        }, 500);
+      });
+      return;
+    }
+    const fim = Math.min(i + 16384, bytes.length);
+    term.write(bytes.subarray(i, fim));
+    i = fim;
+    canal.port2.postMessage(0);
+  };
+  proximo();
+}, 2000);
+</script>
+</body>
+</html>
