@@ -385,3 +385,13 @@ def test_cli_prepare_shows_the_state(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "v1.1.0 · com erro" in out and "motivo: o build falhou" in out and "registro: /r.log" in out
     assert json.loads(json.dumps(preparar.read_state(tmp_path / "home")))["estado"] == "erro"
+
+
+def test_the_reason_skips_the_npm_log_pointer():
+    npm = ["npm error code EJSONPARSE", "npm error JSON.parse Invalid package-lock.json", "npm error", "npm error Usage: npm ci",
+           "npm error A complete log of this run can be found in: /x/debug-0.log"]  # fmt: skip
+    assert preparar.reason(npm) == "npm error code EJSONPARSE · npm error JSON.parse Invalid package-lock.json"
+    cargo = ["Compiling harness v1.0.0", "error[E0425]: cannot find value `x` in this scope", "error: could not compile `harness`"]
+    assert preparar.reason(cargo).startswith("error[E0425]: cannot find value")
+    assert preparar.reason(["· app (tauri build)", "compilando", "tudo certo"]) == "tudo certo"
+    assert preparar.reason([]) == ""

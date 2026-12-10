@@ -418,15 +418,16 @@ def prepare(
             watchdog.daemon = True
             watchdog.start()
             assert proc.stdout is not None
-            last = ""
+            tail: list[str] = []
             try:
                 for line in proc.stdout:
                     clean = ANSI.sub("", line).rstrip()
                     log(clean)
-                    if clean:
-                        last = clean
                     if clean.startswith("· "):
+                        tail = []  # o motivo do erro é o que veio depois do último passo
                         step(clean[2:])
+                    elif clean and len(tail) < 400:
+                        tail.append(clean)
                 code = proc.wait()
             finally:
                 watchdog.cancel()
@@ -440,7 +441,7 @@ def prepare(
                     state_path(home).unlink(missing_ok=True)
                 return None
             if code != 0:
-                raise PrepError(f"a montagem da {tag} falhou ({state['passo']}): {last[:200] or f'saída {code}'}")
+                raise PrepError(f"a montagem da {tag} falhou ({state['passo']}): {reason(tail)[:200] or f'saída {code}'}")
             commit = _git(copy, "rev-parse", "HEAD")
             app = copy / READY_DIR / APP_NAME
             if not app.is_dir() or not commit:
@@ -462,6 +463,20 @@ def prepare(
             return state
         finally:
             log_file.close()
+
+
+#: Linhas que não dizem o que deu errado (o npm termina apontando o log dele).
+_NOISE = re.compile(r"complete log of this run|^npm (error|ERR!) *$|^error: *$|^metis: ", re.I)
+_FAILURE = re.compile(r"\b(error|erro|err!|failed|falhou|fatal)\b", re.I)
+
+
+def reason(lines: list[str]) -> str:
+    """Por que a montagem parou, das linhas depois do último passo: as duas primeiras com cara de
+    erro (o npm e o cargo dizem a causa primeiro e o resumo depois), sem o ruído do npm; sem
+    nenhuma, a última linha que não seja ruído."""
+    useful = [line for line in lines if not _NOISE.search(line)]
+    failures = [line for line in useful if _FAILURE.search(line)]
+    return " · ".join(failures[:2]) if failures else (useful or lines or [""])[-1]
 
 
 def due(home: Path, info: dict) -> str | None:
