@@ -8,10 +8,17 @@ para a versão nova quando o Pedro o reinicia (a janela nova oferece).
 
 A MÊTIS de desenvolvimento (`scripts/dev.sh`) não é instalada: roda do repositório, com os
 dados em ~/.harness-dev, e não se atualiza sozinha.
+
+**Repositório fixo (v1.17.0, tarefa c43ec0ce):** a versão nova é procurada só no repositório
+principal (o `git rev-parse --git-common-dir`), nunca na worktree de onde o instalador rodou. O
+caminho fica em `<home>/repositorio` (o `instalar.sh` grava) e a origem da cópia instalada é
+apontada para ele. Uma cópia antiga cuja origem é uma worktree apagada se acha de novo pelos
+projetos da MÊTIS (o repositório com o mesmo primeiro commit).
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shlex
 import subprocess
@@ -22,6 +29,8 @@ from . import __version__
 TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # core/src/harness_core/updates.py → core/
 CORE_DIR = Path(__file__).resolve().parents[2]
+#: Onde a MÊTIS guarda o caminho do repositório principal (dentro da pasta de dados).
+REPO_FILE = "repositorio"
 
 
 def version_key(tag: str) -> tuple[int, int, int] | None:
@@ -38,15 +47,71 @@ def git(cwd: str | Path, *args: str, timeout: float = 20) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
+def main_repo(path: str | Path | None) -> Path | None:
+    """O repositório principal de uma pasta (a pasta dele mesmo, numa worktree), ou None."""
+    if not path or not Path(path).is_dir():
+        return None
+    out = git(path, "rev-parse", "--path-format=absolute", "--git-common-dir", timeout=10)
+    if not out:
+        return None
+    common = Path(out).resolve()
+    # Num clone normal o comum é `<repo>/.git`; num repositório sem pasta de trabalho, ele mesmo.
+    return common.parent if common.name == ".git" else common
+
+
+def _root_commit(path: str | Path) -> str:
+    return ((git(path, "rev-list", "--max-parents=0", "HEAD", timeout=10) or "").split() or [""])[0]
+
+
+def remember_repo(home: Path, repo: str | Path, copy: Path | None = None) -> None:
+    """Guarda o repositório principal e, numa cópia instalada, aponta a origem dela para ele."""
+    try:
+        target = home / REPO_FILE
+        if not target.exists() or target.read_text(encoding="utf-8").strip() != str(repo):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(f"{repo}\n", encoding="utf-8")
+    except OSError:
+        pass
+    if copy is not None and git(copy, "remote", "get-url", "origin") != str(repo):
+        git(copy, "remote", "set-url", "origin", str(repo))
+
+
+def find_repo(home: Path, copy: Path) -> Path | None:
+    """O repositório principal de uma cópia instalada: o guardado, o da origem dela (levado ao
+    principal) ou, com a origem apagada, o projeto da MÊTIS que tem o mesmo primeiro commit."""
+    try:
+        stored = (home / REPO_FILE).read_text(encoding="utf-8").strip()
+    except OSError:
+        stored = ""
+    found = main_repo(stored)
+    if found is None:
+        found = main_repo(git(copy, "remote", "get-url", "origin"))
+    if found is None:
+        root = _root_commit(copy)
+        try:
+            known = json.loads((home / "projects.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            known = []
+        for item in known if isinstance(known, list) else []:
+            candidate = main_repo(item.get("path") if isinstance(item, dict) else None)
+            if candidate is not None and root and _root_commit(candidate) == root:
+                found = candidate
+                break
+    if found is not None:
+        remember_repo(home, found, copy)
+    return found
+
+
 def install_info(home: Path, core_dir: Path = CORE_DIR) -> dict:
-    """De onde roda este núcleo: uma versão instalada (`<home>/versoes/<tag>/core`) ou um repositório de trabalho."""
+    """De onde roda este núcleo: uma versão instalada (`<home>/versoes/<tag>/core`) ou um repositório de trabalho.
+    `repositorio` é sempre o repositório principal (v1.17.0), nunca uma worktree."""
     root = core_dir.resolve().parent
     installed = root.parent == (home / "versoes").resolve() and version_key(root.name) is not None
     if installed:
-        # A cópia instalada nasce de um clone do repositório de trabalho: a origem dela é ele.
-        repo = git(root, "remote", "get-url", "origin")
+        found = find_repo(home, root)
     else:
-        repo = str(root) if (root / ".git").exists() else None
+        found = main_repo(root) if (root / ".git").exists() else None
+    repo = str(found) if found is not None else None
     return {
         "versao": __version__,
         "instalada": installed,

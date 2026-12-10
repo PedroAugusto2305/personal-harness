@@ -1081,6 +1081,25 @@ export default function App() {
   };
   const closeBell = useCallback(() => setBellOpen(false), []);
 
+  /** v1.17.0: o botão "Publicar vX" do sino: o núcleo faz o push do main e da tag que ficaram prontos. */
+  const runNoticeAction = async (notice: Notice) => {
+    const client = harness.client;
+    if (!client || notice.acao?.tipo !== "publicar") return;
+    const chave = notice.chave ?? `publicar:${notice.acao.versao}`;
+    try {
+      const state = await client.publishRelease();
+      if (state.estado === "publicada") {
+        harness.inbox.settle(chave);
+        setToast(`MÊTIS ${state.versao ?? notice.acao.versao} publicada: o main e a tag estão no GitHub.`);
+      } else setToast(`O push ainda não foi: ${state.push_erro || "tente de novo daqui a pouco"}.`);
+    } catch (cause) {
+      const text = cause instanceof Error ? cause.message : String(cause);
+      // 409: não há mais versão esperando (publicada por `metis lancar --publicar`, ou outro lançamento).
+      if (/não há versão esperando/.test(text)) harness.inbox.settle(chave);
+      setToast(`Não deu para publicar: ${text}`);
+    }
+  };
+
   // v0.9.9: clique num aviso nativo do macOS. O alvo vem no aviso ("sessao:<id>", "aprovacao:<id>",
   // "automacao:<id>"; v1.16.0: "kanban:" do lote da coluna Auto e "versao:" da versão nova); com o
   // aviso no sino, abre como o sino abriria e marca lido.
@@ -2360,6 +2379,7 @@ export default function App() {
           onPick: openNotice,
           onMarkAllRead: harness.inbox.markAllRead,
           onClear: harness.inbox.clear,
+          onAction: runNoticeAction,
         }}
         onPalette={() => setPalette("all")}
         onOpenSession={(id) => {

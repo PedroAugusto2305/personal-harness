@@ -126,7 +126,7 @@ import type {
   SessionContext,
   ChatPage,
   ThemeEntry,
- ConnectorTool, ToolMode, BoardTask, AutoQueueView, AutoItem, AutoSettings, VaultNode, ModelUsageReport } from "../types";
+ ConnectorTool, ToolMode, BoardTask, AutoQueueView, AutoItem, AutoSettings, VaultNode, ModelUsageReport, Lancamento } from "../types";
 
 export interface CoreInfo {
   url: string;
@@ -1416,6 +1416,16 @@ export class CoreClient {
   /** A versão em uso e a nova, se houver; `buscar` traz as tags do GitHub antes (alguns segundos). */
   systemVersion(buscar = false): Promise<VersionInfo> {
     return this.request("GET", `/sistema/versao${buscar ? "?buscar=true" : ""}`);
+  }
+
+  /** v1.17.0: o último lançamento da MÊTIS e se há um rodando agora. */
+  releaseState(): Promise<Lancamento> {
+    return this.request("GET", "/sistema/lancamento");
+  }
+
+  /** v1.17.0: o botão "Publicar vX" do sino: o push do main e da tag que ficaram prontos. */
+  publishRelease(): Promise<Lancamento> {
+    return this.request("POST", "/sistema/lancamento/publicar");
   }
 
   /** Abre um terminal que instala a versão (a mais nova, sem versão) e devolve a sessão dele. */

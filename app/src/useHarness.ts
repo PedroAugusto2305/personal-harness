@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CoreClient, getCoreInfo, type NewSessionOptions } from "./lib/core";
 import { useInbox, type NoticeInput } from "./lib/inbox";
+import { releaseNotice } from "./lib/lancamento";
 import type {
   Accounts,
   AgentEvent,
@@ -18,7 +19,7 @@ import type {
   SessionKind,
   SessionStatus,
   Usage,
-  SavedCommand, AutoQueueView, Lote, MacNoticeText } from "./types";
+  SavedCommand, AutoQueueView, Lote, MacNoticeText, Lancamento } from "./types";
 
 const NO_ACCOUNTS: Accounts = { claude: { active: "padrao", accounts: [] }, codex: { active: "padrao", accounts: [] } };
 
@@ -110,6 +111,8 @@ export function useHarness() {
   const inbox = useInbox(client, prefs);
   const notify = useRef(inbox.push);
   notify.current = inbox.push;
+  const settleNotice = useRef(inbox.settle);
+  settleNotice.current = inbox.settle;
   /** Último estado de cada sessão, fora do React: o evento traz só o estado novo. */
   const seen = useRef<Record<string, Seen>>({});
   /** Aprovações já avisadas (o núcleo pode publicar a mesma de novo). */
@@ -143,6 +146,11 @@ export function useHarness() {
             const core = coreRef;
             void core.lotes().then((view) => !cancelled && setKanbanLotes(view.lotes)).catch(() => undefined);
             void core.autoQueue().then((view) => !cancelled && setKanbanAuto(view)).catch(() => undefined);
+            // v1.17.0: o lançamento que terminou com a janela fechada (ou o "Publicar vX" que ainda espera) vai ao sino.
+            void core
+              .releaseState()
+              .then((state) => !cancelled && applyRelease(state, false))
+              .catch(() => undefined);
           }
           break;
         case "session.created": {
@@ -185,6 +193,9 @@ export function useHarness() {
         }
         case "session.hibernate":
           setSessions((all) => (all[event.id] ? { ...all, [event.id]: { ...all[event.id], hibernando: event.hibernando } } : all));
+          break;
+        case "lancamento":
+          applyRelease(event.lancamento, true);
           break;
         case "atualizacao":
           notify.current({
@@ -360,6 +371,15 @@ export function useHarness() {
         },
       });
     };
+
+    /** v1.17.0: o fim do lançamento no sino. `live`: o evento acabou de chegar (o erro velho, lido ao
+     *  religar, não volta a avisar; o "Publicar vX" que ainda espera, sim). */
+    function applyRelease(state: Lancamento, live: boolean) {
+      if (state.estado === "publicada" && state.versao) settleNotice.current(`publicar:${state.versao}`);
+      if (!live && state.estado !== "publicar") return;
+      const notice = releaseNotice(state);
+      if (notice) notify.current(notice);
+    }
 
     const listen = (core: CoreClient) => {
       if (cancelled) return;

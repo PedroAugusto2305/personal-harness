@@ -38,6 +38,9 @@ também conta como terminado (um arquivo antigo ou mexido à mão) e vira `encer
 `ativo` na vista diz o que a coluna mostra. As tarefas não saem de onde estão (Em teste,
 Concluída…) e o lote terminado fica no histórico (os `KEEP_DONE` últimos), em
 `metis lote historico` e `metis lote ver <id>`.
+
+**Lançar no fim (v1.17.0):** com o main levado adiante, `on_land` é chamado; no repositório da
+MÊTIS, o núcleo roda o `metis lancar` em segundo plano (versão, CHANGELOG, tag e push; `lancar.py`).
 """
 
 from __future__ import annotations
@@ -160,6 +163,7 @@ class LoteManager:
         alive: Callable[[str], bool],
         notify: Callable[[str, str], None],
         publish: Callable[[dict], None],
+        on_land: Callable[["Lote"], bool] | None = None,
     ) -> None:
         self.path = path
         self.queue = queue
@@ -169,6 +173,9 @@ class LoteManager:
         self.alive = alive
         self.notify = notify
         self.publish = publish
+        #: v1.17.0: o main andou no fim do lote; no repositório da MÊTIS, o núcleo lança a versão nova
+        #: (devolve True quando começou a lançar).
+        self.on_land = on_land
         self.loop: asyncio.AbstractEventLoop | None = None
         self._lock = threading.RLock()
         self._advancing: asyncio.Lock | None = None
@@ -634,8 +641,15 @@ class LoteManager:
             lote.status, lote.fim, lote.aviso, lote.atual = "concluido", time.time(), "", ""
             done = sum(t.estado == "integrada" for t in lote.tarefas)
         self._changed()
+        launching = False
+        if self.on_land is not None:
+            try:
+                launching = bool(self.on_land(lote))
+            except Exception:  # noqa: BLE001 - o lançamento nunca desfaz o fim do lote
+                launching = False
+        after = "A MÊTIS está lançando a versão nova (versão, CHANGELOG, tag e push)." if launching else "Sem push. Confira e publique quando quiser."
         try:
-            self.notify(f"Lote de {lote.projeto} chegou ao {lote.base}", f"{done} tarefa(s) integrada(s) no {lote.base}, sem push. Confira e publique quando quiser.")
+            self.notify(f"Lote de {lote.projeto} chegou ao {lote.base}", f"{done} tarefa(s) integrada(s) no {lote.base}. {after}")
         except Exception:  # noqa: BLE001
             pass
         return lote

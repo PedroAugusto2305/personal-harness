@@ -2,6 +2,26 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.17.0 · lançar a versão nova sem passos à mão
+
+Tarefa do kanban (c43ec0ce, alta; A1 da trilha de atualização em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md), seção 10.3, itens 1 e 2): do lote terminado até a versão nova, tudo era à mão (subir o main, tag, push às vezes bloqueado), e a cópia instalada procurava a versão nova na pasta de onde o instalador rodou, o que quebrou quando uma worktree foi apagada.
+
+- **`metis lancar`** (`core/src/harness_core/lancar.py`), à mão ou sozinho no fim do lote:
+  1. acha o repositório principal (`git rev-parse --git-common-dir`), nunca a worktree de onde rodou;
+  2. busca o main do GitHub: se ele andou e o daqui está atrás, o daqui anda por fast-forward; se divergiram, para e diz;
+  3. propõe a versão pelo SemVer a partir dos commits desde a última tag no main: `feat:` sobe a menor; `fix:`, `perf:`, `refactor:` e `revert:` a correção; `!` depois do tipo ou `BREAKING CHANGE` a maior. Só `docs:`, `test:`, `chore:`, `style:`, `ci:` e `build:` não lançam nada ("nada a lançar"). Se uma tarefa já subiu a versão nos arquivos, vale a maior das duas;
+  4. numa worktree temporária no topo do main (a pasta do main não muda no meio): escreve a versão nos 7 arquivos que a guardam (pyproject, uv.lock, package.json, package-lock.json, tauri.conf.json, Cargo.toml, Cargo.lock), a entrada do `CHANGELOG.md` a partir dos commits (só se a versão ainda não tiver uma; a escrita pela tarefa fica), **roda a suíte do núcleo** (main verde) e faz o commit `chore: vX.Y.Z, …`;
+  5. leva o main ao commit da versão por fast-forward (na pasta dele, se aberta), cria a tag anotada e faz o push do main e da tag juntos (`--atomic`).
+  - Erro antes da tag (main vermelho, divergência, pasta do main com mudança nos mesmos arquivos) deixa o main e as tags como estavam. Um lançamento por vez. Estado em `~/.harness/lancamento.json`, registro de cada um em `~/.harness/lancamento/<versão>.log`.
+  - Opções: `--simular` (mostra a versão e a entrada do CHANGELOG, sem mexer em nada), `--versao vX.Y.Z`, `--sem-testes`, `--sem-push`/`--push`, `--publicar` (o push que ficou) e `--ver` (o último lançamento).
+- **Push bloqueado:** se o push falha (sem rede, sem permissão, proteção do GitHub) ou fica para o Pedro, a versão fica **pronta**: tag e main no repositório (a MÊTIS instalada já a enxerga) e o sino mostra **Publicar vX** com um botão, que faz só o push. Rodado de dentro de um terminal de agente da MÊTIS, o `metis lancar` não faz o push sozinho: deixa o botão para o Pedro (`--push` força).
+- **Fim do lote:** quando o lote leva o main **do repositório da MÊTIS** adiante (`metis lote concluir`), o núcleo lança sozinho, em segundo plano. O aviso do lote passa a dizer "A MÊTIS está lançando a versão nova"; os lotes de outros projetos seguem como antes. O fim do lançamento chega ao sino (publicada, Publicar vX ou o motivo da parada) e, com a janela fechada, vira aviso do Mac; ao abrir, a janela pega o "Publicar vX" que ainda espera.
+- **Repositório fixo:** a versão nova é procurada só no repositório principal. O `instalar.sh` resolve o principal mesmo rodando de uma worktree, aponta a origem da cópia instalada para ele e grava o caminho em `~/.harness/repositorio`. Uma cópia antiga cuja origem é uma worktree apagada se acha de novo pelos projetos da MÊTIS (o repositório com o mesmo primeiro commit) e é consertada.
+- **Rotas:** `GET /sistema/lancamento`, `POST /sistema/lancar`, `POST /sistema/lancamento/publicar` e `POST /sistema/lancamento/avisar` (o `metis lancar` de um terminal avisa a janela); evento `lancamento`.
+- **A instalação e o `metis atualizar` de hoje** seguem iguais; só o repositório de onde vêm passou a ser sempre o principal.
+- **Teste que dependia do terminal:** `test_harness_command_works_inside_app_terminals` falhava quando a suíte rodava de dentro de um terminal da MÊTIS (o `metis` de verdade vinha antes no PATH); agora tira do PATH os outros `metis`, e o lançamento roda os testes sem as variáveis da sessão.
+- **Testes:** `core/tests/test_v1170_lancar.py` (lançar à mão, de uma worktree, main vermelho, push bloqueado e publicar, versão subida pela tarefa, só docs, GitHub à frente e divergente, um por vez, CLI num terminal de agente, rotas e sino, fim do lote, instalador numa worktree apagada e cópia antiga consertada) e `npm run test:lancamento`.
+
 ## v1.16.0 · avisos do Mac claros, com a sessão de origem
 
 Tarefa do kanban (5d92f20c, urgente): os avisos da MÊTIS no Mac saíam sem o ícone dela, com mensagem pouco clara e sem dizer qual sessão avisou. Referência: os avisos do Orca (título com o agente e o que houve, a sessão de origem e a última fala no corpo).

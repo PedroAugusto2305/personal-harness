@@ -38,6 +38,10 @@
                                        abre um agente num terminal da MÊTIS (pasta padrão: a atual)
     metis versao                       a versão em uso e se há uma nova (na MÊTIS instalada)
     metis atualizar [versão]           instala a versão nova (ou a pedida) aqui, neste terminal
+    metis lancar [--versao vX.Y.Z]     lança a versão nova da MÊTIS: main verde e por fast-forward,
+                                       versão pelos commits (feat/fix), CHANGELOG, tag e push
+                                       (--simular só mostra; --sem-push deixa "Publicar vX" no sino;
+                                       --publicar faz o push que ficou; --ver mostra o último)
 
 O login acontece sempre no fluxo oficial da CLI, numa pasta só daquela conta.
 """
@@ -512,6 +516,81 @@ def _sprites_command(home, args) -> int:
     return 1 if failed else 0
 
 
+LAUNCH_STATES = {
+    "lancando": "lançando",
+    "publicar": "pronta, falta publicar",
+    "publicada": "publicada",
+    "erro": "parou",
+    "nada": "nada a lançar",
+}
+
+
+def _launch_command(home, args) -> int:
+    """v1.17.0: `metis lancar` (lancar.py). Roda aqui mesmo, sem depender do núcleo; no fim avisa
+    o núcleo, se estiver de pé, para a janela e o sino ficarem sabendo."""
+    from . import lancar, updates
+
+    def show(state: dict) -> None:
+        if args.json:
+            print(json.dumps(state, ensure_ascii=False))
+            return
+        versao = state.get("versao") or "—"
+        print(f"{versao} · {LAUNCH_STATES.get(state.get('estado', ''), state.get('estado') or 'nenhum lançamento ainda')}")
+        for key, label in (("erro", "motivo"), ("push_erro", "push"), ("log", "registro")):
+            if state.get(key):
+                print(f"  {label}: {state[key]}")
+
+    if args.ver:
+        state = lancar.read_state(home)
+        show(state or {"estado": ""})
+        return 0
+    try:
+        if args.publicar:
+            state = lancar.publish(home)
+            _launch_tell_core(home)
+            show(state)
+            return 0 if state.get("estado") == "publicada" else 1
+        repo = args.repo or updates.install_info(home)["repositorio"] or os.getcwd()
+        if args.simular:
+            found = lancar.plan(repo, versao=args.versao)
+            if found is None:
+                print("nada a lançar: nenhum commit novo que peça versão (feat, fix…) desde a última tag.")
+                return 0
+            if args.json:
+                print(json.dumps(found.to_dict(), ensure_ascii=False))
+                return 0
+            print(f"{found.anterior or 'nenhuma'} → {found.versao} ({found.nivel}) · {found.repo}")
+            print(f"{len(found.commits)} commit(s). Entrada do CHANGELOG (se ainda não houver uma para a {found.versao}):\n")
+            print(found.entrada)
+            return 0
+        # Num terminal de agente o push fica para o Pedro, que aprova pelo botão do sino.
+        do_push = args.push if args.push is not None else not os.environ.get("HARNESS_SESSION_ID")
+        if not args.json:
+            print(f"lançando a MÊTIS a partir de {updates.main_repo(repo) or repo}" + ("" if do_push else " (sem push: fica Publicar no sino)"), flush=True)
+        state = lancar.launch(
+            repo,
+            home,
+            versao=args.versao,
+            origem="mao",
+            do_push=do_push,
+            checks=[] if args.sem_testes else None,
+            on_step=None if args.json else (lambda st: print(f"· {st.get('passo')}", flush=True)),
+        )
+    except lancar.LaunchError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    _launch_tell_core(home)
+    show(state)
+    return 0 if state.get("estado") in ("publicar", "publicada", "nada") else 1
+
+
+def _launch_tell_core(home) -> None:
+    try:
+        _core(home, "POST", "/sistema/lancamento/avisar", {})
+    except (CoreRefused, OSError, ValueError, KeyError):
+        pass  # sem núcleo de pé: a janela lê o estado quando abrir
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="metis", description="Contas, navegador, Brain, tarefas e lembretes da MÊTIS.")
     parser.add_argument("--json", action="store_true", help="saída em JSON (contas, brain buscar, tarefas, sessões, automações, worktree, agente)")
@@ -588,9 +667,23 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("versao", help="a versão em uso e se há uma nova")
     upgrade = sub.add_parser("atualizar", help="instala a versão nova da MÊTIS neste terminal")
     upgrade.add_argument("versao", nargs="?", default="", help="ex.: v0.9.5 (padrão: a mais nova)")
+    launch = sub.add_parser("lancar", help="lança a versão nova da MÊTIS (versão, CHANGELOG, tag e push)")
+    launch.add_argument("--versao", default="", help="a versão, ex.: v1.18.0 (padrão: pelos commits desde a última tag)")
+    launch.add_argument("--repo", default="", help="o repositório da MÊTIS (padrão: o que a MÊTIS guarda)")
+    push_choice = launch.add_mutually_exclusive_group()
+    push_choice.add_argument("--push", dest="push", action="store_true", default=None, help="faz o push mesmo num terminal de agente")
+    push_choice.add_argument("--sem-push", dest="push", action="store_false", help="deixa pronta e o sino mostra Publicar vX")
+    launch.add_argument("--sem-testes", action="store_true", help="não roda a suíte do núcleo (o main fica sem conferir)")
+    what = launch.add_mutually_exclusive_group()
+    what.add_argument("--simular", action="store_true", help="só mostra a versão e a entrada do CHANGELOG, sem mexer em nada")
+    what.add_argument("--publicar", action="store_true", help="faz o push da versão que ficou pronta")
+    what.add_argument("--ver", action="store_true", help="o último lançamento")
     args = parser.parse_args(argv)
 
     home = load_settings().home
+
+    if args.command == "lancar":
+        return _launch_command(home, args)
 
     if args.command in ("versao", "atualizar"):
         from . import updates

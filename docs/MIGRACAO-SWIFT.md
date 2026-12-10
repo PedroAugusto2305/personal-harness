@@ -386,7 +386,7 @@ A lista de funções de cada tela está em [`INTERFACE.md`](INTERFACE.md) (seç�
 
 | Versão | Data | O que mudou | Parte no núcleo (pronta para os dois) | Parte de tela (falta no Swift) | Situação no Swift |
 |---|---|---|---|---|---|
-| — | — | Nenhuma ainda | — | — | — |
+| v1.17.0 | 2026-12-09 | **A1:** lançar sem passos à mão (`metis lancar`, chamado sozinho no fim do lote do repositório da MÊTIS) e repositório fixo | Tudo: `lancar.py` (main verde e por fast-forward, versão pelo SemVer, CHANGELOG, tag, push), rotas `/sistema/lancamento*` e evento `lancamento`, `on_land` do lote, `updates.find_repo` e o `instalar.sh` no repositório principal | O aviso com botão **Publicar vX** no sino (aviso com ação, `releaseNotice` em `app/src/lib/lancamento.ts`) | falta |
 
 ---
 
@@ -434,7 +434,7 @@ flowchart LR
   G -- "nucleo novo nao sobe" --> H["volta sozinha<br/>para a versao anterior"]
 ```
 
-1. **Lançar (sem mão).** Um comando, `metis lancar` (nome a confirmar), que o fim do lote chama sozinho e que também roda à mão: confere que o main está verde, sobe o main por fast-forward, propõe a versão pelo SemVer a partir dos commits (`feat:` sobe a menor, `fix:` a correção), escreve a entrada do `CHANGELOG.md`, cria a tag e faz o push. Se o push for bloqueado (a proteção automática dos agentes), a versão fica pronta e o sino mostra "publicar vX" com um botão, que o Pedro aperta.
+1. **Lançar (sem mão).** Um comando, `metis lancar` (nome definido na v1.17.0), que o fim do lote chama sozinho e que também roda à mão: confere que o main está verde, sobe o main por fast-forward, propõe a versão pelo SemVer a partir dos commits (`feat:` sobe a menor, `fix:` a correção), escreve a entrada do `CHANGELOG.md`, cria a tag e faz o push. Se o push for bloqueado (a proteção automática dos agentes), a versão fica pronta e o sino mostra "publicar vX" com um botão, que o Pedro aperta.
 2. **Repositório fixo.** A MÊTIS guarda o caminho do repositório principal (o `git rev-parse --git-common-dir`, nunca a worktree de onde algo rodou) e procura a versão nova só nele. Fecha o buraco do incidente da worktree apagada.
 3. **Preparar em segundo plano.** Ao ver a tag nova (logo depois de lançar e a cada poucas horas), o núcleo monta a cópia em `~/.harness/versoes/<tag>` com prioridade baixa (`uv sync`, `npm ci`, build), enquanto o Pedro trabalha. Depois faz um **teste rápido**: sobe o núcleo novo numa porta à parte com uma pasta de dados temporária (para não rodar rotinas e automações em dobro) e confere se ele responde. Só então a versão fica **pronta**; se algo falhar, ela fica **com erro**, com o log, e a versão em uso segue intacta.
 4. **Aplicar sozinha**, por um destes gatilhos, o que vier primeiro:
@@ -456,7 +456,7 @@ Pela prioridade do Pedro (passos manuais e terminais), nesta ordem:
 
 | # | Item | Onde mora | Esforço | Depende de |
 |---|---|---|---|---|
-| A1 | Lançar sem mão + repositório fixo (itens 1 e 2) | Núcleo e `metis` | 1 a 1,5 dia | — |
+| A1 | Lançar sem mão + repositório fixo (itens 1 e 2) · **feito na v1.17.0** | Núcleo e `metis` | 1 a 1,5 dia | — |
 | A2 | Conversas reabertas com `--resume` depois de reiniciar (item 7, paliativo) | Núcleo | 0,5 a 1 dia | — |
 | A3 | Preparar em segundo plano com teste rápido (item 3) | Núcleo e `instalar.sh` | 1 a 2 dias | A1 |
 | A4 | Aplicar sozinha, tela de carregamento com novidades, troca da janela e volta automática (itens 4, 5, 6 e 8) | Núcleo, casca e tela (a tela registrada em 9.2 como "falta no Swift") | 1,5 a 2,5 dias | A2, A3 |

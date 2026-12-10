@@ -4497,6 +4497,18 @@ body.capture-body {
   line-height: 18px;
 }
 
+/* v1.17.0: o botão de um aviso (Publicar vX), sob o texto, alinhado com ele. */
+.inbox-action {
+  display: flex;
+  padding: 0 8px 7px 31px;
+}
+
+.inbox-action .btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: var(--fs-xs);
+}
+
 /* Faixa sob a barra de título: núcleo em execução de outra versão. */
 .core-banner {
   flex: 0 0 auto;

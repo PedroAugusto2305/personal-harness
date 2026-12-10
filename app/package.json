@@ -1,7 +1,7 @@
 {
   "name": "harness",
   "private": true,
-  "version": "1.16.0",
+  "version": "1.17.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "medir": "node scripts/medir-pacote.mjs",
     "medir:telas": "node scripts/medir-telas.mjs",
-    "test:artefatos": "node --test --experimental-strip-types --no-warnings tests/artifacts.test.ts"
+    "test:artefatos": "node --test --experimental-strip-types --no-warnings tests/artifacts.test.ts",
+    "test:lancamento": "node --test --experimental-strip-types --no-warnings tests/lancamento.test.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
