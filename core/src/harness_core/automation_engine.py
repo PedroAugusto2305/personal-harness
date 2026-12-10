@@ -191,6 +191,14 @@ class Engine:
         con.row_factory = sqlite3.Row
         return con
 
+    def ativas(self) -> int:
+        """A4: execuções rodando ou esperando aprovação agora (um reinício do núcleo as interrompe)."""
+        try:
+            with self._connect() as con:
+                return int(con.execute("select count(*) from runs where status in ('rodando', 'esperando')").fetchone()[0])
+        except sqlite3.Error:
+            return 0
+
     # --- estado da automação (ativa, última hora tratada) -----------------------------------
 
     def state(self, automation_id: str) -> dict:

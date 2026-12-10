@@ -11,7 +11,8 @@
     "medir": "node scripts/medir-pacote.mjs",
     "medir:telas": "node scripts/medir-telas.mjs",
     "test:artefatos": "node --test --experimental-strip-types --no-warnings tests/artifacts.test.ts",
-    "test:lancamento": "node --test --experimental-strip-types --no-warnings tests/lancamento.test.ts"
+    "test:lancamento": "node --test --experimental-strip-types --no-warnings tests/lancamento.test.ts",
+    "test:aplicar": "node --test --experimental-strip-types --no-warnings tests/aplicar.test.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

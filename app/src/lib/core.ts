@@ -1,6 +1,8 @@
 import type { StoredArtifact } from "./artifacts";
 import type {
   ActivityItem,
+  Aplicar,
+  AplicarResposta,
   Lote,
   LoteNovo,
   LotesView,
@@ -285,6 +287,44 @@ export async function appExecutable(): Promise<string> {
   } catch {
     return "";
   }
+}
+
+/** A4: o pid e o executável deste app (vazio fora do app), para o ajudante da troca de versão. */
+export async function appIdentity(): Promise<{ pid: number; exe: string } | null> {
+  if (!inTauri()) return null;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<{ pid: number; exe: string }>("app_identity");
+  } catch {
+    return null;
+  }
+}
+
+/** A4: o passo da troca de versão lido do arquivo do ajudante (o núcleo sai do ar no meio). */
+export async function updateProgress(): Promise<Aplicar | null> {
+  if (!inTauri()) return null;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const text = await invoke<string | null>("update_progress");
+    return text ? (JSON.parse(text) as Aplicar) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A4: a janela fecha sozinha para o ajudante trocar o app (sem ⌘Q). */
+export async function quitForUpdate(): Promise<void> {
+  if (!inTauri()) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("app_quit");
+}
+
+/** A4: a troca voltou para a versão anterior com outro núcleo no ar: a janela se liga a ele. */
+export async function reconnectCore(): Promise<boolean> {
+  if (!inTauri()) return false;
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke<CoreInfo>("core_reconnect");
+  return true;
 }
 
 /** O alvo do clique que abriu o app (e esquece): a janela ainda não ouvia quando ele chegou. */
@@ -1490,6 +1530,31 @@ export class CoreClient {
   /** v1.18.0 (A3): prepara a versão nova agora em segundo plano (também tenta de novo a que ficou com erro). */
   systemPrepare(): Promise<{ ok: boolean; versao: string }> {
     return this.request("POST", "/sistema/preparar");
+  }
+
+  /** A4: a última troca de versão e o que segura a aplicação sozinha agora. */
+  applyState(): Promise<Aplicar> {
+    return this.request("GET", "/sistema/aplicar");
+  }
+
+  /** A4: aplica a versão pronta agora (`abertura`, `agora`) ou volta para `versao` (`voltar`). */
+  applyNow(body: { gatilho: "abertura" | "agora" | "voltar"; versao?: string; forcar?: boolean; pid?: number; exe?: string }): Promise<AplicarResposta> {
+    return this.request("POST", "/sistema/aplicar", body);
+  }
+
+  /** A4: a tela das novidades foi fechada: não aparece de novo. */
+  applySeen(): Promise<Aplicar> {
+    return this.request("POST", "/sistema/aplicar/visto");
+  }
+
+  /** A4: a janela se apresenta ao núcleo (pid e executável do app). */
+  registerWindow(pid: number, exe: string): Promise<void> {
+    return this.request("POST", "/sistema/janela", { pid, exe });
+  }
+
+  /** A4: tecla ou clique na janela (conta como atividade para a aplicação sozinha). */
+  windowActivity(): Promise<void> {
+    return this.request("POST", "/sistema/atividade");
   }
 
   /** Abre um terminal que instala a versão (a mais nova, sem versão) e devolve a sessão dele. */

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CoreClient, getCoreInfo, type NewSessionOptions } from "./lib/core";
+import { appIdentity, CoreClient, getCoreInfo, type NewSessionOptions } from "./lib/core";
+import { throttle } from "./lib/aplicar";
 import { useInbox, type NoticeInput } from "./lib/inbox";
 import { releaseNotice } from "./lib/lancamento";
 import type {
@@ -24,6 +25,9 @@ import type {
 const NO_ACCOUNTS: Accounts = { claude: { active: "padrao", accounts: [] }, codex: { active: "padrao", accounts: [] } };
 
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+
+/** A4: esta abertura do app já tentou aplicar a versão pronta (o recarregar da janela não conta). */
+const OPENED_KEY = "metis.aberta";
 
 /** O que importa de cada sessão para montar o aviso. */
 interface Seen {
@@ -118,6 +122,22 @@ export function useHarness() {
   /** Aprovações já avisadas (o núcleo pode publicar a mesma de novo). */
   const seenApprovals = useRef<Set<string>>(new Set());
 
+  // A4: tecla ou clique na janela conta como atividade (a versão pronta só entra sozinha depois de
+  // alguns minutos sem ninguém mexer). No máximo um aviso ao núcleo a cada 20 s.
+  useEffect(() => {
+    if (!client) return;
+    const due = throttle(20_000);
+    const touch = () => {
+      if (due()) void client.windowActivity().catch(() => undefined);
+    };
+    window.addEventListener("keydown", touch, true);
+    window.addEventListener("pointerdown", touch, true);
+    return () => {
+      window.removeEventListener("keydown", touch, true);
+      window.removeEventListener("pointerdown", touch, true);
+    };
+  }, [client]);
+
   useEffect(() => {
     let cancelled = false;
     let socket: WebSocket | null = null;
@@ -144,6 +164,18 @@ export function useHarness() {
           // janela desligada não fica parado na coluna esperando um evento que já passou.
           if (coreRef) {
             const core = coreRef;
+            // A4: a janela se apresenta (pid e app, para a troca de versão) e, na primeira ligação desta
+            // abertura do app (não num recarregar), a versão pronta entra: o gatilho "abertura".
+            void appIdentity().then((me) => {
+              if (!me || cancelled) return;
+              void core.registerWindow(me.pid, me.exe).catch(() => undefined);
+              if (!me.exe.includes(".app/") || sessionStorage.getItem(OPENED_KEY)) return;
+              sessionStorage.setItem(OPENED_KEY, "1");
+              void core
+                .applyNow({ gatilho: "abertura", pid: me.pid, exe: me.exe })
+                .then((answer) => answer.aplicar && window.dispatchEvent(new CustomEvent("metis:aplicar", { detail: answer.aplicar })))
+                .catch(() => undefined); // núcleo de antes da A4
+            });
             void core.lotes().then((view) => !cancelled && setKanbanLotes(view.lotes)).catch(() => undefined);
             void core.autoQueue().then((view) => !cancelled && setKanbanAuto(view)).catch(() => undefined);
             // v1.17.0: o lançamento que terminou com a janela fechada (ou o "Publicar vX" que ainda espera) vai ao sino.
@@ -199,12 +231,20 @@ export function useHarness() {
           break;
         case "atualizacao":
           // v1.18.0 (A3): só chega quando a versão nova está pronta (montada e testada em segundo plano).
+          // A4: ela entra sozinha quando ninguém estiver trabalhando ou ao abrir; o sino leva o Atualizar agora.
           notify.current({
             kind: "versao",
             titulo: `MÊTIS ${event.nova} pronta`,
-            texto: `Você usa a v${event.versao}. Já montada e testada: Ajustes → Sobre → Atualizar, sem esperar build.`,
-            mac: { titulo: `MÊTIS ${event.nova} pronta`, subtitulo: "Atualização da MÊTIS", texto: `Você usa a v${event.versao}. Já montada e testada: clique para atualizar em Ajustes → Sobre.` },
+            texto: `Você usa a v${event.versao}. Entra sozinha quando ninguém estiver trabalhando, ou ao abrir a MÊTIS.`,
+            acao: { tipo: "atualizar", versao: event.nova },
+            chave: `atualizar:${event.nova}`,
+            mac: { titulo: `MÊTIS ${event.nova} pronta`, subtitulo: "Atualização da MÊTIS", texto: `Você usa a v${event.versao}. Entra sozinha quando ninguém estiver trabalhando, ou ao abrir a MÊTIS.` },
           });
+          break;
+        case "aplicar":
+          // A4: a troca de versão começou (a tela que cobre a janela acompanha o resto pelo arquivo do ajudante).
+          window.dispatchEvent(new CustomEvent("metis:aplicar", { detail: event.aplicar }));
+          if (event.aplicar.para) settleNotice.current(`atualizar:${event.aplicar.para}`);
           break;
         case "preparo":
           // A versão com erro não é oferecida: o sino conta o que houve (o registro está em Ajustes → Sobre).

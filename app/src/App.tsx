@@ -6,6 +6,8 @@ import { AgentSprite, spriteState } from "./components/AgentSprite";
 import type { BrainRequest } from "./components/BrainView";
 import { BrowserView, type WebInfo } from "./components/BrowserView";
 import { CoreVersionBanner } from "./components/Chrome";
+import { UpdateCover } from "./components/UpdateCover";
+import { blockersText } from "./lib/aplicar";
 import { AppSidebar } from "./components/AppSidebar";
 import { Confirm } from "./components/Confirm";
 import { ApprovalCard } from "./components/ApprovalCard";
@@ -42,7 +44,7 @@ interface ArtifactOpen {
 import { ARTIFACT_RELOAD, ArtifactView } from "./components/ArtifactView";
 import { agentAction, agentJs, browser, describePick, normalizeUrl, onBrowserEvent, openExternal, STUDY_WEB_LABEL, type BrowserState, type DesignPick, type ForwardedKey } from "./lib/browser";
 import { applyAppearance, applyTheme, BUILTIN_THEMES, customOf, loadAppearance, nextZoom, saveAppearance, setCustomThemes, themeKey, themeLabel, type Appearance } from "./lib/appearance";
-import { appExecutable, CoreError, inTauri, onNativeNoticeClick, restartingCore, takePendingNotice, type NewSessionOptions } from "./lib/core";
+import { appExecutable, appIdentity, CoreError, inTauri, onNativeNoticeClick, restartingCore, takePendingNotice, type CoreClient, type NewSessionOptions } from "./lib/core";
 import { KIND_LABEL, STATUS_COLOR, fold, movedKeys, movedPath, shortPath } from "./lib/format";
 import { tipoOf } from "./lib/agentType";
 import type { Notice } from "./lib/inbox";
@@ -1082,9 +1084,28 @@ export default function App() {
   };
   const closeBell = useCallback(() => setBellOpen(false), []);
 
+  /** A4: o botão "Atualizar agora" do aviso "vX pronta": a versão pronta entra já (a tela cobre a janela). */
+  const applyFromBell = async (client: CoreClient, notice: Notice) => {
+    const chave = notice.chave ?? `atualizar:${notice.acao?.versao ?? ""}`;
+    try {
+      const me = await appIdentity();
+      const answer = await client.applyNow({ gatilho: "agora", pid: me?.pid, exe: me?.exe });
+      if (answer.aplicando) {
+        harness.inbox.settle(chave);
+        if (answer.aplicar) window.dispatchEvent(new CustomEvent("metis:aplicar", { detail: answer.aplicar }));
+        return;
+      }
+      if (answer.motivos.some((m) => /já é a versão em uso|não há versão nova/.test(m))) harness.inbox.settle(chave);
+      setToast(`Ainda não deu para atualizar: ${blockersText(answer.motivos)}. Para passar por cima, Ajustes → Sobre → Atualizar mesmo assim.`);
+    } catch (cause) {
+      setToast(`Não deu para atualizar: ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
+  };
+
   /** v1.17.0: o botão "Publicar vX" do sino: o núcleo faz o push do main e da tag que ficaram prontos. */
   const runNoticeAction = async (notice: Notice) => {
     const client = harness.client;
+    if (client && notice.acao?.tipo === "atualizar") return applyFromBell(client, notice);
     if (!client || notice.acao?.tipo !== "publicar") return;
     const chave = notice.chave ?? `publicar:${notice.acao.versao}`;
     try {
@@ -2409,6 +2430,7 @@ export default function App() {
       {/* Sem barra de título (v1.9.0): esta faixa fina no topo arrasta a janela. */}
       <div className="drag-strip" data-tauri-drag-region aria-hidden="true" />
       {harness.coreVersion && harness.coreVersion !== __APP_VERSION__ && <CoreVersionBanner core={harness.coreVersion} open={openSessions} />}
+      <UpdateCover client={harness.client} />
       <div className="body">
         {view === "settings" && (
           <Settings

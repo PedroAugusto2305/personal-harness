@@ -53,6 +53,7 @@ from .history import list_sessions as history_sessions
 from .system import Awake, list_skills, mac_notify, notifier, process_table, set_notifier, tree_usage, wants_awake
 from .prefs import PrefsError
 from . import avisos, barra, ghostty, github, lancar, pastas, preparar, reabrir, system, themes, updates
+from . import aplicar  # A4: a versão pronta entra sozinha
 from . import app_themes, barra_lateral
 from .commands import CommandError, CommandStore, Keymap, UnknownCommand
 from .transcript import context_breakdown, last_messages
@@ -1201,6 +1202,90 @@ def create_app(
             await asyncio.to_thread(check_and_prepare, True)
             await asyncio.sleep(preparar.INTERVALO)
 
+    # --- A4: a versão pronta entra sozinha (aplicar.py) ---------------------------------------
+
+    #: A janela conectada (pid e o .app dela, para o ajudante esperar ela fechar e trocar o app certo)
+    #: e a última tecla ou clique nela.
+    window_state: dict = {"pid": 0, "app": "", "atividade": 0.0}
+
+    def idle_minutes() -> int:
+        value = manager.prefs.get().get("atualizar_ocioso_min")
+        return aplicar.OCIOSO_MIN if value is None else int(value)
+
+    def apply_blockers(gatilho: str) -> list[str]:
+        """O que segura a aplicação agora, pelo gatilho (aplicar.motivos)."""
+        sessions = [
+            {"status": s.status, "ultima_entrada": float(getattr(s.pty, "last_input", 0.0) or 0.0), "status_desde": float(s.status_desde or 0.0)}
+            for s in list(manager.sessions.values())
+            if s.pty.alive
+        ]
+        lotes_state = getattr(app.state, "lotes", None)
+        lotes = sum(1 for lote in (lotes_state.view()["lotes"] if lotes_state else []) if lote.get("ativo"))
+        auto_state = getattr(app.state, "auto", None)
+        auto = int(auto_state.view()["rodando"]) if auto_state else 0
+        guardian = manager.guardiao is not None and manager.guardiao.conectado
+        return aplicar.motivos(
+            gatilho=gatilho, sessoes=sessions, lotes=lotes, auto=auto, automacoes=engine.ativas(),
+            preparando=preparar.running(settings.home), lancando=lancar.running(settings.home),
+            janela=window_state["atividade"], guardiao=guardian, minutos=idle_minutes(),
+        )  # fmt: skip
+
+    def apply_announce(state: dict) -> None:
+        manager.events.publish({"type": "aplicar", "aplicar": state})
+
+    def try_apply(gatilho: str, versao: str | None = None, forcar: bool = False, pid: int = 0, bundle: str = "") -> dict:
+        """Aplica a versão pronta (ou `versao`, ao voltar) se nada segura; devolve o que houve."""
+        info = updates.check(settings.home, False)
+        update_state["info"] = info
+        tag, why = aplicar.alvo(settings.home, info, versao)
+        if not tag:
+            return {"aplicando": False, "versao": versao or info.get("nova"), "motivos": [why]}
+        if aplicar.running(settings.home):
+            return {"aplicando": False, "versao": tag, "motivos": ["já há uma troca de versão em andamento"]}
+        blockers = [] if forcar else apply_blockers(gatilho)
+        if blockers:
+            return {"aplicando": False, "versao": tag, "motivos": blockers}
+        try:
+            state = aplicar.start(
+                settings.home, de=str(info["tag"]), para=tag, gatilho=gatilho, core_url=settings.url,
+                core_token=settings.token, core_pid=os.getpid(), app_pid=pid or window_state["pid"],
+                bundle=bundle or window_state["app"],
+            )  # fmt: skip
+        except aplicar.ApplyError as exc:
+            return {"aplicando": False, "versao": tag, "motivos": [str(exc)]}
+        print(f"metis: aplicando a {tag} ({gatilho})", flush=True)
+        apply_announce(state)
+        return {"aplicando": True, "versao": tag, "motivos": [], "aplicar": state}
+
+    async def apply_watch() -> None:
+        """A cada 30 s, com a janela aberta: ninguém trabalhando há `atualizar_ocioso_min` minutos e
+        uma versão pronta, ela entra. Com a janela fechada, espera a abertura (a tela das novidades)."""
+        while True:
+            await asyncio.sleep(30)
+            if not manager.events.listeners or not window_state["pid"] or idle_minutes() <= 0:
+                continue
+            try:
+                if await asyncio.to_thread(apply_blockers, "ocioso"):
+                    continue  # alguém trabalhando: nem procura a versão (o git fica quieto)
+                await asyncio.to_thread(try_apply, "ocioso")
+            except Exception as exc:  # noqa: BLE001 - aplicar nunca derruba o núcleo
+                print(f"metis: não consegui aplicar a versão nova: {exc}", flush=True)
+
+    async def apply_report() -> None:
+        """Ao subir: a troca que o ajudante deixou no meio fecha como `parou`; a volta para a anterior
+        (ou a parada) que nenhuma janela viu vira aviso do Mac, uma vez."""
+        await asyncio.to_thread(aplicar.recover, settings.home)
+        await asyncio.sleep(15)  # a janela que o ajudante abriu se liga e mostra a tela ela mesma
+        state = aplicar.read_state(settings.home)
+        if state.get("estado") not in ("voltou", "parou") or state.get("visto") or state.get("avisado") or manager.events.listeners:
+            return
+        notice = avisos.aviso_aplicar(state)
+        notices = manager.prefs.get()["avisos"]
+        if notice and not notices["silencio"]:
+            mac_notify(notice["titulo"], notice["texto"], notices["som"], "versao:", "aplicar", notice["subtitulo"])
+        state["avisado"] = True
+        aplicar.write_state(settings.home, state)
+
     async def attach_guardian() -> None:
         """A5: liga ao guardião e religa os terminais que seguiram vivos enquanto o núcleo reiniciava."""
         if manager.guardiao is None:
@@ -1244,6 +1329,8 @@ def create_app(
             pollers.append(asyncio.create_task(scheduler()))
             pollers.append(asyncio.create_task(brain_worker()))
             pollers.append(asyncio.create_task(update_watch()))
+            pollers.append(asyncio.create_task(apply_watch()))  # A4
+            pollers.append(asyncio.create_task(apply_report()))  # A4
             pollers.append(asyncio.create_task(hibernate_watch()))
             pollers.append(asyncio.create_task(artifact_watch()))
         yield
@@ -1260,6 +1347,9 @@ def create_app(
     app = FastAPI(title="Harness core", version=__version__, lifespan=lifespan)
     #: Como o `/desligar` encerra o processo (os testes trocam por um que só anota).
     app.state.exit_process = exit_process
+    # A4: os testes chamam o gatilho ocioso sem esperar a volta de 30 s.
+    app.state.try_apply = try_apply
+    app.state.window = window_state
     app.state.settings = settings
     app.state.manager = manager
     app.state.brain = brain
@@ -1320,7 +1410,48 @@ def create_app(
         `buscar` traz as tags do GitHub antes (alguns segundos); sem ele, só o repositório local."""
         info = await asyncio.to_thread(updates.check, settings.home, buscar)
         update_state["info"] = info
-        return {**info, "preparo": preparar.for_tag(settings.home, info["nova"]), "preparando": preparar.running(settings.home)}
+        return {**info, "preparo": preparar.for_tag(settings.home, info["nova"]), "preparando": preparar.running(settings.home),
+                "anterior": aplicar.anterior(settings.home, info), "ocioso_min": idle_minutes()}  # fmt: skip
+
+    @app.get("/sistema/aplicar", dependencies=[Depends(require_token)])
+    def apply_state_route() -> dict:
+        """A4: a última troca de versão (passo, novidades, erro, vista) e o que segura a aplicação sozinha agora."""
+        state = aplicar.read_state(settings.home)
+        return {**state, "rodando": aplicar.running(settings.home), "ocioso_min": idle_minutes(), "segura": apply_blockers("ocioso")}
+
+    @app.post("/sistema/aplicar", dependencies=[Depends(require_token)])
+    async def apply_now(body: dict | None = None) -> dict:
+        """A4: aplica a versão pronta agora. `gatilho`: `abertura` (a janela abriu), `agora` (o botão
+        Atualizar agora) ou `voltar` (com `versao`, a anterior guardada); `forcar` passa por cima do
+        que segura (lote, automação). A janela manda o pid e o .app dela."""
+        body = body or {}
+        gatilho = str(body.get("gatilho") or "agora")
+        if gatilho not in aplicar.GATILHOS or gatilho == "ocioso":
+            raise HTTPException(status_code=400, detail="gatilho: abertura, agora ou voltar")
+        versao = str(body.get("versao") or "") or None
+        if gatilho == "voltar" and not versao:
+            raise HTTPException(status_code=400, detail="voltar pede a versão")
+        pid = int(body.get("pid") or 0)
+        bundle = aplicar.bundle_of(str(body.get("exe") or "")) or str(body.get("app") or "")
+        if pid:
+            window_state.update(pid=pid, app=bundle or window_state["app"])
+        return await asyncio.to_thread(try_apply, gatilho, versao, bool(body.get("forcar")), pid, bundle)
+
+    @app.post("/sistema/aplicar/visto", dependencies=[Depends(require_token)])
+    def apply_seen() -> dict:
+        """A4: a tela das novidades (ou do aviso de volta) foi fechada: não aparece de novo."""
+        return aplicar.mark_seen(settings.home)
+
+    @app.post("/sistema/janela", dependencies=[Depends(require_token)], status_code=204)
+    def window_register(body: dict | None = None) -> None:
+        """A4: a janela se apresenta ao ligar (pid e o executável do app); abrir conta como atividade."""
+        body = body or {}
+        window_state.update(pid=int(body.get("pid") or 0), app=aplicar.bundle_of(str(body.get("exe") or "")), atividade=time.time())
+
+    @app.post("/sistema/atividade", dependencies=[Depends(require_token)], status_code=204)
+    def window_activity() -> None:
+        """A4: tecla ou clique na janela (a janela manda no máximo um a cada 20 s)."""
+        window_state["atividade"] = time.time()
 
     @app.post("/sistema/preparo/avisar", dependencies=[Depends(require_token)], status_code=204)
     def prepare_notify() -> None:

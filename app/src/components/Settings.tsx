@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KindIcon } from "./KindIcon";
-import type { CoreClient } from "../lib/core";
+import { appIdentity, type CoreClient } from "../lib/core";
+import { blockersText } from "../lib/aplicar";
 import { PROVIDERS, ago, fold, pct, resetIn, shortPath } from "../lib/format";
 import { ACTIONS, formatCombo, hintFor, type Overrides } from "../lib/keymap";
 import { ICON, Icon } from "../icons";
@@ -600,8 +601,10 @@ function VoiceSection({ client, language, onLanguage, run }: Props) {
 function updateText(info: VersionInfo): string {
   const prep = info.preparo;
   if (!info.nova) return `Esta é a mais nova${info.ultima ? ` (${info.ultima})` : ""}. A MÊTIS procura sozinha a cada 2 horas e logo depois de lançar.`;
-  if (prep?.estado === "pronta")
-    return `A ${info.nova} está pronta: montada e testada em segundo plano. Atualizar não espera build; depois é fechar e abrir a MÊTIS.`;
+  if (prep?.estado === "pronta") {
+    const when = info.ocioso_min ? `depois de ${info.ocioso_min} min sem ninguém trabalhando ou ` : "";
+    return `A ${info.nova} está pronta: montada e testada em segundo plano. Ela entra sozinha ${when}ao abrir a MÊTIS, com os terminais vivos; Atualizar agora não espera.`;
+  }
   if (prep?.estado === "erro")
     return `A ${info.nova} ficou com erro na preparação e não é oferecida: ${prep.erro || "a montagem parou"}. A versão em uso segue igual.`;
   if (prep?.estado === "preparando" || info.preparando)
@@ -616,8 +619,10 @@ function updateText(info: VersionInfo): string {
  */
 function AboutSection({ client, onUpdateStarted }: { client: CoreClient | null; onUpdateStarted: (session: Session) => void }) {
   const [info, setInfo] = useState<VersionInfo | null>(null);
-  const [busy, setBusy] = useState<"buscar" | "atualizar" | "preparar" | null>(null);
+  const [busy, setBusy] = useState<"buscar" | "atualizar" | "preparar" | "aplicar" | "voltar" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** A4: o que segurou o Atualizar agora (ou o Voltar), com a opção de passar por cima. */
+  const [held, setHeld] = useState<{ gatilho: "agora" | "voltar"; versao?: string; motivos: string[] } | null>(null);
 
   const load = async (buscar: boolean) => {
     if (!client) return;
@@ -677,6 +682,51 @@ function AboutSection({ client, onUpdateStarted }: { client: CoreClient | null; 
     }
   };
 
+  /** A4: a versão pronta entra agora (a tela cobre a janela) ou volta para a anterior guardada. */
+  const apply = async (gatilho: "agora" | "voltar", versao?: string, forcar = false) => {
+    if (!client) return;
+    setBusy(gatilho === "voltar" ? "voltar" : "aplicar");
+    setError(null);
+    setHeld(null);
+    try {
+      const me = await appIdentity();
+      const answer = await client.applyNow({ gatilho, versao, forcar, pid: me?.pid, exe: me?.exe });
+      if (answer.aplicando) {
+        if (answer.aplicar) window.dispatchEvent(new CustomEvent("metis:aplicar", { detail: answer.aplicar }));
+      } else setHeld({ gatilho, versao, motivos: answer.motivos });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const goBack = async () => {
+    const back = info?.anterior;
+    if (!client || !back) return;
+    if (back.pronta) return apply("voltar", back.versao);
+    // Cópia de antes da A4, sem o app guardado: volta pelo terminal, como antes (o instalar.sh monta).
+    setBusy("voltar");
+    setError(null);
+    try {
+      onUpdateStarted(await client.systemUpdate(back.versao));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveIdle = async (minutes: number) => {
+    if (!client) return;
+    try {
+      await client.savePrefs({ atualizar_ocioso_min: minutes });
+      setInfo((old) => (old ? { ...old, ocioso_min: minutes } : old));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
   const coreOld = info && info.versao !== __APP_VERSION__;
   const prep = info?.preparo ?? null;
   return (
@@ -710,7 +760,11 @@ function AboutSection({ client, onUpdateStarted }: { client: CoreClient | null; 
               <button type="button" className="pill ghost" disabled={!!busy || info.preparando} onClick={() => void prepare()}>
                 {busy === "preparar" ? "Começando…" : "Tentar de novo"}
               </button>
-            ) : info.nova && (prep?.estado === "pronta" || (!prep && !info.preparando)) ? (
+            ) : info.nova && prep?.estado === "pronta" ? (
+              <button type="button" className="pill" disabled={!!busy} onClick={() => void apply("agora")}>
+                {busy === "aplicar" ? "Começando…" : "Atualizar agora"}
+              </button>
+            ) : info.nova && !prep && !info.preparando ? (
               <button type="button" className="pill" disabled={!!busy} onClick={() => void update()}>
                 {busy === "atualizar" ? "Abrindo…" : `Atualizar para ${info.nova}`}
               </button>
@@ -733,6 +787,49 @@ function AboutSection({ client, onUpdateStarted }: { client: CoreClient | null; 
               </span>
             </div>
           )
+        )}
+        {held && (
+          <div className="error-box">
+            Ainda não deu: {blockersText(held.motivos)}.{" "}
+            {!held.motivos.some((m) => /não há|já é a versão|não está pronta|não tem o app|desenvolvimento|andamento|com erro/.test(m)) && (
+              <button type="button" className="link-btn" disabled={!!busy} onClick={() => void apply(held.gatilho, held.versao, true)}>
+                {held.gatilho === "voltar" ? "Voltar mesmo assim" : "Atualizar mesmo assim"}
+              </button>
+            )}
+          </div>
+        )}
+        {info?.instalada && (
+          <div className="setting-row">
+            <span className="setting-label">
+              Entrar sozinha
+              <span className="small">
+                A versão pronta entra sozinha quando ninguém trabalha há esse tempo (nenhum agente trabalhando, nenhum lote, tarefa da coluna Auto
+                ou automação rodando e nada digitado), com uma tela mostrando as novidades. Ao abrir a MÊTIS ela entra sempre.
+              </span>
+            </span>
+            <div className="segmented" role="radiogroup" aria-label="Entrar sozinha depois de">
+              {[5, 10, 15, 30, 0].map((minutes) => (
+                <button key={minutes} type="button" role="radio" aria-checked={(info.ocioso_min ?? 5) === minutes} onClick={() => void saveIdle(minutes)}>
+                  {minutes ? `${minutes} min` : "Só ao abrir"}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {info?.instalada && info.anterior && (
+          <div className="setting-row">
+            <span className="setting-label">
+              Voltar
+              <span className="small">
+                {info.anterior.pronta
+                  ? `O app da ${info.anterior.versao} ficou guardado: voltar é a mesma troca, sem build, com os terminais vivos.`
+                  : `A ${info.anterior.versao} ficou guardada sem o app pronto: voltar abre um terminal que monta e instala ela; depois é fechar e abrir a MÊTIS.`}
+              </span>
+            </span>
+            <button type="button" className="pill ghost" disabled={!!busy} onClick={() => void goBack()}>
+              {busy === "voltar" ? "Começando…" : `Voltar para ${info.anterior.versao}`}
+            </button>
+          </div>
         )}
         {error && <div className="error-box">{error}</div>}
         <div className="setting-row">

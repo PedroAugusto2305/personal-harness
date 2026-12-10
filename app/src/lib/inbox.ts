@@ -31,7 +31,8 @@ export interface Notice {
 }
 
 export interface NoticeAction {
-  tipo: "publicar";
+  /** "publicar": o push da versão lançada (v1.17.0). "atualizar": aplicar agora a versão pronta (A4). */
+  tipo: "publicar" | "atualizar";
   versao: string;
 }
 

@@ -1,0 +1,184 @@
+/* A4: a tela que cobre a janela enquanto a versão nova entra (UpdateCover.tsx). */
+.upd-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: color-mix(in srgb, var(--bar) 94%, transparent);
+  backdrop-filter: blur(6px);
+}
+.upd-card {
+  width: min(680px, 100%);
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px 30px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.upd-brand {
+  font-family: var(--disp);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: var(--acct);
+}
+.upd-card h1 {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--tx);
+}
+.upd-card[data-erro="true"] h1 {
+  color: var(--err);
+}
+.upd-text {
+  margin: 0;
+  color: var(--mut);
+  line-height: 1.5;
+}
+.upd-steps {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.upd-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fnt);
+}
+.upd-steps li[data-estado="feito"] {
+  color: var(--mut);
+}
+.upd-steps li[data-estado="agora"] {
+  color: var(--tx);
+  font-weight: 600;
+}
+.upd-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--line2);
+  flex: 0 0 auto;
+}
+.upd-steps li[data-estado="feito"] .upd-dot {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.upd-steps li[data-estado="agora"] .upd-dot {
+  border-color: var(--acc);
+  animation: upd-pulse 1.2s ease-in-out infinite;
+}
+@keyframes upd-pulse {
+  50% {
+    background: var(--acc);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .upd-steps li[data-estado="agora"] .upd-dot {
+    animation: none;
+    background: var(--acc);
+  }
+}
+.upd-now {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--acct);
+}
+.upd-news {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  border-top: 1px solid var(--hair);
+  padding-top: 14px;
+}
+.upd-news h2 {
+  margin: 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fnt);
+}
+.upd-news-list {
+  overflow: auto;
+  min-height: 0;
+  display: grid;
+  gap: 6px;
+  padding-right: 4px;
+}
+.upd-entry {
+  border: 1px solid var(--hair);
+  border-radius: 9px;
+  background: var(--elev);
+}
+.upd-entry-head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: var(--tx);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.upd-entry-tag {
+  color: var(--acct);
+  flex: 0 0 auto;
+}
+.upd-entry-title {
+  flex: 1;
+}
+.upd-entry-caret {
+  color: var(--fnt);
+}
+.upd-entry-body {
+  padding: 0 14px 12px;
+  color: var(--mut);
+  line-height: 1.5;
+  font-size: 13px;
+}
+.upd-entry-body h4 {
+  margin: 12px 0 4px;
+  color: var(--tx);
+  font-size: 13px;
+}
+.upd-entry-body p {
+  margin: 4px 0;
+}
+.upd-entry-body .upd-item {
+  padding-left: 14px;
+  position: relative;
+}
+.upd-entry-body .upd-item::before {
+  content: "·";
+  position: absolute;
+  left: 3px;
+  color: var(--acct);
+}
+.upd-entry-body .upd-item[data-nivel="1"] {
+  margin-left: 16px;
+}
+.upd-entry-body code {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--tx);
+}
+.upd-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  color: var(--fnt);
+}

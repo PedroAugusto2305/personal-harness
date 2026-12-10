@@ -265,7 +265,52 @@ export interface Preparo {
   fim?: number;
 }
 
+/** A4: uma entrada do CHANGELOG.md entre a versão em uso e a nova ("O que há de novo"). */
+export interface Novidade {
+  versao: string;
+  titulo: string;
+  /** O texto da entrada em Markdown, como está no CHANGELOG.md. */
+  texto: string;
+}
+
+/** A4: a troca de versão que o ajudante faz (`<dados>/aplicar.json`, `GET /sistema/aplicar`). */
+export interface Aplicar {
+  /** aplicando (o ajudante trabalhando), aplicada, voltou (o núcleo novo não subiu) ou parou (no meio). */
+  estado?: "aplicando" | "aplicada" | "voltou" | "parou";
+  /** preparando, trocando, reiniciando, religando, abrindo (a janela fecha sozinha), voltando, pronta. */
+  passo?: string;
+  gatilho?: "ocioso" | "abertura" | "agora" | "voltar";
+  de?: string;
+  para?: string;
+  /** Voltando de propósito para uma versão mais velha (sem novidades). */
+  voltar?: boolean;
+  erro?: string;
+  visto?: boolean;
+  novidades?: Novidade[];
+  inicio?: number;
+  fim?: number;
+  log?: string;
+  /** O pid da janela que o ajudante espera fechar (0: nenhuma). */
+  janela?: number;
+  /** Só no GET: um ajudante está trabalhando agora. */
+  rodando?: boolean;
+  /** Só no GET: os minutos sem atividade que contam (0: só ao abrir ou no Atualizar agora). */
+  ocioso_min?: number;
+  /** Só no GET: o que segura a aplicação sozinha agora. */
+  segura?: string[];
+}
+
+/** A4: a resposta do `POST /sistema/aplicar`. */
+export interface AplicarResposta {
+  aplicando: boolean;
+  versao?: string | null;
+  /** O que segurou (vazio quando começou). */
+  motivos: string[];
+  aplicar?: Aplicar;
+}
+
 export type CoreEvent =
+  | { type: "aplicar"; aplicar: Aplicar }
   | { type: "hello"; version?: string; sessions: Session[]; usage: Usage; accounts: Accounts; projects: Project[]; agents: Agent[] }
   | { type: "prefs"; prefs: Prefs }
   | { type: "comandos" }
@@ -1278,6 +1323,8 @@ export interface Prefs {
   editor_externo?: string;
   /** v0.9.8: minutos parado até hibernar o agente (0 = nunca). */
   hibernar_min?: number;
+  /** A4: minutos sem ninguém trabalhando até a versão pronta entrar sozinha (0: só ao abrir ou no Atualizar agora). */
+  atualizar_ocioso_min?: number;
   /** v1.2.0: o painel do Claude e do Codex abre na conversa ou no terminal. */
   vista_agente?: "conversa" | "terminal";
   /** v1.10.0: o agente da galeria de cada papel da aba Projetos. */
@@ -1409,6 +1456,10 @@ export interface VersionInfo {
   preparo?: Preparo | null;
   /** Há uma preparação rodando agora. */
   preparando?: boolean;
+  /** A4: a versão para onde Ajustes → Sobre volta e se o app dela ficou guardado (volta instantânea). */
+  anterior?: { versao: string; pronta: boolean } | null;
+  /** A4: minutos sem atividade até a versão pronta entrar sozinha (0: só ao abrir ou no Atualizar agora). */
+  ocioso_min?: number;
 }
 
 // --- Git e GitHub (v0.9.6) --------------------------------------------------------------

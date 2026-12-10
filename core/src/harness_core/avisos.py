@@ -132,9 +132,22 @@ def aviso_preparo(state: dict, em_uso: str = "") -> dict | None:
     estado = state.get("estado")
     if estado == "pronta":
         uso = f"Você usa a v{em_uso}. " if em_uso else ""
-        return aviso(f"MÊTIS {versao} pronta", where, f"{uso}Montada e testada em segundo plano: atualizar não espera build. Ajustes → Sobre.")
+        return aviso(f"MÊTIS {versao} pronta", where, f"{uso}Montada e testada: entra sozinha quando ninguém estiver trabalhando ou ao abrir a MÊTIS.")
     if estado == "erro":
         return aviso(f"MÊTIS {versao} com erro", where, f"{state.get('erro') or 'A preparação parou.'} A versão em uso segue igual; o registro está em Ajustes → Sobre.")
+    return None
+
+
+def aviso_aplicar(state: dict) -> dict | None:
+    """A4: o fim de uma troca de versão que a janela não viu (fechada): a volta para a anterior ou a parada no meio."""
+    where = "Atualização da MÊTIS"
+    para, de = state.get("para") or "a versão nova", state.get("de") or "a anterior"
+    if state.get("estado") == "voltou":
+        if state.get("voltar"):
+            return aviso(f"A MÊTIS não voltou para a {para}", where, f"{state.get('erro') or 'O núcleo não respondeu.'} Segue a {de}.")
+        return aviso(f"MÊTIS {para} não subiu: voltou para a {de}", where, f"{state.get('erro') or 'O núcleo novo não respondeu.'} A {para} fica com erro e não é aplicada de novo sozinha.")
+    if state.get("estado") == "parou":
+        return aviso(f"A troca para a {para} parou no meio", where, state.get("erro") or "Confira a versão em Ajustes → Sobre.")
     return None
 
 

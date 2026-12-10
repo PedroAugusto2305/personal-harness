@@ -26,6 +26,8 @@ AWAKE_MODES = ("nunca", "agente", "sempre")
 GIT_AGENTS = ("claude", "codex")
 #: v0.9.8: minutos esperando até o agente hibernar (0 = nunca).
 HIBERNATE_MINUTES = (0, 15, 30, 60)
+#: A4: minutos sem atividade até a versão pronta entrar sozinha (0 = só na abertura e no Atualizar agora).
+IDLE_UPDATE_MINUTES = (0, 5, 10, 15, 30)
 AGENT_VIEWS = ("conversa", "terminal")
 RECIPE_MAX = 4000
 NOTEBOOK_ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
@@ -58,6 +60,8 @@ DEFAULTS: dict[str, Any] = {
     "agente_git": "claude",
     "editor_externo": "",
     "hibernar_min": 0,
+    # A4: minutos sem ninguém trabalhando até a versão pronta entrar sozinha (0: só ao abrir ou no Atualizar agora).
+    "atualizar_ocioso_min": 5,
     "vista_agente": "conversa",
     # v0.9.8: o projeto do Brain onde mora o mapa do estudo (conceitos/) e o cronograma.
     "estudo_projeto": "AI Engineer 2027",
@@ -117,6 +121,9 @@ class Prefs:
                 if key == "hibernar_min":
                     if isinstance(value, bool) or not isinstance(value, int) or value not in HIBERNATE_MINUTES:
                         raise PrefsError("hibernar é 0 (nunca), 15, 30 ou 60 minutos")
+                if key == "atualizar_ocioso_min":
+                    if isinstance(value, bool) or not isinstance(value, int) or value not in IDLE_UPDATE_MINUTES:
+                        raise PrefsError("a versão nova entra sozinha depois de 5, 10, 15 ou 30 minutos sem atividade, ou 0 (só ao abrir)")
                 if key == "vista_agente" and value not in AGENT_VIEWS:
                     raise PrefsError(f"o agente abre em {' ou '.join(AGENT_VIEWS)}")
                 if key == "editor_externo":

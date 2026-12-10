@@ -386,6 +386,49 @@ async fn core_restart(state: tauri::State<'_, CoreState>) -> Result<CoreInfo, St
     Ok(info)
 }
 
+/// A4: o núcleo foi trocado por fora (o ajudante que aplica a versão nova subiu outro, com outro token):
+/// a janela se liga ao que estiver no ar agora; se nenhum responder em 30 s, sobe um.
+#[tauri::command]
+async fn core_reconnect(state: tauri::State<'_, CoreState>) -> Result<CoreInfo, String> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let found = loop {
+        if let Some(info) = existing_core() {
+            break Some(info);
+        }
+        if Instant::now() >= deadline {
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    };
+    let (info, child) = match found {
+        Some(info) => (info, None),
+        None => spawn_ready(),
+    };
+    *state.child.lock().map_err(|e| e.to_string())? = child;
+    *state.info.lock().map_err(|e| e.to_string())? = info.clone();
+    Ok(info)
+}
+
+/// A4: o passo da troca de versão, que o ajudante grava em `<dados>/aplicar.json`. A janela lê por
+/// aqui porque o núcleo sai do ar no meio da troca.
+#[tauri::command]
+fn update_progress() -> Option<String> {
+    std::fs::read_to_string(harness_home().join("aplicar.json")).ok()
+}
+
+/// A4: o pid e o executável deste app, para o ajudante esperar a janela fechar e trocar o .app certo.
+#[tauri::command]
+fn app_identity() -> serde_json::Value {
+    let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    serde_json::json!({ "pid": std::process::id(), "exe": exe })
+}
+
+/// A4: a janela fecha sozinha para o ajudante trocar o app (sem ⌘Q). O núcleo não é tocado aqui.
+#[tauri::command]
+fn app_quit(app: AppHandle) {
+    app.exit(0);
+}
+
 /// Troca de perfil (v0.9.8): o núcleo atual já gravou o perfil novo como ativo; aqui ele é
 /// desligado (os terminais dele fecham), o registro é relido e sobe o núcleo do outro perfil
 /// (ou o app se liga a ele, se já estiver no ar). A tela recarrega depois.
@@ -486,6 +529,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             core_info,
             core_restart,
+            core_reconnect,
+            update_progress,
+            app_identity,
+            app_quit,
             profile_switch,
             capture_open,
             browser::browser_open,

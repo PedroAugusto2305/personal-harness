@@ -100,7 +100,13 @@ export function Bell({ items, unread, open, onToggle, onClose, onPick, onMarkAll
                   {notice.acao && onAction && (
                     <div className="inbox-action">
                       <button type="button" className="btn primary" disabled={busy !== null} onClick={() => act(notice)}>
-                        {busy === notice.id ? "Publicando…" : `Publicar ${notice.acao.versao}`}
+                        {notice.acao.tipo === "atualizar"
+                          ? busy === notice.id
+                            ? "Começando…"
+                            : "Atualizar agora"
+                          : busy === notice.id
+                            ? "Publicando…"
+                            : `Publicar ${notice.acao.versao}`}
                       </button>
                     </div>
                   )}
