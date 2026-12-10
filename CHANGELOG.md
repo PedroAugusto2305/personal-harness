@@ -2,6 +2,14 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.17.1 · a instalação não apaga mais a cópia do núcleo em uso
+
+Achado ao instalar a v1.17.0: o `metis atualizar` apagou `~/.harness/versoes/v1.15.0`, que era de onde rodava o núcleo em uso. O núcleo seguiu de pé, com o código na memória, mas o comando `metis` dos terminais ficou apontando para uma pasta que não existia mais até o núcleo reiniciar.
+
+- **Causa:** o `instalar.sh` guarda as duas versões mais novas e qualquer uma cujo núcleo ainda esteja rodando. Para saber se está rodando, usa o `pgrep -f`, e no Mac o `pgrep` deixa de fora os próprios ancestrais. O `metis atualizar` roda num terminal da MÊTIS, filho do núcleo em uso, então a trava nunca o via. O defeito existia desde a v0.9.4 e só apareceu quando havia três cópias com o núcleo na mais velha.
+- **Correção:** `pgrep -a -f`, que inclui os ancestrais.
+- **Teste:** `test_installer_keeps_the_copy_of_the_core_it_runs_under` em `core/tests/test_v1170_lancar.py` (o instalador roda como filho do "núcleo" de uma cópia velha: ela fica, e a cópia parada sai).
+
 ## v1.17.0 · lançar a versão nova sem passos à mão, as conversas de volta depois de reiniciar o núcleo e a prova da MÊTIS em Swift
 
 A 1.17.0 junta tarefas do kanban feitas em paralelo no lote a0138050, cada uma na sua worktree, num lançamento só.

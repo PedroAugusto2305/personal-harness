@@ -82,11 +82,13 @@ mv "$APPS/$APP_NAME.novo" "$APPS/$APP_NAME"
 printf '%s\n' "$TAG" > "$DATA/versao-instalada"
 
 # Ficam as duas versões mais novas e qualquer uma cujo núcleo ainda esteja rodando.
+# `pgrep -a` (v1.17.1): no Mac o pgrep deixa de fora os próprios ancestrais, e o `metis atualizar`
+# roda num terminal da MÊTIS, filho do núcleo em uso. Sem o -a, a cópia dele era apagada com ele no ar.
 count=$(ls -1 "$DATA/versoes" | wc -l | tr -d ' ')
 if [ "$count" -gt 2 ]; then
   ls -1 "$DATA/versoes" | sort -V | head -n $((count - 2)) | while read -r old; do
     [ "$old" = "$TAG" ] && continue
-    if pgrep -f "$DATA/versoes/$old/core" >/dev/null 2>&1; then
+    if pgrep -a -f "$DATA/versoes/$old/core" >/dev/null 2>&1; then
       say "mantendo $old: o núcleo dela ainda está rodando"
     else
       rm -rf "$DATA/versoes/$old"

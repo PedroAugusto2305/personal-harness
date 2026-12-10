@@ -401,3 +401,23 @@ def test_old_copy_pointing_at_a_deleted_worktree_heals_through_the_projects(meti
     assert info["repositorio"] == str(metis.repo.resolve())
     assert (metis.home / "repositorio").read_text(encoding="utf-8").strip() == str(metis.repo.resolve())
     assert git(copy, "remote", "get-url", "origin") == str(metis.repo.resolve())  # a cópia foi consertada
+
+
+@pytest.mark.skipif(shutil.which("ditto") is None, reason="o instalar.sh usa o ditto do macOS")
+def test_installer_keeps_the_copy_of_the_core_it_runs_under(metis):
+    """v1.17.1: o `metis atualizar` roda num terminal da MÊTIS, filho do núcleo em uso. No Mac o
+    pgrep deixa de fora os próprios ancestrais, então a cópia desse núcleo era apagada com ele no ar
+    (aconteceu ao instalar a v1.17.0 com o núcleo 1.15.0 rodando)."""
+    tools = stub_tools(metis.tmp / "bin")
+    versoes = metis.home / "versoes"
+    for old in ("v0.8.0", "v0.9.0", "v0.9.1"):
+        (versoes / old / "core").mkdir(parents=True)
+    # O "núcleo" da v0.9.0 é o pai do instalador, como o núcleo é o pai de um terminal da MÊTIS.
+    nucleo = versoes / "v0.9.0" / "core" / "nucleo.sh"
+    nucleo.write_text('#!/bin/sh\nsh "$@"\n', encoding="utf-8")
+    env = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "HARNESS_HOME": str(metis.home), "METIS_APPS": str(metis.tmp / "Applications"),
+           "METIS_BUILD": str(metis.tmp / "build"), "METIS_REPO": str(metis.repo)}  # fmt: skip
+    done = subprocess.run(["sh", str(nucleo), str(metis.repo / "scripts/instalar.sh"), "v1.0.0"], env=env, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert "mantendo v0.9.0: o núcleo dela ainda está rodando" in done.stdout
+    assert sorted(p.name for p in versoes.iterdir()) == ["v0.9.0", "v0.9.1", "v1.0.0"]  # a v0.8.0, parada, saiu
