@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.16.0)
+## O que já faz (v1.17.0)
+
+**Na 1.17.0:** **lançar uma versão nova é um comando só**, que o fim do lote chama sozinho no repositório da MÊTIS: `metis lancar` confere o main (verde, e por fast-forward com o do GitHub), propõe a versão pelos commits (`feat:` sobe a menor, `fix:` a correção), escreve a entrada do `CHANGELOG.md`, cria a tag e faz o push. Se o push for bloqueado, a versão fica pronta e o sino mostra **Publicar vX** com um botão. E a MÊTIS instalada procura a versão nova só no repositório principal, mesmo quando a worktree de onde o instalador rodou foi apagada.
 
 **Na 1.16.0:** os **avisos do Mac** ficaram claros: o título diz quem e o que houve ("Hermes terminou", "Hermes precisa de você"), o subtítulo diz a sessão de origem (`projeto › worktree`) e o corpo traz a última fala do agente ou o que ele pede, em português. O clique leva à sessão, à aprovação, às Automações, ao Kanban ou à atualização. Ajustes → Agentes e avisos abre as Notificações do macOS quando os avisos da MÊTIS ainda não estão liberados (sem a permissão, eles saem pelo Editor de Scripts, sem o ícone).
 
@@ -292,6 +294,7 @@ metis worktree nova personal-harness --branch origin/ajuste  # a partir de um br
 metis agente codex "rode os testes" # abre outro agente num terminal (claude, codex ou um agente salvo)
 metis versao                       # a versão em uso e se há uma nova
 metis atualizar                    # instala a versão nova neste terminal (ou: metis atualizar v0.9.4)
+metis lancar                       # lança a versão nova: main verde, versão, CHANGELOG, tag e push (--simular só mostra)
 ```
 
 O nome antigo, `harness`, continua funcionando como apelido. Os dados seguem em `~/.harness`.
@@ -308,6 +311,8 @@ Precisa de `uv`, Node 22+, Rust e o Xcode Command Line Tools.
 - Cada versão vira uma cópia em `~/.harness/versoes/<versão>`, com o núcleo dela; o app vai para `/Applications/MÊTIS.app`. Ficam as duas cópias mais novas (e qualquer uma cujo núcleo ainda esteja rodando).
 - A primeira instalação compila o app inteiro e demora vários minutos num Mac Intel; as seguintes reaproveitam o cache em `~/.harness/build`.
 - Os dados (agentes, rotinas, automações, contas, conectores) seguem em `~/.harness`, de qualquer versão.
+- A versão nova vem sempre do repositório principal (gravado em `~/.harness/repositorio`), mesmo que o script rode de uma worktree.
+- **Lançar** (criar a versão que a instalada vai oferecer): `metis lancar`, ou sozinho no fim de um lote da coluna Auto no repositório da MÊTIS. Confere o main, propõe a versão pelos commits desde a última tag, escreve a versão nos arquivos e a entrada do `CHANGELOG.md` (a que a tarefa já escreveu fica), roda a suíte do núcleo, cria a tag e faz o push. Com o push bloqueado, o sino mostra **Publicar vX**. `metis lancar --simular` mostra o que faria.
 - Depois de instalar ou atualizar: feche a MÊTIS (⌘Q) e abra de novo. Os terminais continuam; quando quiser, a janela oferece reiniciar o núcleo para a versão nova (isso fecha os terminais).
 
 ## Desenvolver

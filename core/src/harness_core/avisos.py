@@ -109,3 +109,17 @@ def aviso_aprovacao(quem: str, resumo: str, ferramenta: str, origin: str) -> dic
 def aviso_lote(titulo: str, texto: str) -> dict:
     """Aviso da coluna Auto do Kanban (o lote espera o Pedro ou chegou ao main); o projeto vem no título."""
     return aviso(titulo, f"Kanban{SEP}coluna Auto", texto)
+
+
+def aviso_lancamento(state: dict) -> dict | None:
+    """v1.17.0: o fim de um lançamento da MÊTIS (`lancar.py`). None quando não há o que avisar."""
+    versao = state.get("versao") or "a versão nova"
+    where = "Lançamento da MÊTIS"
+    estado = state.get("estado")
+    if estado == "publicar":
+        return aviso(f"MÊTIS {versao} pronta para publicar", where, "A tag está no repositório e o push não foi. Aperte Publicar no sino da MÊTIS.")
+    if estado == "publicada":
+        return aviso(f"MÊTIS {versao} lançada", where, "O main e a tag estão no GitHub. A MÊTIS instalada já oferece a versão nova.")
+    if estado == "erro":
+        return aviso("Lançamento da MÊTIS parou", where, state.get("erro") or "Veja o registro em Ajustes → Sobre.")
+    return None

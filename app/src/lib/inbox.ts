@@ -24,6 +24,15 @@ export interface Notice {
   sessao?: string;
   aprovacao?: string;
   automacao?: string;
+  /** v1.17.0: um botão no aviso do sino. "publicar": o push da versão que o lançamento deixou pronta. */
+  acao?: NoticeAction;
+  /** v1.17.0: aviso com a mesma chave não entra de novo (o lançamento lido de novo ao religar). */
+  chave?: string;
+}
+
+export interface NoticeAction {
+  tipo: "publicar";
+  versao: string;
 }
 
 /** v1.16.0: o aviso do Mac no padrão de `avisos.py` do núcleo. O sino da janela segue com
@@ -79,8 +88,8 @@ function save(items: Notice[]) {
 
 export function useInbox(client: CoreClient | null, prefs: Prefs | null) {
   const [items, setItems] = useState<Notice[]>(load);
-  const live = useRef({ client, prefs });
-  live.current = { client, prefs };
+  const live = useRef({ client, prefs, items });
+  live.current = { client, prefs, items };
 
   useEffect(() => save(items), [items]);
 
@@ -95,8 +104,10 @@ export function useInbox(client: CoreClient | null, prefs: Prefs | null) {
     const { client: core, prefs: current } = live.current;
     const avisos = current?.avisos ?? DEFAULT_AVISOS;
     if ((avisos as unknown as Record<string, unknown>)[notice.kind] === false) return; // desligado nos Ajustes
+    if (notice.chave && live.current.items.some((n) => n.chave === notice.chave)) return; // já avisado
     const { mac: _mac, ...bell } = notice;
     const item: Notice = { ...bell, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), lido: false };
+    live.current.items = [item, ...live.current.items]; // dois avisos com a mesma chave no mesmo instante
     setItems((all) => [item, ...all].slice(0, MAX));
     if (avisos.silencio) return;
     if (!document.hasFocus()) {
@@ -124,11 +135,20 @@ export function useInbox(client: CoreClient | null, prefs: Prefs | null) {
     [],
   );
 
+  /** v1.17.0: a ação do aviso foi feita (ou não vale mais): o botão some e o aviso fica lido. */
+  const settle = useCallback(
+    (chave: string) =>
+      setItems((all) =>
+        all.some((n) => n.chave === chave && (n.acao || !n.lido)) ? all.map((n) => (n.chave === chave ? { ...n, acao: undefined, lido: true } : n)) : all,
+      ),
+    [],
+  );
+
   const markAllRead = useCallback(() => setItems((all) => (all.some((n) => !n.lido) ? all.map((n) => ({ ...n, lido: true })) : all)), []);
 
   const clear = useCallback(() => setItems([]), []);
 
-  return { items, unread, push, markRead, markSession, markAllRead, clear };
+  return { items, unread, push, markRead, markSession, markAllRead, clear, settle };
 }
 
 export type Inbox = ReturnType<typeof useInbox>;

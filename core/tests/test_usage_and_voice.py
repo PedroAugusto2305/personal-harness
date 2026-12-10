@@ -311,10 +311,16 @@ def test_avif_disguised_as_png_becomes_a_real_png(tmp_path):
         assert image.format == "PNG" and image.size == (40, 30)
 
 
-def test_harness_command_works_inside_app_terminals(settings, accounts):
+def test_harness_command_works_inside_app_terminals(settings, accounts, monkeypatch):
+    import os
     import subprocess
 
     from harness_core.sessions import child_env
+
+    # v1.17.0: rodando de dentro de um terminal da MÊTIS, o PATH herdado já tem o `metis` da MÊTIS
+    # de verdade (~/.harness/bin), que viria antes do atalho deste núcleo. O teste confere o atalho.
+    inherited = [d for d in os.environ.get("PATH", "").split(":") if d and not any(os.path.exists(os.path.join(d, c)) for c in ("metis", "harness"))]
+    monkeypatch.setenv("PATH", ":".join(inherited))
 
     with TestClient(create_app(settings, accounts=accounts, poll_codex=False)) as client:
         created = client.post("/sessions", json={"kind": "shell", "cwd": "/tmp", "tag": "float"}, headers=AUTH).json()

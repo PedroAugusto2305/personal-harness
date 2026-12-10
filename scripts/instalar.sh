@@ -10,11 +10,22 @@
 # e o núcleo reiniciado (a janela nova oferece). Os dados ficam onde estão, em ~/.harness.
 # A MÊTIS de desenvolvimento (scripts/dev.sh) é outra: roda do repositório, em ~/.harness-dev.
 #
+# A versão nova vem sempre do repositório principal, mesmo quando o script roda de uma worktree
+# (v1.17.0): a cópia instalada aponta para ele e o caminho fica em ~/.harness/repositorio, onde a
+# MÊTIS procura a versão nova. Antes, a cópia apontava para a pasta de onde o script rodou, e uma
+# worktree apagada deixava a MÊTIS sem achar versão nova.
+#
 # Variáveis para teste: METIS_REPO (o repositório), HARNESS_HOME (os dados), METIS_APPS
 # (a pasta do app) e METIS_BUILD (o cache de compilação, padrão ~/.harness/build).
 set -eu
 
-REPO="${METIS_REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
+FROM="${METIS_REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
+COMMON="$(cd "$FROM" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)" \
+  || { printf '\033[31mmetis: %s não é um repositório git\033[0m\n' "$FROM" >&2; exit 1; }
+case "$COMMON" in
+  */.git) REPO="${COMMON%/.git}" ;;
+  *) REPO="$COMMON" ;;
+esac
 DATA="${HARNESS_HOME:-$HOME/.harness}"
 APP_NAME="MÊTIS.app"
 
@@ -35,6 +46,9 @@ mkdir -p "$DATA/versoes"
 if [ ! -d "$DEST/.git" ]; then
   git clone --quiet --local --no-checkout "$REPO" "$DEST"
 fi
+# Cópia feita por um instalador antigo pode apontar para uma worktree (que pode ter sumido).
+git -C "$DEST" remote set-url origin "$REPO"
+printf '%s\n' "$REPO" > "$DATA/repositorio"
 git -C "$DEST" fetch --quiet --tags origin
 git -C "$DEST" -c advice.detachedHead=false checkout --quiet --force "$TAG"
 

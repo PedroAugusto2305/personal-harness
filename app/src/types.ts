@@ -234,12 +234,29 @@ export interface MacNoticeText {
   texto: string;
 }
 
+/** v1.17.0: o último lançamento da MÊTIS (`metis lancar` ou o fim de um lote; `lancar.py` no núcleo). */
+export interface Lancamento {
+  /** lancando, publicar (pronta, falta o push), publicada, erro ou nada (nenhum commit pede versão). */
+  estado?: "lancando" | "publicar" | "publicada" | "erro" | "nada";
+  versao?: string;
+  anterior?: string;
+  titulo?: string;
+  passo?: string;
+  origem?: "mao" | "lote";
+  erro?: string;
+  push_erro?: string;
+  log?: string;
+  /** Só no `GET /sistema/lancamento`: há um lançamento rodando agora. */
+  rodando?: boolean;
+}
+
 export type CoreEvent =
   | { type: "hello"; version?: string; sessions: Session[]; usage: Usage; accounts: Accounts; projects: Project[]; agents: Agent[] }
   | { type: "prefs"; prefs: Prefs }
   | { type: "comandos" }
   | { type: "session.hibernate"; id: string; hibernando: boolean }
   | { type: "atualizacao"; nova: string; versao: string }
+  | { type: "lancamento"; lancamento: Lancamento }
   | { type: "atalhos" }
   | { type: "awake"; ativo: boolean }
   | { type: "session.created"; session: Session }

@@ -14,6 +14,8 @@ export interface BellProps {
   onPick: (notice: Notice) => void;
   onMarkAllRead: () => void;
   onClear: () => void;
+  /** v1.17.0: o botão do aviso (Publicar vX). Devolve quando terminou, para o botão sair do "…". */
+  onAction?: (notice: Notice) => Promise<void>;
 }
 
 const NOTICE_GLYPH: Record<NoticeKind, { glyph: string; color: string }> = {
@@ -25,8 +27,14 @@ const NOTICE_GLYPH: Record<NoticeKind, { glyph: string; color: string }> = {
 };
 
 /** Sino dos avisos: o número é o que falta ler; o menu lista os últimos 50. */
-export function Bell({ items, unread, open, onToggle, onClose, onPick, onMarkAllRead, onClear }: BellProps) {
+export function Bell({ items, unread, open, onToggle, onClose, onPick, onMarkAllRead, onClear, onAction }: BellProps) {
   const box = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const act = (notice: Notice) => {
+    if (!onAction || busy) return;
+    setBusy(notice.id);
+    void onAction(notice).finally(() => setBusy(null));
+  };
   useEffect(() => {
     if (!open) return;
     const away = (event: MouseEvent) => {
@@ -89,6 +97,13 @@ export function Bell({ items, unread, open, onToggle, onClose, onPick, onMarkAll
                       {ago(notice.at)}
                     </span>
                   </button>
+                  {notice.acao && onAction && (
+                    <div className="inbox-action">
+                      <button type="button" className="btn primary" disabled={busy !== null} onClick={() => act(notice)}>
+                        {busy === notice.id ? "Publicando…" : `Publicar ${notice.acao.versao}`}
+                      </button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

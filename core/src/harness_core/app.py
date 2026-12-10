@@ -51,7 +51,7 @@ from .history import codex_rollout_for, sources as history_sources
 from .history import list_sessions as history_sessions
 from .system import Awake, list_skills, mac_notify, notifier, process_table, set_notifier, tree_usage, wants_awake
 from .prefs import PrefsError
-from . import avisos, barra, ghostty, github, pastas, system, themes, updates
+from . import avisos, barra, ghostty, github, lancar, pastas, system, themes, updates
 from . import app_themes, barra_lateral
 from .commands import CommandError, CommandStore, Keymap, UnknownCommand
 from .transcript import context_breakdown, last_messages
@@ -1227,6 +1227,73 @@ def create_app(
         session = manager.create("shell", info["repositorio"], title=f"Atualizar a MÊTIS · {tag}")
         manager.send_text(session.id, updates.update_command(info["repositorio"], tag), paste=False)
         return session.to_dict()
+
+    # --- v1.17.0: lançar a versão nova sem passos à mão (lancar.py) ----------------------
+
+    def launch_announce(state: dict) -> None:
+        """Cada passo vai à janela (`lancamento`), que põe o fim no sino; com ela fechada, o fim
+        vira aviso do Mac pelo próprio núcleo (e o sino o pega ao abrir, por `GET /sistema/lancamento`)."""
+        manager.events.publish({"type": "lancamento", "lancamento": state})
+        if state.get("estado") in ("lancando", "nada") or manager.events.listeners:
+            return
+        notice = avisos.aviso_lancamento(state)
+        notices = manager.prefs.get()["avisos"]
+        if notice and not notices["silencio"]:
+            mac_notify(notice["titulo"], notice["texto"], notices["som"], "versao:", "lancamento", notice["subtitulo"])
+
+    def launch_repo() -> str | None:
+        return updates.install_info(settings.home)["repositorio"]
+
+    def start_launch(origem: str, do_push: bool = True, versao: str = "") -> bool:
+        """Lança em segundo plano. False se já há um lançamento rodando ou não há repositório."""
+        repo = launch_repo()
+        if not repo or lancar.running(settings.home):
+            return False
+
+        def work() -> None:
+            try:
+                lancar.launch(repo, settings.home, versao=versao, origem=origem, do_push=do_push, on_step=launch_announce)
+            except lancar.LaunchError as exc:  # outro lançamento pegou a trava no meio do caminho
+                manager.events.publish({"type": "lancamento", "lancamento": {**lancar.read_state(settings.home), "aviso": str(exc)}})
+
+        threading.Thread(target=work, name="metis-lancar", daemon=True).start()
+        return True
+
+    app.state.start_launch = start_launch
+
+    @app.get("/sistema/lancamento", dependencies=[Depends(require_token)])
+    def launch_state() -> dict:
+        """O último lançamento (estado, versão, passo, erro) e se há um rodando agora."""
+        return {**lancar.read_state(settings.home), "rodando": lancar.running(settings.home)}
+
+    @app.post("/sistema/lancar", dependencies=[Depends(require_token)], status_code=202)
+    def launch_now(body: dict | None = None) -> dict:
+        """Lança a versão nova em segundo plano (o mesmo que `metis lancar`); o fim chega como evento."""
+        body = body or {}
+        if not launch_repo():
+            raise HTTPException(status_code=409, detail="não achei o repositório da MÊTIS para lançar")
+        if not start_launch("mao", bool(body.get("push", True)), str(body.get("versao") or "")):
+            raise HTTPException(status_code=409, detail="já há um lançamento da MÊTIS rodando")
+        return {"ok": True}
+
+    @app.post("/sistema/lancamento/publicar", dependencies=[Depends(require_token)])
+    async def launch_publish() -> dict:
+        """O botão "Publicar vX" do sino: o push do main e da tag que ficaram prontos."""
+        try:
+            return await asyncio.to_thread(lancar.publish, settings.home, launch_announce)
+        except lancar.LaunchError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.post("/sistema/lancamento/avisar", dependencies=[Depends(require_token)], status_code=204)
+    def launch_notify() -> None:
+        """O `metis lancar` rodado num terminal terminou: a janela e o sino ficam sabendo."""
+        state = lancar.read_state(settings.home)
+        if state:
+            launch_announce(state)
+
+    def lote_landed(lote) -> bool:
+        """v1.17.0: o lote levou o main da MÊTIS adiante: lança a versão nova sozinho."""
+        return lancar.is_metis_repo(lote.repo, launch_repo()) and start_launch("lote")
 
     # --- perfis e backup (v0.9.8, parte 5) -----------------------------------------------
 
@@ -3000,7 +3067,8 @@ def create_app(
             mac_notify(notice["titulo"], notice["texto"], notices["som"], "kanban:", "lotes", notice["subtitulo"])
 
     lotes = LoteManager(settings.home / "kanban-lotes.json", queue=auto, prepare=lote_prepare, open_agent=lote_open, send=lote_send,
-                        alive=lote_alive, notify=lote_notify, publish=lambda event: manager.events.publish(event))  # fmt: skip
+                        alive=lote_alive, notify=lote_notify, publish=lambda event: manager.events.publish(event),
+                        on_land=lote_landed)  # fmt: skip
     lotes.sync([i.to_dict() for i in auto.items])  # o que rodava quando o núcleo caiu volta como falha
     manager.events.listen(lotes.on_bus_event)
     app.state.lotes = lotes
