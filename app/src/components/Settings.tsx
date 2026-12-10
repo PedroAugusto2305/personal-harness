@@ -655,7 +655,8 @@ function AboutSection({ client, onUpdateStarted }: { client: CoreClient | null; 
     setError(null);
     try {
       await client.systemPrepare();
-      setInfo((old) => (old ? { ...old, preparando: true, preparo: { versao: old.nova ?? undefined, estado: "preparando", passo: "começando" } } : old));
+      // Do núcleo, não um "preparando" de mentira: um erro rápido pode ter chegado antes da resposta.
+      setInfo(await client.systemVersion(false));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {

@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.17.0)
+## O que já faz (v1.18.0)
+
+**Na 1.18.0:** a **versão nova fica pronta antes de você precisar dela**. Quando aparece uma tag nova (logo depois de lançar, ao abrir e a cada 2 horas), a MÊTIS instalada monta a cópia e o app em segundo plano, com prioridade baixa, e sobe o núcleo novo num teste rápido, isolado dos seus dados, para ver se ele responde. Só a versão **pronta** é oferecida, e atualizar não espera mais o build. A que fica **com erro** não é oferecida: Ajustes → Sobre mostra o motivo, o registro e **Tentar de novo** (`metis preparar`). A versão em uso não muda durante a preparação.
 
 **Na 1.17.0:** **lançar uma versão nova é um comando só**, que o fim do lote chama sozinho no repositório da MÊTIS: `metis lancar` confere o main (verde, e por fast-forward com o do GitHub), propõe a versão pelos commits (`feat:` sobe a menor, `fix:` a correção), escreve a entrada do `CHANGELOG.md`, cria a tag e faz o push. Se o push for bloqueado, a versão fica pronta e o sino mostra **Publicar vX** com um botão. E a MÊTIS instalada procura a versão nova só no repositório principal, mesmo quando a worktree de onde o instalador rodou foi apagada.
 

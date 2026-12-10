@@ -2,6 +2,20 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.18.0 · a versão nova preparada em segundo plano
+
+### Preparar a versão nova em segundo plano, com teste rápido (A3)
+
+Tarefa do kanban (3d50fc95; A3 da trilha de atualização em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md), seção 10.3, item 3): o build da versão (uv sync, npm ci e 3 a 4 minutos de Rust no Mac Intel) acontecia na frente do Pedro, na hora de atualizar, mesmo quando a mudança era só no Python.
+
+- **Quando:** a MÊTIS instalada procura tag nova no repositório principal ao subir o núcleo, logo depois de um lançamento (`metis lancar` ou o fim do lote) e a cada **2 horas** (antes, 6 h). A de desenvolvimento não prepara nada.
+- **Montar:** o núcleo roda o `instalar.sh --preparar <tag>` da própria versão nova, com prioridade baixa (`nice` e `taskpolicy -b`). Ele monta a cópia em `~/.harness/versoes/<tag>` (uv sync, npm ci, build) e guarda o app em `<cópia>/.pronta/MÊTIS.app`, sem tocar no app instalado nem na versão em uso. Uma montagem por vez (trava `versoes/.montando`): a instalação à mão espera a de segundo plano, e a de segundo plano deixa para a próxima rodada se houver outra.
+- **Teste rápido:** sobe o núcleo novo pelo `.venv` da cópia numa porta à parte, com `HOME`, pasta de dados, Brain, pastas de projeto e `.claude.json` temporários e `METIS_TESTE_RAPIDO=1` (sem agendador). Ele não enxerga as rotinas, automações e tarefas de verdade, então nada roda em dobro. Confere o `/health` (com a versão da tag) e o `/sessions` e derruba o núcleo de teste.
+- **Estados:** `preparando`, `pronta` e `erro` ("com erro"), em `~/.harness/preparo.json`, com o registro em `~/.harness/preparo/<tag>.log`. Só a pronta é oferecida: o aviso "MÊTIS vX pronta" sai quando ela fica pronta. A com erro avisa no sino, mostra o motivo e o registro em Ajustes → Sobre, e só é tentada de novo pelo **Tentar de novo** ou pelo `metis preparar`.
+- **Atualizar sem esperar build:** enquanto a aplicação sozinha (A4) não chega, o **Atualizar** de Ajustes → Sobre e o `metis atualizar` seguem como antes, mas pulam o `npm ci` e o build quando acham a versão preparada e testada no mesmo commit.
+- **Comandos e rotas:** `metis preparar [versão] [--ver]`, `POST /sistema/preparar`, `POST /sistema/preparo/avisar`, `preparo` e `preparando` no `GET /sistema/versao` e o evento `preparo`.
+- **Testes:** `core/tests/test_v1180_preparar.py` (o `instalar.sh --preparar` com ferramentas de mentira, a trava, o teste rápido com o núcleo de verdade isolado, núcleo quebrado de propósito, build com erro e a versão nova que vira pronta depois de um lançamento sem ninguém mexer).
+
 ## v1.17.1 · a instalação não apaga mais a cópia do núcleo em uso
 
 Achado ao instalar a v1.17.0: o `metis atualizar` apagou `~/.harness/versoes/v1.15.0`, que era de onde rodava o núcleo em uso. O núcleo seguiu de pé, com o código na memória, mas o comando `metis` dos terminais ficou apontando para uma pasta que não existia mais até o núcleo reiniciar.
