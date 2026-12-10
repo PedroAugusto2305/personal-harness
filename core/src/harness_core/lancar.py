@@ -535,6 +535,9 @@ def launch(
         except LaunchError as exc:
             step("parou", estado="erro", erro=str(exc), fim=time.time())
             return state  # o mesmo dicionário: o `finally` ainda acrescenta o registro
+        except Exception as exc:  # noqa: BLE001 - o estado nunca fica preso em "lancando"
+            step("parou", estado="erro", erro=f"erro inesperado: {exc}", fim=time.time())
+            return state
         finally:
             if tmp is not None and repo is not None:
                 git(repo, "worktree", "remove", "--force", str(tmp), check=False)
