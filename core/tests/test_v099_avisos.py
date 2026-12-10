@@ -42,19 +42,19 @@ def test_app_notify_passes_json_and_reads_exit_code(tmp_path):
         return subprocess.CompletedProcess(argv, 0 if len(calls) == 1 else 3)
 
     payload = {"titulo": "Sócrates terminou", "texto": "estudo", "som": True, "alvo": "sessao:abc", "grupo": "abc"}
-    assert system._app_notify("/x/MÊTIS.app/Contents/MacOS/harness", payload, run=run) is True
+    assert system._app_notify("/x/MÊTIS.app/Contents/MacOS/harness", payload, run=run) == 0
     argv, kwargs = calls[0]
     assert argv[1] == "--aviso"
     assert json.loads(argv[2]) == payload
     assert kwargs["timeout"] == 8
     # Sem permissão (3): quem chama cai no osascript.
-    assert system._app_notify("/x/MÊTIS.app/Contents/MacOS/harness", payload, run=run) is False
+    assert system._app_notify("/x/MÊTIS.app/Contents/MacOS/harness", payload, run=run) == 3
 
 
 def test_mac_notify_falls_back_to_osascript(tmp_path, monkeypatch):
     sent = []
-    monkeypatch.setattr(system, "_app_notify", lambda exe, payload: sent.append(("app", payload["alvo"])) or False)
-    monkeypatch.setattr(system, "_osascript_notify", lambda title, text, sound: sent.append(("osascript", title)))
+    monkeypatch.setattr(system, "_app_notify", lambda exe, payload: sent.append(("app", payload["alvo"])) or 3)
+    monkeypatch.setattr(system, "_osascript_notify", lambda title, text, sound, subtitle="": sent.append(("osascript", title)))
 
     class Now:
         def __init__(self, target, name, daemon):

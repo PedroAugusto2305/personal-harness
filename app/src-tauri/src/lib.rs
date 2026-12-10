@@ -37,8 +37,12 @@ mod notify {
         Err("fora do app".into())
     }
     #[tauri::command]
-    pub fn notify_status() -> String {
+    pub async fn notify_status() -> String {
         "fora do app".into()
+    }
+    #[tauri::command]
+    pub fn notify_settings() -> Result<(), String> {
+        Err("fora do Mac".into())
     }
     #[tauri::command]
     pub fn notify_pending() -> Option<String> {
@@ -502,6 +506,7 @@ pub fn run() {
             browser::open_external,
             notify::notify_native,
             notify::notify_status,
+            notify::notify_settings,
             notify::notify_pending,
             notify::app_exe
         ])

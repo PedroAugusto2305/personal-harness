@@ -1,8 +1,8 @@
 // Seções dos Ajustes da v0.9.2: agentes e avisos, skills e recursos. Ficam fora do
 // Settings.tsx para ele continuar curto; a navegação e o visual são os mesmos.
 import { KindIcon } from "./KindIcon";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { nativeNotify, nativeNotifyStatus, restartCore, type CoreClient } from "../lib/core";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { nativeNotify, nativeNotifyStatus, openNotificationSettings, restartCore, type CoreClient } from "../lib/core";
 import { KIND_COLOR, STATUS_COLOR, STATUS_LABEL, fold, megabytes, shortPath } from "../lib/format";
 import { chime } from "../lib/pomodoro";
 import type { PermissionMode, Prefs, Provider, Resources, SemanticStatus, SkillInfo, SkillTarget } from "../types";
@@ -782,36 +782,59 @@ function MetisSkillCard({ client }: { client: CoreClient | null }) {
 }
 
 const NATIVE_HINT: Record<string, string> = {
-  ativo: "Saem pela Central de Notificações com o ícone da MÊTIS; clicar abre a sessão. Com a janela fechada, o núcleo avisa pelo app.",
-  pendente: "O macOS ainda vai perguntar se a MÊTIS pode mandar avisos. Até lá, saem pelo Editor de Scripts.",
-  negado: "Desligados no macOS. Para ligar: Ajustes do Sistema → Notificações → MÊTIS. Até lá, saem pelo Editor de Scripts.",
+  ativo: "Saem pela Central de Notificações com o ícone da MÊTIS: o que houve no título, a sessão de origem embaixo e a última fala do agente; clicar abre a sessão. Com a janela fechada, o núcleo avisa pelo app.",
+  pendente: "O macOS ainda não liberou os avisos da MÊTIS. Até liberar, saem pelo Editor de Scripts, sem o ícone dela: abra as Notificações e ligue a MÊTIS.",
+  negado: "Desligados no macOS. Até ligar, saem pelo Editor de Scripts, sem o ícone da MÊTIS: abra as Notificações e ligue a MÊTIS.",
   "fora do app": "Esta MÊTIS não roda de um .app (desenvolvimento): os avisos saem pelo núcleo, com o ícone do Editor de Scripts.",
 };
 
-/** v0.9.9: os avisos nativos (ícone da MÊTIS) e um teste de verdade. */
+/** v0.9.9: os avisos nativos (ícone da MÊTIS) e um teste de verdade. v1.16.0: o teste segue o
+ *  padrão novo, o atalho para as Notificações do macOS e o porquê de o núcleo ter avisado sem o ícone. */
 function NativeNoticeRow({ client, som, disabled }: { client: CoreClient | null; som: boolean; disabled: boolean }) {
   const [status, setStatus] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
-  useEffect(() => {
+  const [fallback, setFallback] = useState("");
+  const recheck = useCallback(() => {
     void nativeNotifyStatus().then(setStatus);
-  }, []);
+    void client
+      ?.noticesState()
+      .then((state) => setFallback(state.reserva))
+      .catch(() => undefined); // núcleo de antes da v1.16.0
+  }, [client]);
+  useEffect(() => {
+    recheck();
+    // Ligar a MÊTIS em Ajustes do Sistema e voltar: o estado aparece sem reabrir os Ajustes.
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, [recheck]);
   const key = status?.startsWith("negado") ? "negado" : (status ?? "");
   const test = async () => {
     setResult(null);
-    const failed = await nativeNotify({ titulo: "Aviso da MÊTIS", texto: "Assim chegam os avisos dos agentes: clique para voltar à MÊTIS.", som, alvo: "", grupo: "teste" });
+    const aviso = { titulo: "Aviso de teste", subtitulo: "MÊTIS › Ajustes", texto: "Assim chegam os avisos dos agentes: o que houve, a sessão de origem e a última fala. Clique para voltar à MÊTIS." };
+    const failed = await nativeNotify({ ...aviso, som, alvo: "", grupo: "teste" });
     if (!failed) return setResult("mandado: veja no canto da tela");
     // Sem o aviso nativo, o de antes (pelo núcleo), para o teste ainda mostrar algo.
-    await client?.notifyMac("Aviso da MÊTIS", "Aviso pelo núcleo (Editor de Scripts).").catch(() => undefined);
+    await client?.notifyMac(aviso.titulo, "Sem o ícone da MÊTIS: saiu pelo Editor de Scripts.", { subtitulo: aviso.subtitulo, grupo: "teste" }).catch(() => undefined);
     setResult(`não saiu pelo app (${failed}); mandei pelo núcleo`);
-    void nativeNotifyStatus().then(setStatus);
+    recheck();
+  };
+  const openSettings = async () => {
+    const failed = await openNotificationSettings();
+    if (failed) setResult(`não abri as Notificações (${failed})`);
   };
   return (
     <div className="setting-row">
       <span className="setting-label">
         Avisos do macOS {status && <span className="mono small">· {key === "ativo" ? "com o ícone da MÊTIS" : key}</span>}
         <span className="small">{NATIVE_HINT[key] ?? status ?? "conferindo…"}</span>
+        {fallback && key === "ativo" && <span className="small">Com a janela fechada, o último aviso saiu sem o ícone: {fallback}.</span>}
         {result && <span className="small">{result}</span>}
       </span>
+      {(key === "pendente" || key === "negado") && (
+        <button type="button" className="pill" onClick={() => void openSettings()}>
+          Abrir Notificações
+        </button>
+      )}
       <button type="button" className="pill" disabled={disabled} onClick={() => void test()}>
         Testar aviso
       </button>

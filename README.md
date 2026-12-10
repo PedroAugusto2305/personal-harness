@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.15.0)
+## O que já faz (v1.16.0)
+
+**Na 1.16.0:** os **avisos do Mac** ficaram claros: o título diz quem e o que houve ("Hermes terminou", "Hermes precisa de você"), o subtítulo diz a sessão de origem (`projeto › worktree`) e o corpo traz a última fala do agente ou o que ele pede, em português. O clique leva à sessão, à aprovação, às Automações, ao Kanban ou à atualização. Ajustes → Agentes e avisos abre as Notificações do macOS quando os avisos da MÊTIS ainda não estão liberados (sem a permissão, eles saem pelo Editor de Scripts, sem o ícone).
 
 **Na 1.15.0:** um **visualizador de artefatos** dentro da MÊTIS. O núcleo guarda uma cópia de cada artefato que um agente publica, e a tela Artefatos mostra a lista e o artefato rodando isolado, sem claude.ai nem navegador; o link de artefato na conversa ou no terminal abre num painel ao lado. Ver [`docs/ARTEFATOS.md`](docs/ARTEFATOS.md).
 
@@ -74,7 +76,7 @@ OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de v
 - **Sprites no modelo da MÊTIS:** quem desenha é sempre o GPT (a ferramenta de imagem do Codex, pelo seu plano), no modelo de referência e com as características que você pedir, em 4 quadros de movimento parado.
 - **Kanban com a coluna Auto:** Pendente, Auto, Em andamento, Em teste e Concluído, com as tarefas de todos os projetos. Solte uma tarefa em Auto e ela roda sozinha num agente (numa worktree nova ou na pasta do projeto) e para em Em teste para você revisar.
 - **Telas no desenho dos mockups:** Hoje, Brain (árvore do vault, abas e o grafo de sempre), Estudo (as perguntas do Sócrates como formulário), Terminais (barra de entrada em cada agente) e Conectores (cada ferramenta livre, pedindo aprovação ou desligada).
-- **Avisos do macOS com o ícone da MÊTIS**, pela Central de Notificações; clicar no aviso abre a sessão, a aprovação ou a automação.
+- **Avisos do macOS com o ícone da MÊTIS**, pela Central de Notificações, com o que houve, a sessão de origem (`projeto › worktree`) e a última fala do agente; clicar no aviso abre a sessão, a aprovação, a automação, o Kanban ou a atualização.
 - **Uso dos modelos:** tokens e custo equivalente em API por modelo, por dia e por projeto (Ajustes → Contas e uso). Clicar no uso da barra de baixo abre as barras do plano de cada conta.
 - **Projetos e workspaces no jeito do Orca:** Adicionar projeto (abrir pasta, os repositórios do Mac, clonar ou criar) e Novo workspace (⌘N).
 - **Ícones oficiais:** Claude e Codex com o ícone deles em todo lugar, e cada conector com o logo da ferramenta.

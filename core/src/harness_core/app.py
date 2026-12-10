@@ -51,7 +51,7 @@ from .history import codex_rollout_for, sources as history_sources
 from .history import list_sessions as history_sessions
 from .system import Awake, list_skills, mac_notify, notifier, process_table, set_notifier, tree_usage, wants_awake
 from .prefs import PrefsError
-from . import barra, ghostty, github, pastas, system, themes, updates
+from . import avisos, barra, ghostty, github, pastas, system, themes, updates
 from . import app_themes, barra_lateral
 from .commands import CommandError, CommandStore, Keymap, UnknownCommand
 from .transcript import context_breakdown, last_messages
@@ -618,7 +618,10 @@ class TitlesBody(BaseModel):
 
 class MacNotice(BaseModel):
     titulo: str = Field(min_length=1, max_length=120)
-    texto: str = Field(default="", max_length=240)
+    texto: str = Field(default="", max_length=300)
+    subtitulo: str = Field(default="", max_length=120)
+    alvo: str = Field(default="", max_length=200)
+    grupo: str = Field(default="", max_length=200)
 
 
 class AppNotifier(BaseModel):
@@ -889,13 +892,23 @@ def create_app(
         except AgentError:
             return None
 
+    def hub_publish(event: dict) -> None:
+        """v1.16.0: o pedido de aprovação leva o aviso do Mac pronto (quem pede, a sessão de origem
+        e o que ele quer fazer), como o `session.hook`."""
+        if event.get("type") == "approval" and isinstance(event.get("approval"), dict):
+            approval = event["approval"]
+            live = manager.get(approval.get("session") or "")
+            origin = avisos.origem(live.cwd, projects.list(), settings.worktrees) if live is not None else ""
+            event = {**event, "aviso": avisos.aviso_aprovacao(approval.get("who", ""), approval.get("summary", ""), approval.get("tool", ""), origin)}
+        manager.events.publish(event)
+
     hub = Hub(
         connectors=connectors,
         brain=brain,
         kanban=kanban,
         vault=vault,
         activity=activity,
-        publish=manager.events.publish,
+        publish=hub_publish,
         session_info=session_info,
         on_brain_change=lambda project: manager.events.publish({"type": "brain.changed", "project": project}),
         brain_tools=BrainTools(brain, pending=lambda project: suggestions.list(project)),
@@ -953,20 +966,32 @@ def create_app(
             return "espera"
         return None
 
-    def on_hook(session, name: str, message: str | None) -> None:
+    def describe_hook(session, name: str, message: str | None, payload: dict) -> dict | None:
+        """O aviso do Mac que o hook pede, no padrão de `avisos.py`: o agente e o que houve no
+        título, a sessão de origem (projeto e worktree) no subtítulo, a última fala ou o pedido
+        no corpo. Vai no `session.hook` (a janela usa) e no aviso do núcleo com ela fechada."""
+        if session.kind not in ("claude", "codex"):
+            return None
+        kind = hook_notice(name, message)
+        if kind is None:
+            return None
+        origin = avisos.origem(session.cwd, projects.list(), settings.worktrees)
+        preview = payload.get(PREVIEW_KEY) if isinstance(payload.get(PREVIEW_KEY), str) else ""
+        return avisos.aviso_sessao(kind, session.title, origin, message, preview)
+
+    def on_hook(session, name: str, message: str | None, notice: dict | None = None) -> None:
         """Sem janela aberta, o núcleo mesmo avisa no macOS quando o agente termina ou espera você."""
         if manager.events.listeners or session.kind not in ("claude", "codex"):
             return
         kind = hook_notice(name, message)
         notices = manager.prefs.get()["avisos"]
-        if kind is None or notices["silencio"]:
+        if kind is None or notices["silencio"] or not notices.get(kind, True):
             return
-        target = f"sessao:{session.id}"
-        if kind == "espera" and notices["espera"]:
-            mac_notify(f"{session.title} espera você", message or Path(session.cwd).name, notices["som"], target, session.id)
-        elif kind == "terminou" and notices["terminou"]:
-            mac_notify(f"{session.title} terminou", Path(session.cwd).name, notices["som"], target, session.id)
+        notice = notice or avisos.aviso_sessao(kind, session.title, avisos.origem(session.cwd, projects.list(), settings.worktrees), message)
+        if notice:
+            mac_notify(notice["titulo"], notice["texto"], notices["som"], f"sessao:{session.id}", session.id, notice["subtitulo"])
 
+    manager.describe_hook = describe_hook
     manager.on_hook = on_hook
     automations = AutomationStore(settings.home)
     engine = Engine(settings.home, automations, hub, manager, brain, kanban, vault, agents, notify=dm_pedro, publish=lambda event: manager.events.publish(event))
@@ -1588,12 +1613,17 @@ def create_app(
         """Aviso do macOS pedido pela janela (aberta, mas sem foco). Respeita o silêncio dos Ajustes."""
         notices = manager.prefs.get()["avisos"]
         if not notices["silencio"]:
-            mac_notify(body.titulo, body.texto, notices["som"])
+            mac_notify(body.titulo, body.texto, notices["som"], body.alvo, body.grupo, body.subtitulo)
 
     @app.put("/avisos/app", dependencies=[Depends(require_token)])
     def set_app_notifier(body: AppNotifier) -> dict:
         """A janela informa o executável do app (v0.9.9): com a janela fechada, o aviso sai por ele."""
         return {"ok": set_notifier(body.exe), "exe": notifier()}
+
+    @app.get("/avisos/estado", dependencies=[Depends(require_token)])
+    def notices_state() -> dict:
+        """v1.16.0: por onde sai o aviso do núcleo e, se o último saiu sem o ícone, por quê."""
+        return {"app": notifier(), "reserva": system.notify_fallback()}
 
     @app.get("/ajustes", dependencies=[Depends(require_token)])
     def get_prefs() -> dict:
@@ -2963,9 +2993,11 @@ def create_app(
         return session is not None and session.status != "exited" and session.pty.alive
 
     def lote_notify(title: str, text: str) -> None:
+        """O lote avisa sempre pelo núcleo (com a janela aberta ou não); o clique abre o Kanban."""
         notices = manager.prefs.get()["avisos"]
         if not notices["silencio"]:
-            mac_notify(title, text, notices["som"])
+            notice = avisos.aviso_lote(title, text)
+            mac_notify(notice["titulo"], notice["texto"], notices["som"], "kanban:", "lotes", notice["subtitulo"])
 
     lotes = LoteManager(settings.home / "kanban-lotes.json", queue=auto, prepare=lote_prepare, open_agent=lote_open, send=lote_send,
                         alive=lote_alive, notify=lote_notify, publish=lambda event: manager.events.publish(event))  # fmt: skip

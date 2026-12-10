@@ -2,6 +2,24 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.16.0 · avisos do Mac claros, com a sessão de origem
+
+Tarefa do kanban (5d92f20c, urgente): os avisos da MÊTIS no Mac saíam sem o ícone dela, com mensagem pouco clara e sem dizer qual sessão avisou. Referência: os avisos do Orca (título com o agente e o que houve, a sessão de origem e a última fala no corpo).
+
+- **O padrão** (`core/src/harness_core/avisos.py`), igual com a janela aberta e fechada:
+  - **título:** quem e o que houve, curto para caber no banner: "Hermes terminou", "Hermes precisa de você", "Hermes pede aprovação", "Automação “x” falhou", "Lote de x espera você", "MÊTIS 1.17.0 disponível";
+  - **subtítulo:** a sessão de origem, `projeto › worktree` (só o projeto no repositório principal, a pasta fora de um projeto; "Automações", "Kanban › coluna Auto", "Atualização da MÊTIS" nos que não são de sessão);
+  - **corpo:** o que dá para saber sem abrir o app: a última fala do agente ao terminar (até 180 caracteres), o que ele pede em português ("Pede permissão para usar Bash. Responda no terminal da sessão." no lugar do "Claude needs your permission to use Bash"; ferramenta de MCP aparece como `tarefa_mover (metis)`), o que a aprovação quer fazer ("… Aprove ou recuse na MÊTIS."), o erro da automação.
+- **Um texto só:** o núcleo monta o aviso e manda pronto no evento `session.hook` e no `approval` (chave `aviso`); a janela usa esse na Central de Notificações e o núcleo usa o mesmo com ela fechada. O sino da janela não mudou.
+- **Clique:** leva à sessão que avisou (ou diz que ela já fechou), ao cartão da aprovação, a Automações, ao Kanban (lote da coluna Auto, que antes não levava a lugar nenhum) ou a Ajustes → Sobre (versão nova). Os avisos de cada sessão ficam empilhados juntos na Central.
+- **Ícone:** o aviso sai pelo app (ícone da MÊTIS) e o Editor de Scripts fica só de reserva. Achado: no Mac do Pedro o `--aviso` do app instalado respondia "sem permissão" (saída 3), então os avisos com a janela fechada saíam pelo Editor de Scripts. Agora:
+  - a janela confere a permissão com o macOS a cada aviso enquanto ela não está liberada: ligar a MÊTIS em Ajustes do Sistema → Notificações passa a valer sem reabrir o app;
+  - Ajustes → Agentes e avisos ganhou **Abrir Notificações** (direto na MÊTIS, em Ajustes do Sistema) quando o aviso está pendente ou negado, e o estado se atualiza ao voltar para a janela;
+  - o `--aviso` diferencia "ainda não liberado" (3) de "desligado" (5), e o núcleo anota no `nucleo.log` e em `GET /avisos/estado` por que o último aviso saiu sem o ícone (Ajustes mostra);
+  - a reserva leva a mesma origem (subtítulo do osascript), e a reserva pedida pela janela (`POST /avisos/mac`) leva também o alvo e o grupo.
+- **Lote da coluna Auto:** "Lote de x chegou ao main" com "n tarefa(s) integrada(s) no main, sem push. Confira e publique quando quiser.", e o de espera termina com "Clique para ver o lote no Kanban.".
+- **Testes:** `core/tests/test_v1160_avisos.py`.
+
 ## v1.15.0 · visualizador de artefatos
 
 Tarefa do kanban (019fe171, alta): ver os artefatos que o Claude cria dentro da própria MÊTIS, num visualizador de artefatos, sem o claude.ai, sem o navegador do Mac e sem o navegador embutido. Desenho e regras em [`docs/ARTEFATOS.md`](docs/ARTEFATOS.md).

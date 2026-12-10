@@ -327,9 +327,13 @@ class SessionManager:
         # Ajustes (v0.9.2): modo de permissão e pastas confiáveis (ligados pelo app).
         self.prefs = Prefs(settings.home)
         self.trusted_roots: Callable[[], list[str]] = lambda: [str(settings.worktrees)]
-        # Mudança de estado de uma sessão (antes, depois) e hook recebido (nome, mensagem).
+        # Mudança de estado de uma sessão (antes, depois) e hook recebido (nome, mensagem, aviso).
         self.on_status: Callable[[Session, str, str], None] | None = None
-        self.on_hook: Callable[[Session, str, str | None], None] | None = None
+        self.on_hook: Callable[[Session, str, str | None, dict | None], None] | None = None
+        #: v1.16.0: o aviso do Mac que o hook pede, já no padrão de `avisos.py` (título, subtítulo
+        #: com a sessão de origem e corpo), ou None. Vai no evento `session.hook` para a janela
+        #: avisar com o mesmo texto que o núcleo usa com ela fechada.
+        self.describe_hook: Callable[[Session, str, str | None, dict], dict | None] | None = None
         #: v0.9.8: a Atividade dos agentes ("inicio", "hook", "saiu", "hibernou", "acordou").
         self.on_activity: Callable[[Session, str, dict], None] | None = None
 
@@ -760,10 +764,18 @@ class SessionManager:
             self.events.publish(
                 {"type": "session.status", "id": session.id, "status": session.status, "atencao": session.atencao, "status_desde": session.status_desde}
             )
-        self.events.publish({"type": "session.hook", "id": session_id, "name": name, "message": message, "atencao": session.atencao})
+        event = {"type": "session.hook", "id": session_id, "name": name, "message": message, "atencao": session.atencao}
+        if self.describe_hook is not None and not idle:
+            try:
+                notice = self.describe_hook(session, name, message, payload or {})
+            except Exception:  # noqa: BLE001 - o aviso nunca segura o hook
+                notice = None
+            if notice:
+                event["aviso"] = notice
+        self.events.publish(event)
         self._activity(session, "hook", {"name": name, "message": message, "payload": payload or {}, "idle": idle})
         if self.on_hook is not None:
-            self.on_hook(session, name, message)
+            self.on_hook(session, name, message, event.get("aviso"))
         return True
 
     def forget(self, session_id: str) -> bool:

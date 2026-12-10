@@ -1082,7 +1082,8 @@ export default function App() {
   const closeBell = useCallback(() => setBellOpen(false), []);
 
   // v0.9.9: clique num aviso nativo do macOS. O alvo vem no aviso ("sessao:<id>", "aprovacao:<id>",
-  // "automacao:<id>"); com o aviso no sino, abre como o sino abriria e marca lido.
+  // "automacao:<id>"; v1.16.0: "kanban:" do lote da coluna Auto e "versao:" da versão nova); com o
+  // aviso no sino, abre como o sino abriria e marca lido.
   const noticeTarget = useRef<(target: string) => void>(() => undefined);
   noticeTarget.current = (target: string) => {
     const [kind, id = ""] = target.split(":");
@@ -1090,8 +1091,16 @@ export default function App() {
     const notice = field && id ? harness.inbox.items.find((n) => n[field] === id) : undefined;
     if (notice) return openNotice(notice);
     if (kind === "sessao" && harness.sessions.some((s) => s.id === id)) return select(id);
+    if (kind === "sessao" && id) return setToast("Essa sessão já foi fechada.");
     if (kind === "aprovacao") return setView("connectors");
     if (kind === "automacao") return setView("automations");
+    if (kind === "kanban") return setView("kanban");
+    if (kind === "versao") {
+      const latest = harness.inbox.items.find((n) => n.kind === "versao" && !n.lido);
+      if (latest) return openNotice(latest);
+      setSection("sobre");
+      return setView("settings");
+    }
   };
   useEffect(() => {
     let stop: (() => void) | undefined;

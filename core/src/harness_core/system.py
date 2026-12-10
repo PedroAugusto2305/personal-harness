@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 from pathlib import Path
 from typing import Callable, Iterable
@@ -81,41 +82,74 @@ def notifier() -> str:
     return _notifier["exe"]
 
 
-def _osascript_notify(title: str, text: str, sound: bool) -> None:
+def _osascript_notify(title: str, text: str, sound: bool, subtitle: str = "") -> None:
+    """Reserva sem o ícone da MÊTIS (sai como Editor de Scripts), com a mesma origem no subtítulo."""
     script = [
         "on run argv",
-        'display notification (item 2 of argv) with title (item 1 of argv)' + (' sound name "Glass"' if sound else ""),
+        "display notification (item 2 of argv) with title (item 1 of argv)"
+        + (" subtitle (item 3 of argv)" if subtitle else "")
+        + (' sound name "Glass"' if sound else ""),
         "end run",
     ]
     args = ["osascript"]
     for line in script:
         args += ["-e", line]
     try:
-        subprocess.Popen([*args, title[:120], text[:240]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen([*args, title[:120], text[:240], *([subtitle[:120]] if subtitle else [])], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         pass
 
 
-def _app_notify(exe: str, payload: dict, run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> bool:
-    """O app avisa e sai (0 = o macOS aceitou; 2 fora do .app, 3 sem permissão, 4 erro)."""
+#: O que o executável do app responde a `--aviso` (o mesmo de `notify::helper`, no Rust).
+APP_NOTIFY_EXIT = {
+    2: "o executável não está num .app",
+    3: "o macOS ainda não liberou os avisos da MÊTIS (Ajustes do Sistema → Notificações → MÊTIS)",
+    4: "o macOS recusou o aviso",
+    5: "os avisos da MÊTIS estão desligados no macOS (Ajustes do Sistema → Notificações → MÊTIS)",
+}
+
+#: O último motivo de o aviso ter saído pela reserva: vai ao log só quando muda, e a tela mostra.
+_fallback = {"motivo": ""}
+
+
+def notify_fallback() -> str:
+    """Por que o último aviso do núcleo saiu sem o ícone da MÊTIS ("" quando saiu pelo app)."""
+    return _fallback["motivo"]
+
+
+def _app_notify(exe: str, payload: dict, run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> int:
+    """O app avisa e sai: devolve o código (0 = o macOS aceitou; os outros em APP_NOTIFY_EXIT)."""
     try:
         done = run([exe, "--aviso", json.dumps(payload, ensure_ascii=False)], capture_output=True, timeout=8)
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return done.returncode == 0
+        return -1
+    return done.returncode
 
 
-def mac_notify(title: str, text: str, sound: bool = True, target: str = "", group: str = "") -> None:
-    """Aviso do macOS (Central de Notificações). Pelo app da MÊTIS quando a janela registrou o
-    executável; senão pelo osascript, com título e texto como argumentos do script. Não trava
-    quem chama: o aviso sai numa thread."""
+def _note_fallback(reason: str) -> None:
+    if reason != _fallback["motivo"]:
+        _fallback["motivo"] = reason
+        if reason:
+            print(f"metis: aviso saiu pelo Editor de Scripts, sem o ícone da MÊTIS: {reason}", file=sys.stderr, flush=True)
+
+
+def mac_notify(title: str, text: str, sound: bool = True, target: str = "", group: str = "", subtitle: str = "") -> None:
+    """Aviso do macOS (Central de Notificações), no padrão de `avisos.py`. Pelo app da MÊTIS
+    quando a janela registrou o executável; senão pelo osascript, com título, texto e
+    subtítulo como argumentos do script. Não trava quem chama: o aviso sai numa thread."""
     exe = _notifier["exe"]
-    payload = {"titulo": title[:120], "texto": text[:300], "som": sound, "alvo": target, "grupo": group}
+    payload = {"titulo": title[:120], "subtitulo": subtitle[:120], "texto": text[:300], "som": sound, "alvo": target, "grupo": group}
 
     def send() -> None:
-        if exe and _app_notify(exe, payload):
-            return
-        _osascript_notify(title, text, sound)
+        if exe:
+            code = _app_notify(exe, payload)
+            if code == 0:
+                _note_fallback("")
+                return
+            _note_fallback(APP_NOTIFY_EXIT.get(code, "o app não respondeu"))
+        else:
+            _note_fallback("a janela da MÊTIS ainda não registrou o app (abra a MÊTIS uma vez)")
+        _osascript_notify(title, text, sound, subtitle)
 
     threading.Thread(target=send, name="aviso-mac", daemon=True).start()
 

@@ -44,7 +44,8 @@ pub struct Aviso {
     pub subtitulo: String,
     #[serde(default = "sim")]
     pub som: bool,
-    /// Para onde o clique leva: "sessao:<id>", "aprovacao:<id>", "automacao:<id>" ou "".
+    /// Para onde o clique leva: "sessao:<id>", "aprovacao:<id>", "automacao:<id>", "kanban:",
+    /// "versao:" ou "" (só traz a janela).
     #[serde(default)]
     pub alvo: String,
     /// Avisos do mesmo grupo (a mesma sessão) ficam empilhados na Central.
@@ -161,21 +162,36 @@ pub fn status() -> String {
     }
 }
 
-/// Estado da permissão perguntado ao macOS (o ajudante não pede: quem pede é o app aberto).
-fn authorized_now() -> bool {
-    let (tx, rx) = mpsc::channel::<bool>();
+/// Estado da permissão perguntado ao macOS agora (o ajudante não pede: quem pede é o app aberto):
+/// 1 = liberado, 2 = negado, 3 = ainda não perguntado (ou sem resposta em 3 s).
+fn authorization_now() -> u8 {
+    let (tx, rx) = mpsc::channel::<u8>();
     let slot = Mutex::new(Some(tx));
     let block = RcBlock::new(move |settings: std::ptr::NonNull<UNNotificationSettings>| {
-        let ok = matches!(
-            unsafe { settings.as_ref() }.authorizationStatus(),
-            UNAuthorizationStatus::Authorized | UNAuthorizationStatus::Provisional
-        );
+        let state = match unsafe { settings.as_ref() }.authorizationStatus() {
+            UNAuthorizationStatus::Authorized | UNAuthorizationStatus::Provisional => 1,
+            UNAuthorizationStatus::Denied => 2,
+            _ => 3,
+        };
         if let Some(tx) = slot.lock().ok().and_then(|mut s| s.take()) {
-            let _ = tx.send(ok);
+            let _ = tx.send(state);
         }
     });
     UNUserNotificationCenter::currentNotificationCenter().getNotificationSettingsWithCompletionHandler(&block);
-    rx.recv_timeout(Duration::from_secs(3)).unwrap_or(false)
+    rx.recv_timeout(Duration::from_secs(3)).unwrap_or(3)
+}
+
+/// Confere de novo com o macOS quando o app ainda não está liberado: ligar os avisos em Ajustes do
+/// Sistema com a MÊTIS aberta passa a valer na hora, sem reabrir (antes ficava no osascript).
+fn refresh_auth() {
+    if !bundled() || AUTH.load(Ordering::SeqCst) == 1 {
+        return;
+    }
+    match authorization_now() {
+        1 => AUTH.store(1, Ordering::SeqCst),
+        2 => AUTH.store(2, Ordering::SeqCst),
+        _ => {}
+    }
 }
 
 /// Manda o aviso e espera o macOS aceitar (até 3 s).
@@ -226,14 +242,17 @@ fn clip(text: &str, max: usize) -> String {
 }
 
 /// `harness --aviso '<json>'`: o núcleo avisa pelo app com a janela fechada. Sai com 0 se o
-/// macOS aceitou; 2 fora de um `.app`, 3 sem permissão, 4 erro (o núcleo cai no osascript).
+/// macOS aceitou; 2 fora de um `.app`, 3 permissão ainda não dada, 4 erro, 5 avisos desligados
+/// nos Ajustes do Sistema (o núcleo cai no osascript e anota o motivo no log).
 pub fn helper(json: &str) -> i32 {
     if !bundled() {
         return 2;
     }
     let Ok(aviso) = serde_json::from_str::<Aviso>(json) else { return 4 };
-    if !authorized_now() {
-        return 3;
+    match authorization_now() {
+        1 => {}
+        2 => return 5,
+        _ => return 3,
     }
     match post(&aviso) {
         Ok(()) => 0,
@@ -246,6 +265,7 @@ pub fn helper(json: &str) -> i32 {
 
 #[tauri::command]
 pub async fn notify_native(aviso: Aviso) -> Result<(), String> {
+    refresh_auth();
     match AUTH.load(Ordering::SeqCst) {
         1 => post(&aviso),
         _ => Err(status()),
@@ -258,9 +278,19 @@ pub fn notify_pending() -> Option<String> {
     PENDING.lock().ok().and_then(|mut slot| slot.take())
 }
 
+/// Assíncrono porque pergunta ao macOS (até 3 s): no fio principal travaria a janela.
 #[tauri::command]
-pub fn notify_status() -> String {
+pub async fn notify_status() -> String {
+    refresh_auth();
     status()
+}
+
+/// Abre Ajustes do Sistema → Notificações na MÊTIS, para ligar os avisos com o ícone dela.
+#[tauri::command]
+pub fn notify_settings() -> Result<(), String> {
+    let id = NSBundle::mainBundle().bundleIdentifier().map(|id| id.to_string()).unwrap_or_default();
+    let url = format!("x-apple.systempreferences:com.apple.Notifications-Settings.extension?id={id}");
+    std::process::Command::new("open").arg(url).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// O executável do app, para o núcleo avisar por ele com a janela fechada ("" fora de um `.app`).

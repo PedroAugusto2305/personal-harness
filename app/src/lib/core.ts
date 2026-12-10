@@ -179,13 +179,14 @@ export async function setDockBadge(count: number): Promise<void> {
   }
 }
 
-/** v0.9.9: aviso nativo do macOS, com o ícone da MÊTIS. */
+/** v0.9.9: aviso nativo do macOS, com o ícone da MÊTIS. v1.16.0: no padrão de `avisos.py` do
+ *  núcleo (o que houve no título, a sessão de origem no subtítulo, o detalhe no corpo). */
 export interface NativeNotice {
   titulo: string;
   texto: string;
   subtitulo?: string;
   som: boolean;
-  /** Para onde o clique leva: "sessao:<id>", "aprovacao:<id>", "automacao:<id>" ou "". */
+  /** Para onde o clique leva: "sessao:<id>", "aprovacao:<id>", "automacao:<id>", "kanban:", "versao:" ou "". */
   alvo: string;
   /** Avisos do mesmo grupo (a mesma sessão) ficam juntos na Central. */
   grupo?: string;
@@ -211,6 +212,18 @@ export async function nativeNotifyStatus(): Promise<string> {
     return await invoke<string>("notify_status");
   } catch {
     return "fora do app";
+  }
+}
+
+/** v1.16.0: abre Ajustes do Sistema → Notificações na MÊTIS. Devolve o motivo quando não deu. */
+export async function openNotificationSettings(): Promise<string | null> {
+  if (!inTauri()) return "fora do app";
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("notify_settings");
+    return null;
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : String(cause);
   }
 }
 
@@ -764,9 +777,16 @@ export class CoreClient {
     return this.request("PUT", `/projects/${encodeURIComponent(projectId)}/scripts`, scripts);
   }
 
-  /** Aviso do macOS pela mão do núcleo (para quando a janela está aberta mas sem foco). */
-  notifyMac(titulo: string, texto = ""): Promise<void> {
-    return this.request("POST", "/avisos/mac", { titulo, texto });
+  /** Aviso do macOS pela mão do núcleo (para quando a janela está aberta mas sem foco e o aviso
+   *  nativo não deu). Leva a mesma origem, o alvo do clique e o grupo (núcleo da v1.16.0 em diante;
+   *  o mais velho ignora as chaves novas). */
+  notifyMac(titulo: string, texto = "", extra: { subtitulo?: string; alvo?: string; grupo?: string } = {}): Promise<void> {
+    return this.request("POST", "/avisos/mac", { titulo, texto, ...extra });
+  }
+
+  /** v1.16.0: por onde sai o aviso do núcleo e, se o último saiu sem o ícone da MÊTIS, por quê. */
+  noticesState(): Promise<{ app: string; reserva: string }> {
+    return this.request("GET", "/avisos/estado");
   }
 
   /** v0.9.9: tokens e custo equivalente em API por modelo, dia e projeto (1 a 90 dias). */

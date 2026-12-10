@@ -18,7 +18,7 @@ import type {
   SessionKind,
   SessionStatus,
   Usage,
-  SavedCommand, AutoQueueView, Lote } from "./types";
+  SavedCommand, AutoQueueView, Lote, MacNoticeText } from "./types";
 
 const NO_ACCOUNTS: Accounts = { claude: { active: "padrao", accounts: [] }, codex: { active: "padrao", accounts: [] } };
 
@@ -37,11 +37,13 @@ const folderName = (cwd: string) => cwd.replace(/\/+$/, "").split("/").pop() || 
 /** O aviso que um hook do agente pede (a mesma regra do núcleo, em `app.py`): Stop = terminou;
  *  Notification = espera você (pedido de licença ou pergunta), menos o "estou esperando sua
  *  resposta" que o Claude manda depois de um minuto parado, porque o Stop já avisou. */
-function hookNotice(id: string, seen: Seen, name: string, text?: string | null): NoticeInput | null {
+function hookNotice(id: string, seen: Seen, name: string, text?: string | null, mac?: MacNoticeText): NoticeInput | null {
   if (seen.kind === "shell") return null;
-  if (name === "Stop") return { kind: "terminou", titulo: `${seen.title} terminou`, texto: folderName(seen.cwd), sessao: id };
+  // v1.16.0: o aviso do Mac vem pronto do núcleo (a sessão de origem e a última fala); o sino segue igual.
+  const extra = mac ? { mac } : {};
+  if (name === "Stop") return { kind: "terminou", titulo: `${seen.title} terminou`, texto: folderName(seen.cwd), sessao: id, ...extra };
   if (name === "Notification" && !(text ?? "").toLowerCase().startsWith("claude is waiting for your input")) {
-    return { kind: "espera", titulo: `${seen.title} espera você`, texto: text || folderName(seen.cwd), sessao: id };
+    return { kind: "espera", titulo: `${seen.title} espera você`, texto: text || folderName(seen.cwd), sessao: id, ...extra };
   }
   return null;
 }
@@ -158,7 +160,7 @@ export function useHarness() {
           break;
         case "session.hook": {
           const known = seen.current[event.id];
-          const notice = known ? hookNotice(event.id, known, event.name, event.message) : null;
+          const notice = known ? hookNotice(event.id, known, event.name, event.message, event.aviso) : null;
           if (notice) notify.current(notice);
           break;
         }
@@ -185,7 +187,12 @@ export function useHarness() {
           setSessions((all) => (all[event.id] ? { ...all, [event.id]: { ...all[event.id], hibernando: event.hibernando } } : all));
           break;
         case "atualizacao":
-          notify.current({ kind: "versao", titulo: `MÊTIS ${event.nova} disponível`, texto: `Você usa a v${event.versao}. Ajustes → Sobre → Atualizar.` });
+          notify.current({
+            kind: "versao",
+            titulo: `MÊTIS ${event.nova} disponível`,
+            texto: `Você usa a v${event.versao}. Ajustes → Sobre → Atualizar.`,
+            mac: { titulo: `MÊTIS ${event.nova} disponível`, subtitulo: "Atualização da MÊTIS", texto: `Você usa a v${event.versao}. Clique para atualizar em Ajustes → Sobre.` },
+          });
           break;
         case "prefs":
           setPrefs(event.prefs);
@@ -233,6 +240,7 @@ export function useHarness() {
               texto: approval.summary || approval.tool,
               aprovacao: approval.id,
               sessao: approval.session || undefined,
+              ...(event.aviso ? { mac: event.aviso } : {}),
             });
           }
           setApprovals((all) => [...all.filter((a) => a.id !== approval.id), approval]);
@@ -339,7 +347,18 @@ export function useHarness() {
           // sem a lista: o aviso sai com o id
         }
       }
-      notify.current({ kind: "erro", titulo: `Automação ${names[id] ?? id} deu erro`, texto: detail || "veja em Automações → Execuções", automacao: id });
+      const name = names[id] ?? id;
+      notify.current({
+        kind: "erro",
+        titulo: `Automação ${name} deu erro`,
+        texto: detail || "veja em Automações → Execuções",
+        automacao: id,
+        mac: {
+          titulo: `Automação “${name}” falhou`,
+          subtitulo: "Automações",
+          texto: `${detail ? `${detail.replace(/\s+/g, " ").trim().replace(/\.$/, "")}. ` : ""}Clique para ver em Automações → Execuções.`,
+        },
+      });
     };
 
     const listen = (core: CoreClient) => {

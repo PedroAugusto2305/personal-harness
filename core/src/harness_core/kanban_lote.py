@@ -492,7 +492,7 @@ class LoteManager:
             return
         lote.status, lote.aviso = "esperando", why
         try:
-            self.notify(f"Lote de {lote.projeto} espera você", why)
+            self.notify(f"Lote de {lote.projeto} espera você", f"{why[:1].upper()}{why[1:]}. Clique para ver o lote no Kanban.")
         except Exception:  # noqa: BLE001 - o aviso nunca segura o lote
             pass
 
@@ -635,7 +635,7 @@ class LoteManager:
             done = sum(t.estado == "integrada" for t in lote.tarefas)
         self._changed()
         try:
-            self.notify(f"Lote de {lote.projeto} no {lote.base}", f"{done} tarefa(s) integrada(s) no {lote.base} (sem push).")
+            self.notify(f"Lote de {lote.projeto} chegou ao {lote.base}", f"{done} tarefa(s) integrada(s) no {lote.base}, sem push. Confira e publique quando quiser.")
         except Exception:  # noqa: BLE001
             pass
         return lote

@@ -227,6 +227,13 @@ export interface ReviewNote {
   text: string;
 }
 
+/** v1.16.0: o aviso do Mac no padrão de `avisos.py` do núcleo. */
+export interface MacNoticeText {
+  titulo: string;
+  subtitulo: string;
+  texto: string;
+}
+
 export type CoreEvent =
   | { type: "hello"; version?: string; sessions: Session[]; usage: Usage; accounts: Accounts; projects: Project[]; agents: Agent[] }
   | { type: "prefs"; prefs: Prefs }
@@ -239,7 +246,8 @@ export type CoreEvent =
   | { type: "session.closed"; id: string }
   | { type: "session.status"; id: string; status: SessionStatus; exit_code?: number | null; atencao?: "pergunta" | "terminou" | null; status_desde?: number }
   | { type: "session.statusline"; id: string; statusline: Statusline }
-  | { type: "session.hook"; id: string; name: string; message?: string | null }
+  /** v1.16.0: `aviso` é o aviso do Mac pronto no núcleo (título, subtítulo com a sessão de origem, corpo). */
+  | { type: "session.hook"; id: string; name: string; message?: string | null; aviso?: MacNoticeText }
   | { type: "usage"; usage: Usage }
   | { type: "accounts"; accounts: Accounts }
   | { type: "projects"; projects: Project[] }
@@ -263,7 +271,7 @@ export type CoreEvent =
   | { type: "brain.changed"; project: string }
   | { type: "kanban.tarefa"; project: string; task: string }
   | { type: "connectors"; accounts: ConnectorAccount[] }
-  | { type: "approval"; approval: Approval }
+  | { type: "approval"; approval: Approval; aviso?: MacNoticeText }
   | { type: "approval.done"; id: string }
   | { type: "activity"; item: ActivityItem }
   | { type: "connector.error"; account: string; error: string }

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { nativeNotify, setDockBadge, type CoreClient } from "./core";
 import { chime } from "./pomodoro";
-import type { Prefs } from "../types";
+import type { MacNoticeText, Prefs } from "../types";
 
 /** As chaves batem com as de `Prefs["avisos"]`: cada tipo liga e desliga nos Ajustes. */
 /** "versao" (v0.9.4): versão nova da MÊTIS instalada; não tem chave nos Ajustes, sempre avisa. */
@@ -26,7 +26,25 @@ export interface Notice {
   automacao?: string;
 }
 
-export type NoticeInput = Omit<Notice, "id" | "at" | "lido">;
+/** v1.16.0: o aviso do Mac no padrão de `avisos.py` do núcleo. O sino da janela segue com
+ *  `titulo` e `texto`; a Central de Notificações usa este, quando vem. */
+export type MacText = MacNoticeText;
+
+export type NoticeInput = Omit<Notice, "id" | "at" | "lido"> & { mac?: MacText };
+
+/** Para onde o clique no aviso do Mac leva (o App abre com `openNotice`). */
+export function noticeTarget(notice: Pick<Notice, "kind" | "sessao" | "aprovacao" | "automacao">): string {
+  if (notice.aprovacao) return `aprovacao:${notice.aprovacao}`;
+  if (notice.sessao) return `sessao:${notice.sessao}`;
+  if (notice.automacao) return `automacao:${notice.automacao}`;
+  if (notice.kind === "versao") return "versao:";
+  return "";
+}
+
+/** O aviso do Mac de um aviso da janela: o pronto do núcleo ou, sem ele, o título e o texto do sino. */
+export function macText(notice: NoticeInput): MacText {
+  return notice.mac ?? { titulo: notice.titulo, subtitulo: "", texto: notice.texto };
+}
 
 const KEY = "metis.avisos";
 const MAX = 50;
@@ -77,15 +95,19 @@ export function useInbox(client: CoreClient | null, prefs: Prefs | null) {
     const { client: core, prefs: current } = live.current;
     const avisos = current?.avisos ?? DEFAULT_AVISOS;
     if ((avisos as unknown as Record<string, unknown>)[notice.kind] === false) return; // desligado nos Ajustes
-    const item: Notice = { ...notice, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), lido: false };
+    const { mac: _mac, ...bell } = notice;
+    const item: Notice = { ...bell, id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), lido: false };
     setItems((all) => [item, ...all].slice(0, MAX));
     if (avisos.silencio) return;
     if (!document.hasFocus()) {
       // Janela sem foco: aviso nativo do macOS, com o ícone da MÊTIS e o clique levando à sessão
-      // (v0.9.9). Fora do .app (desenvolvimento) ou sem permissão, o núcleo avisa pelo osascript.
-      const alvo = notice.sessao ? `sessao:${notice.sessao}` : notice.aprovacao ? `aprovacao:${notice.aprovacao}` : notice.automacao ? `automacao:${notice.automacao}` : "";
-      void nativeNotify({ titulo: notice.titulo, texto: notice.texto, som: avisos.som, alvo, grupo: notice.sessao ?? notice.kind }).then((failed) => {
-        if (failed) void core?.notifyMac(notice.titulo.slice(0, 120), notice.texto.slice(0, 240)).catch(() => undefined);
+      // (v0.9.9). Fora do .app (desenvolvimento) ou sem permissão, o núcleo avisa pelo osascript,
+      // com o mesmo texto, a mesma origem e o mesmo alvo (v1.16.0).
+      const alvo = noticeTarget(notice);
+      const grupo = notice.sessao ?? notice.kind;
+      const mac = macText(notice);
+      void nativeNotify({ ...mac, som: avisos.som, alvo, grupo }).then((failed) => {
+        if (failed) void core?.notifyMac(mac.titulo.slice(0, 120), mac.texto.slice(0, 240), { subtitulo: mac.subtitulo.slice(0, 120), alvo, grupo }).catch(() => undefined);
       });
     } else if (avisos.som) {
       // Esperar você e aprovação pedem duas notas; terminou e erro, uma.

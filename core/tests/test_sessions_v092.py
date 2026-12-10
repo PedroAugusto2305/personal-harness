@@ -201,7 +201,7 @@ def test_notices_follow_the_hook_name_and_restart_keeps_the_name(core, monkeypat
     from harness_core import app as app_mod
 
     sent: list[tuple[str, str]] = []
-    monkeypatch.setattr(app_mod, "mac_notify", lambda title, text, sound=True, target="", group="": sent.append((title, text)))
+    monkeypatch.setattr(app_mod, "mac_notify", lambda title, text, sound=True, target="", group="", subtitle="": sent.append((title, text)))
     folder = settings.worktrees / "r" / "avisos"
     folder.mkdir(parents=True)
     session = client.post("/sessions", json={"kind": "claude", "cwd": str(folder), "title": "Claude"}, headers=AUTH).json()
@@ -210,7 +210,11 @@ def test_notices_follow_the_hook_name_and_restart_keeps_the_name(core, monkeypat
     hook("Stop")
     hook("Notification", {"message": "Claude needs your permission to use Bash"})
     hook("Notification", {"message": "Claude is waiting for your input"})  # o Stop já avisou
-    assert sent == [("Claude terminou", "avisos"), ("Claude espera você", "Claude needs your permission to use Bash")]
+    # v1.16.0: o padrão novo (título com o que houve; o corpo diz o que ele pede e onde responder).
+    assert sent == [
+        ("Claude terminou", "Terminou a vez e espera a próxima mensagem."),
+        ("Claude precisa de você", "Pede permissão para usar Bash. Responda no terminal da sessão."),
+    ]
     # Sessão que já saiu: reiniciar tira a antiga da lista e a nova fica com o mesmo nome.
     manager = app.state.manager
     old = manager.get(session["id"])
