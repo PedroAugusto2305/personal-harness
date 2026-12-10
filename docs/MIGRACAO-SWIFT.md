@@ -250,7 +250,7 @@ flowchart LR
 
 | Fase | Entrega | O que entra | Esforço | Riscos | Ganho | Pronto quando |
 |---|---|---|---|---|---|---|
-| **F0 Prova (decide se segue)** | O esqueleto do app novo, ao lado da MÊTIS | Projeto SwiftPM/XcodeGen montado por script; janela ligada ao núcleo de uso; um terminal **SwiftTerm** ligado ao WebSocket do PTY de uma sessão real do Claude Code e uma do Codex; uma tela simples nativa (Ajustes → Sistema) com os tokens do tema; medidas | 2–4 dias | Terminal não ficar fiel; build lento demais; agente não acertar SwiftUI sem várias voltas | Resposta com dado, não com opinião | Os critérios da seção 6.1 batem. Se não, opção D |
+| **F0 Prova (decide se segue)** — feita em 2026-12-10, ver 6.1 | O esqueleto do app novo, ao lado da MÊTIS (`mac/`) | Projeto SwiftPM montado por script; janela ligada ao núcleo de uso; um terminal **SwiftTerm** ligado ao WebSocket do PTY de uma sessão real do Claude Code e uma do Codex; uma tela simples nativa (Ajustes → Sistema) com os tokens do tema; medidas | 2–4 dias | Terminal não ficar fiel; build lento demais; agente não acertar SwiftUI sem várias voltas | Resposta com dado, não com opinião | Os critérios da seção 6.1 batem. Se não, opção D |
 | **F1 Base do app novo** | Um app que abre, acha o núcleo e navega | Janela e moldura; achar, subir e reiniciar o núcleo (`runtime.json`, token, PATH do shell de login); perfis; cliente da API com os tipos de `app/src/types.ts` portados (ou gerados do OpenAPI do FastAPI, a verificar); tokens do tema e fontes; barra lateral com Equipe e Projetos; avisos; captura e ⌥Espaço atrás de um ajuste; menus nativos; tela de carregamento com novidades e troca de si mesmo ao aplicar uma versão (seção 10.5); o app novo entra na preparação em segundo plano, montado ao lado da MÊTIS atual | 3–6 dias | Tipos da API divergirem do React; assinatura ad-hoc e permissão de avisos | Base onde cada tela nova só pluga | O app novo abre, troca de perfil e mostra o núcleo da MÊTIS de uso sem atrapalhar a atual |
 | **F2 Terminais e navegador** | A parte mais usada, já no dia a dia | Terminais (cartões de worktree, abas, divisão, layouts, terminal flutuante, ⌘J/⌘K, hibernação, histórico); **SwiftTerm** com tema do Ghostty e Fira Code/Geist Mono; barra de entrada (voz, anexo com prévia, modelo e força, `@nota`, `/comando`) entregando pelo núcleo como hoje; barra de status; **conversa como ilha web**; **navegador embutido nativo** como view do layout (perfis de cookies, foto, user agent, downloads, modo de design, comandos `navegador_*` dos agentes) | 6–11 dias | Fidelidade do terminal em sessão longa; foco e teclado entre terminal e ilha web; os comandos do navegador chegarem ao app certo com os dois abertos | Terminal desenhado por Metal; colar imagem nativo; navegador sem a janela por cima | Uma semana usando os terminais e o navegador só no app novo, sem mensagem da barra perdida (os testes `test_v180_terminal` e `test_v100_navegador` do núcleo seguem verdes) |
 | **F3 Telas de lista e formulário** | As telas "de dados"; **no fim, o corte** | Início e Entrada (aprovações, perguntas, entregas), Kanban (colunas, arrastar, cartão aberto, lote, coluna Auto), Projetos e roadmap, Conectores (galeria, contas, permissões, aprovação), Ajustes (todas as seções, Contas e uso com Swift Charts), Artefatos (`WKWebView` isolado), Git (diff com notas), ⌘K | 6–10 dias | Volume; o cartão do kanban é grande (1.160 linhas hoje) | Arrastar e teclado nativos | Cada tela passa no checklist de paridade (seção 9) e o Pedro aprova; daí em diante a MÊTIS atual só recebe correção |
@@ -273,6 +273,17 @@ flowchart LR
 6. **Medida de memória e CPU** da tela de teste contra a mesma tela em React, para saber se o ganho de desempenho é real.
 
 Se 1, 4 ou 5 falharem, a recomendação muda para a opção D (seção 4.1).
+
+**Resultado da F0 (2026-12-10, relatório em [`F0-PROVA-SWIFT.md`](F0-PROVA-SWIFT.md)):** passaram 1, 2, 3, 4 e 6; o 5 está montado e funcionando, mas **falta o OK do Pedro**. Recomendação: seguir para a F1 quando o 5 for aprovado.
+
+| # | Dado |
+|---|---|
+| 1 | Os mesmos bytes deram a mesma tela no SwiftTerm 1.99.6 e no xterm.js 6.0.0: shell 29/29, Claude Code 71/71, Codex 284/299 (as diferenças são de um único caractere, o U+200A). Redimensionar, backlog de 1,9 MB e busca funcionam; o mouse não foi exercitado (nenhuma CLI o liga) |
+| 2 | 8 MB de saída: 0,14 s com Metal (CPU 0,27 s) contra 1,08 s do xterm.js no WebKit (CPU cerca de 2,4 s) |
+| 3 | Mudança numa tela: 2,4 a 3,2 s em debug; do zero: 62 s; sem Rust |
+| 4 | Tela de Recursos pronta em poucas voltas, conferida por foto e sem abrir o Xcode |
+| 5 | Foto da própria janela pelo app (`--foto`, sem permissão do Mac) + app de desenvolvimento em `~/Applications` |
+| 6 | Recursos: 57 MB e cerca de 1% de CPU parado no Swift, contra cerca de 485 MB e 8% no React com WebKit |
 
 ### 6.2 O custo do paralelo
 
@@ -555,14 +566,14 @@ Contexto: Primeira fase do app novo, que nasce do zero em Swift e SwiftUI como o
 Tarefa: Levar os terminais da MÊTIS para o app em Swift com SwiftTerm (F2)
 Prazo: sem prazo definido
 Prioridade: Alta
-Contexto: A tela de terminais é a mais usada e a primeira a ir para o uso diário no app novo. Plano na seção 6 (F2) e ponto 1 da seção 3. Depende de: F1 e A5 (guardião dos terminais). Escopo: cartões de worktree com as sessões, abas, divisão, layouts salvos, terminal flutuante, ⌘J/⌘K, hibernação e histórico; terminal SwiftTerm com o tema do Ghostty e as fontes da MÊTIS; ligação ao WebSocket do PTY de hoje com a reposição do backlog. Fora do escopo: barra de entrada, conversa e navegador (outras tarefas). Critério: Claude Code e Codex reais sem diferença visível para o xterm.js (tela alternativa, menus, mouse, colagem, cores, redimensionar, busca, links); a mesma sessão não é aberta nos dois apps ao mesmo tempo; a linha Terminais da tabela 9.1 vira "em andamento".
+Contexto: A tela de terminais é a mais usada e a primeira a ir para o uso diário no app novo. Plano na seção 6 (F2) e ponto 1 da seção 3. Depende de: F1 e A5 (guardião dos terminais). Escopo: cartões de worktree com as sessões, abas, divisão, layouts salvos, terminal flutuante, ⌘J/⌘K, hibernação e histórico; terminal SwiftTerm com o tema do Ghostty e as fontes da MÊTIS; ligação ao WebSocket do PTY de hoje com a reposição do backlog (partir do mac/Sources/MetisNativo/TerminalPTY.swift da F0: Metal, 5.000 linhas de histórico, links sempre sublinhados); conferir com dado o que a F0 não exercitou (mouse com vim ou htop, clique em link, rolagem até o resultado da busca, o U+200A depois do ✨ do Codex). Fora do escopo: barra de entrada, conversa e navegador (outras tarefas). Critério: Claude Code e Codex reais sem diferença visível para o xterm.js (tela alternativa, menus, mouse, colagem, cores, redimensionar, busca, links); a mesma sessão não é aberta nos dois apps ao mesmo tempo; a linha Terminais da tabela 9.1 vira "em andamento".
 
 ---
 
 Tarefa: Levar a barra de entrada, a barra de status e a conversa para o app em Swift (F2)
 Prazo: sem prazo definido
 Prioridade: Alta
-Contexto: Completa a tela de terminais do app novo. Plano na seção 6 (F2) e ponto 2 da seção 3 (a conversa desenhada entra como ilha web num WKWebView, não nativa). Depende de: terminais no app em Swift. Escopo: barra de entrada com voz, anexo com prévia (arrastar, colar, clipe), modelo e força, @nota e /comando, mandando pelo núcleo (submit e paste) como hoje; colar imagem pelo sistema; barra de status com contexto, custo e cota; conversa desenhada como ilha web; foco e teclado entre terminal, barra e ilha. Critério: uma semana usando os terminais só no app novo sem mensagem da barra perdida; o teste test_v180_terminal segue verde; a linha Terminais da tabela 9.1 vira "pronta".
+Contexto: Completa a tela de terminais do app novo. Plano na seção 6 (F2) e ponto 2 da seção 3 (a conversa desenhada entra como ilha web num WKWebView, não nativa). Depende de: terminais no app em Swift. Escopo: barra de entrada com voz, anexo com prévia (arrastar, colar, clipe), modelo e força, @nota e /comando, mandando pelo núcleo (submit e paste) como hoje, com a detecção de menu e caixa do TerminalView.tsx (noteHold, findInputBox, aviso {"type":"menu"}) portada, porque sem ela a F0 viu o submit cair dentro de um diálogo do Codex; colar imagem pelo sistema; barra de status com contexto, custo e cota; conversa desenhada como ilha web; foco e teclado entre terminal, barra e ilha. Critério: uma semana usando os terminais só no app novo sem mensagem da barra perdida; o teste test_v180_terminal segue verde; a linha Terminais da tabela 9.1 vira "pronta".
 
 ---
 
@@ -663,14 +674,15 @@ Contexto: Última fase obrigatória: o app novo vira a MÊTIS. Plano na seção 
 - O núcleo continua em Python e compartilhado pelos dois apps até a troca; a API só cresce.
 - O ritmo de trabalho segue parecido com o de novembro e dezembro.
 - As versões são montadas no próprio Mac enquanto só o Pedro usa a MÊTIS.
-- As versões de bibliotecas citadas vieram de pesquisa em 09/12/2026 e algumas são de fontes de terceiros; confirmar na F0: SwiftTerm (1.15?), libghostty-vt 1.0, swift-sdk de MCP 0.12.x, Textual 0.x, Hummingbird 2.
+- As versões de bibliotecas citadas vieram de pesquisa em 09/12/2026 e algumas são de fontes de terceiros; confirmar na F0: SwiftTerm (**confirmado: 1.99.6**, usado na prova), libghostty-vt 1.0, swift-sdk de MCP 0.12.x, Textual 0.x, Hummingbird 2.
 
 **Em aberto**
 - Se o `SpeechTranscriber` roda em português no Intel (só importa se o núcleo for para Swift).
-- Se a CPU da tela web vem da tecnologia ou das animações (medir na F0).
+- Se a CPU da tela web vem da tecnologia ou das animações. A F0 mediu uma tela sem animação (Recursos) e o React gastou cerca de 8% parado contra cerca de 1% no Swift, então uma parte vem da tecnologia.
 - Se o OpenAPI que o FastAPI gera é bom o bastante para gerar o cliente Swift (swift-openapi-generator) ou se os tipos de `app/src/types.ts` são portados à mão.
 - Detalhes da trilha de atualização: o nome do comando de lançar (`metis lancar`?), quantos minutos sem atividade contam como "nenhum agente trabalhando" (5 de partida) e o protocolo entre o núcleo e o guardião dos terminais.
-- Formato do projeto: SwiftPM puro com script que monta o `.app`, ou XcodeGen; e se o app novo mora neste repositório (ex.: pasta `mac/`) ou num repositório próprio.
+- ~~Formato do projeto e onde o app mora~~: decidido na F0. É SwiftPM puro, montado por `mac/scripts/montar.sh`, e mora na pasta `mac/` deste repositório, com o identificador `dev.pedroaquino.metis.nativo` ([`F0-PROVA-SWIFT.md`](F0-PROVA-SWIFT.md)).
+- O tema escolhido na tela React fica no `localStorage` do WebKit, que o Swift não lê. Para os dois apps mostrarem o mesmo tema, a escolha vai para o núcleo na F1.
 
 **Próximo passo sugerido:** mandar o lote 1 da seção 11 para o Gerente de Projetos (a trilha de atualização e a prova F0) e responder as perguntas da seção 8, a da revisão antes de a F0 terminar. Os outros lotes entram quando a condição de cada um se cumprir.
 
