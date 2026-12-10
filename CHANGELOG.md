@@ -2,7 +2,7 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
-## v1.17.0 · lançar a versão nova sem passos à mão e as conversas de volta depois de reiniciar o núcleo
+## v1.17.0 · lançar a versão nova sem passos à mão, as conversas de volta depois de reiniciar o núcleo e a prova da MÊTIS em Swift
 
 A 1.17.0 junta tarefas do kanban feitas em paralelo no lote a0138050, cada uma na sua worktree, num lançamento só.
 
@@ -41,7 +41,15 @@ Tarefa do kanban (90117716, alta, A2 da trilha de atualização em [`docs/MIGRAC
 - **Desligar não guarda:** Desligar a MÊTIS e `metis desligar` continuam fechando tudo de vez; na próxima abertura ela começa sem terminais. Trocar de perfil também.
 - **Testes:** `core/tests/test_a2_reabrir.py` (3 conversas, uma no meio de um turno, e um shell entre dois núcleos; conversa sem histórico; pasta apagada; arquivo velho ou estragado; lista de núcleo velho). Prova real com o Claude e o Codex de verdade num núcleo à parte: o histórico voltou na tela reaberta.
 
-### Na junção das duas (integração do lote)
+### A prova da MÊTIS em Swift, com terminal e tela nativos (F0)
+
+Tarefa do kanban (8c3daaa6, F0 do plano em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md), seção 6): a migração para Swift e SwiftUI só segue se uma prova curta passar. **A MÊTIS atual não muda:** a prova é outro app, ao lado, ligado ao mesmo núcleo.
+
+- **`mac/`:** pacote SwiftPM puro (sem `.pbxproj`), montado por `mac/scripts/montar.sh` como "MÊTIS nativa" (`dev.pedroaquino.metis.nativo`), que não disputa nada com a `/Applications/MÊTIS.app`. Uma janela com os terminais do núcleo, um terminal **SwiftTerm 1.99.6** ligado ao WebSocket do PTY de cada sessão e a tela Ajustes → Recursos nativa com os tokens do tema. Testes do `MetisNucleo` por `swift test`.
+- **Resultado** ([`docs/F0-PROVA-SWIFT.md`](docs/F0-PROVA-SWIFT.md)): os seis critérios da seção 6.1 passaram. Terminal fiel ao xterm.js com os mesmos bytes (Claude Code 71 de 71, Codex 284 de 299 por um só caractere), 8 MB de saída em 0,14 s contra 1,08 s, mudança numa tela em 2 a 3 s de build, tela de Recursos com 57 MB e cerca de 1% de CPU contra cerca de 485 MB e 8% no React. O Pedro aprovou revisar as telas nativas por foto do app e pelo app de desenvolvimento ao lado. **Recomendação: seguir para a F1.**
+- **Ferramentas da prova** em `mac/prova/` (comparar o SwiftTerm com o xterm.js corte a corte, medir memória e CPU) e fotos em `docs/f0/`.
+
+### Na junção da A1 com a A2 (integração do lote)
 
 - **Reiniciar no meio de um lançamento:** o lançamento do fim do lote roda numa thread do núcleo (a suíte leva minutos) e a A2 fez do reinício do núcleo uma coisa de rotina. Reiniciar no meio matava o lançamento em silêncio: o estado ficava em "lancando" para sempre e a worktree temporária ficava largada. Agora o núcleo novo, na mesma subida em que reabre as conversas, fecha o que ficou preso (`lancar.recover`): antes da tag vira **erro** com o passo onde parou ("rode `metis lancar` de novo"); com a tag já criada vira **Publicar vX** no sino. Limpa a worktree temporária e avisa pelo Mac. Um `metis lancar` de verdade rodando num terminal de fora (com a trava) não é tocado.
 - **Testes:** `core/tests/test_lote_a0138050_juncao.py`.

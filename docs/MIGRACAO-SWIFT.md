@@ -681,7 +681,7 @@ Contexto: Última fase obrigatória: o app novo vira a MÊTIS. Plano na seção 
 - Se o `SpeechTranscriber` roda em português no Intel (só importa se o núcleo for para Swift).
 - Se a CPU da tela web vem da tecnologia ou das animações. A F0 mediu uma tela sem animação (Recursos) e o React gastou cerca de 8% parado contra cerca de 1% no Swift, então uma parte vem da tecnologia.
 - Se o OpenAPI que o FastAPI gera é bom o bastante para gerar o cliente Swift (swift-openapi-generator) ou se os tipos de `app/src/types.ts` são portados à mão.
-- Detalhes da trilha de atualização: o nome do comando de lançar (`metis lancar`?), quantos minutos sem atividade contam como "nenhum agente trabalhando" (5 de partida) e o protocolo entre o núcleo e o guardião dos terminais.
+- Detalhes da trilha de atualização: ~~o nome do comando de lançar~~ (decidido na v1.17.0: `metis lancar`), quantos minutos sem atividade contam como "nenhum agente trabalhando" (5 de partida) e o protocolo entre o núcleo e o guardião dos terminais.
 - ~~Formato do projeto e onde o app mora~~: decidido na F0. É SwiftPM puro, montado por `mac/scripts/montar.sh`, e mora na pasta `mac/` deste repositório, com o identificador `dev.pedroaquino.metis.nativo` ([`F0-PROVA-SWIFT.md`](F0-PROVA-SWIFT.md)).
 - O tema escolhido na tela React fica no `localStorage` do WebKit, que o Swift não lê. Para os dois apps mostrarem o mesmo tema, a escolha vai para o núcleo na F1.
 
