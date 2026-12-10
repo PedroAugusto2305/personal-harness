@@ -18,7 +18,7 @@ import time
 from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -83,9 +83,10 @@ from .browser_bridge import BrowserAnswer, BrowserBridge, BrowserHistory, Browse
 from .slack import MANIFEST, SlackError
 from .model_usage import ModelUsage
 from .projects import ProjectError, ProjectStore, clone_repo, create_repo, find_repos
-from .relay import install_cli_shim, install_relay
+from .relay import install_cli_shim, install_relay, write_core_env
 from .routines import DAYS, Routine, RoutineError, RoutineStore, decide, next_slot, slot_on
 from .routines import PREFIX as ROUTINE_PREFIX, RoutineFlows
+from .guardiao_cliente import GuardiaoCliente, GuardiaoIndisponivel, PtyRemota
 from .sessions import CommandError as LaunchError
 from .sessions import ExecutableNotFound, SessionManager, UnknownKind
 from .statusline import render_statusline
@@ -93,6 +94,8 @@ from .voice import AudioFormatError, Transcriber
 
 #: A2: o id de conversa que vai para `--resume` (o mesmo formato do `NewSession.resume`).
 RESUME_RE = re.compile(r"^[A-Za-z0-9-]{8,80}$")
+#: A5: desligar até este tempo depois de a janela guardar as sessões é reiniciar (os terminais ficam).
+RESTART_WINDOW = 120.0
 
 ALLOWED_ORIGINS = [
     "tauri://localhost",
@@ -807,6 +810,19 @@ class BackupFileBody(BaseModel):
     arquivo: str = Field(min_length=1, max_length=1000)
 
 
+def exit_process() -> None:
+    """Encerra o núcleo: SIGTERM para o uvicorn fechar direito; se travar, sai assim mesmo."""
+    import signal
+
+    os.kill(os.getpid(), signal.SIGTERM)
+
+    def force() -> None:
+        time.sleep(10)
+        os._exit(0)  # o encerramento travou: sai assim mesmo, quem pediu quer o núcleo fora
+
+    threading.Thread(target=force, name="desligar-a-forca", daemon=True).start()
+
+
 def create_app(
     settings: Settings | None = None,
     accounts: AccountStore | None = None,
@@ -928,6 +944,14 @@ def create_app(
     browser_profiles = BrowserProfiles(settings.home, publish=manager.events.publish)
     manager.mcp_token = hub.register
     manager.mcp_forget = hub.forget
+    manager.mcp_adopt = hub.adopt
+    if settings.guardiao:
+        # A5: os terminais moram no guardião e seguem vivos quando o núcleo reinicia.
+        manager.guardiao = GuardiaoCliente(settings.home)
+        manager.guardiao.on_adotar = manager.adopt
+    #: A5: o que o fim do núcleo faz com os terminais: "fechar" (desligar a MÊTIS de vez) ou
+    #: "manter" (reiniciar: o guardião segura os terminais para o núcleo seguinte).
+    shutdown_state: dict[str, Any] = {"terminais": None, "guardado_em": 0.0}
     routines = RoutineStore(settings.home)
     study = StudyLog(settings.home, vault)
     study_map = StudyMap(vault, project=lambda: manager.prefs.get()["estudo_projeto"])
@@ -1177,10 +1201,28 @@ def create_app(
             await asyncio.to_thread(check_and_prepare, True)
             await asyncio.sleep(preparar.INTERVALO)
 
+    async def attach_guardian() -> None:
+        """A5: liga ao guardião e religa os terminais que seguiram vivos enquanto o núcleo reiniciava."""
+        if manager.guardiao is None:
+            return
+        try:
+            manager.guardiao.conectar()
+        except (GuardiaoIndisponivel, OSError) as exc:
+            print(f"metis: guardião dos terminais indisponível ({exc}); os terminais abrem no núcleo", flush=True)
+            return
+        await manager.guardiao.esperar_pronto()
+        alive = {s.id for s in manager.sessions.values() if s.pty.alive}
+        if manager.sessions:
+            print(f"metis: {len(alive)} terminal(is) religado(s) no guardião ({len(manager.sessions) - len(alive)} já tinham saído)", flush=True)
+        app.state.auto.resume_running(alive)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         install_relay(settings.relay_path)
+        write_core_env(settings)
         install_cli_shim(settings.relay_path.parent, settings.home, settings.profile)
+        # A5: antes de reabrir o que o A2 guardou, os terminais vivos no guardião voltam como estavam.
+        await attach_guardian()
         # A2: as conversas que o núcleo anterior guardou antes de reiniciar voltam antes de a janela
         # pedir a lista (assim a divisão dela não perde o painel de quem ainda não voltou).
         await restore_saved()
@@ -1210,12 +1252,14 @@ def create_app(
             with suppress(asyncio.CancelledError):
                 await poller
         await engine.shutdown()
-        await manager.close_all()
+        await stop_terminals()
         connectors.close()  # os MCPs por stdio não ficam órfãos
         notebooks.stop()  # o login do NotebookLM aberto fecha junto
         awake.stop()
 
     app = FastAPI(title="Harness core", version=__version__, lifespan=lifespan)
+    #: Como o `/desligar` encerra o processo (os testes trocam por um que só anota).
+    app.state.exit_process = exit_process
     app.state.settings = settings
     app.state.manager = manager
     app.state.brain = brain
@@ -1485,24 +1529,50 @@ def create_app(
         manager.events.publish({"type": "backup.importado"})
         return result
 
+    async def stop_terminals() -> None:
+        """A5: no fim do núcleo, os terminais fecham (desligar de vez) ou ficam no guardião (reiniciar).
+
+        Sem pedido de desligar (o núcleo recebeu um SIGTERM de fora, ou caiu), eles ficam: o guardião
+        só existe para os agentes não morrerem com o núcleo."""
+        guardian = manager.guardiao
+        mode = shutdown_state["terminais"] or "manter"
+        if guardian is None or not guardian.conectado or mode == "fechar":
+            await manager.close_all()
+            if guardian is not None:
+                guardian.sair()  # sem terminal vivo: na próxima abertura sobe o da versão instalada
+            return
+        # Terminais que nasceram no núcleo (o guardião não estava ligado) fecham como antes.
+        for session in [s for s in manager.sessions.values() if not isinstance(s.pty, PtyRemota)]:
+            await manager.close(session.id)
+        kept = manager.detach()
+        print(f"metis: núcleo saindo; {kept} terminal(is) seguem vivos no guardião", flush=True)
+
     @app.post("/desligar", dependencies=[Depends(require_token)], status_code=202)
-    async def shutdown() -> dict:
-        """Desliga a MÊTIS de vez: fecha os terminais e sai (a janela não derruba o núcleo sozinha)."""
-        import signal
+    async def shutdown(terminais: str | None = None) -> dict:
+        """Desliga o núcleo. `terminais=fechar` fecha os terminais (desligar a MÊTIS de vez, trocar de
+        perfil); `terminais=manter` deixa os terminais vivos no guardião para o núcleo seguinte (A5).
 
+        Sem o parâmetro, vale o que a janela de hoje faz: ela pede para guardar as sessões
+        (`/sistema/reabrir/guardar`) logo antes de reiniciar o núcleo, e só nesse caso; então
+        desligar até `RESTART_WINDOW` segundos depois de guardar é reiniciar, e os terminais ficam."""
+        if terminais not in (None, "fechar", "manter"):
+            raise HTTPException(status_code=400, detail="terminais: fechar ou manter")
+        restarting = time.time() - shutdown_state["guardado_em"] <= RESTART_WINDOW
+        mode = terminais or ("manter" if restarting else "fechar")
+        if manager.guardiao is None or not manager.guardiao.conectado:
+            mode = "fechar"
+        shutdown_state["terminais"] = mode
         open_sessions = len(manager.list())
+        asyncio.get_running_loop().call_later(0.3, app.state.exit_process)
+        return {"fechando": open_sessions if mode == "fechar" else 0, "terminais": mode, "seguem": 0 if mode == "fechar" else open_sessions}
 
-        def stop() -> None:
-            os.kill(os.getpid(), signal.SIGTERM)  # o uvicorn fecha as sessões direito
-
-            def force() -> None:
-                time.sleep(10)
-                os._exit(0)  # o encerramento travou: sai assim mesmo, quem pediu quer o núcleo fora
-
-            threading.Thread(target=force, name="desligar-a-forca", daemon=True).start()
-
-        asyncio.get_running_loop().call_later(0.3, stop)
-        return {"fechando": open_sessions}
+    @app.get("/sistema/guardiao", dependencies=[Depends(require_token)])
+    def guardian_status() -> dict:
+        """A5: o guardião dos terminais (ligado, versão, troca pendente, quantos terminais)."""
+        if manager.guardiao is None:
+            return {"ativo": False, "motivo": "desligado neste núcleo (HARNESS_GUARDIAO=0)"}
+        local = sum(1 for s in manager.sessions.values() if not isinstance(s.pty, PtyRemota) and s.pty.alive)
+        return {"ativo": True, **manager.guardiao.status(), "no_nucleo": local}
 
     # --- sessões -----------------------------------------------------------
 
@@ -1649,6 +1719,8 @@ def create_app(
         taken = {s.conversa for s in manager.sessions.values() if s.conversa}
         for entry in entries:
             label = entry["title"] or entry["kind"]
+            if entry["id"] and entry["id"] in manager.sessions:
+                continue  # A5: o terminal seguiu vivo no guardião e já voltou como estava
             if not os.path.isdir(os.path.expanduser(entry["cwd"])):
                 failed.append({"id": entry["id"], "titulo": label, "erro": f"a pasta não existe mais: {entry['cwd']}"})
                 continue
@@ -1708,7 +1780,9 @@ def create_app(
 
     @app.post("/sistema/reabrir/guardar", dependencies=[Depends(require_token)])
     async def reopen_store() -> dict:
-        """A2: guarda as sessões abertas para o próximo núcleo reabrir (pedido logo antes de reiniciar)."""
+        """A2: guarda as sessões abertas para o próximo núcleo reabrir (pedido logo antes de reiniciar).
+        A5: marca também que o `/desligar` que vem a seguir é um reinício (os terminais ficam)."""
+        shutdown_state["guardado_em"] = time.time()
         entries = []
         for session in sorted(manager.sessions.values(), key=lambda s: s.created_at):
             if session.status == "exited" or not session.pty.alive:

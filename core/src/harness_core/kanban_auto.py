@@ -5,7 +5,8 @@ abre numa worktree nova ou na pasta do projeto). Até `limite` rodam ao mesmo te
 abre o terminal com o pedido, move a tarefa para Em andamento e, quando o agente termina o
 primeiro turno (o hook Stop), move para Em teste, onde o trabalho espera a revisão do Pedro.
 A fila mora em `<HARNESS_HOME>/kanban-auto.json`; o que rodava quando o núcleo caiu volta
-como erro (o terminal morreu junto), nada roda duas vezes sozinho.
+como erro (o terminal morreu junto), nada roda duas vezes sozinho. A5: se o terminal seguiu vivo
+no guardião, a tarefa volta a "rodando" (`resume_running`) e o fim do turno dela move o cartão.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 CLIS = ("claude", "codex")
+INTERRUPTED = "o núcleo reiniciou com a tarefa rodando"
 PERMISSIONS = ("padrao", "manual", "auto", "yolo")
 EFFORTS = ("", "low", "medium", "high", "xhigh")
 PLACES = ("worktree", "pasta")
@@ -78,6 +80,8 @@ class AutoQueue:
         # O asyncio guarda tarefas só por referência fraca: as voltas da fila ficam aqui até acabar.
         self._tasks: set[asyncio.Task] = set()
         self._pumping = False
+        #: A5: o que o arquivo dizia "rodando" e virou erro ao carregar (pode ter seguido no guardião).
+        self._interrupted: set[str] = set()
         self.limit, self.items = self._load()
 
     # --- arquivo --------------------------------------------------------------------
@@ -96,10 +100,25 @@ class AutoQueue:
                 continue
             if item.status == "rodando":
                 # O núcleo caiu com ela rodando: o terminal foi junto. Volta como erro, sem repetir sozinha.
-                item.status, item.erro, item.fim = "erro", "o núcleo reiniciou com a tarefa rodando", time.time()
+                item.status, item.erro, item.fim = "erro", INTERRUPTED, time.time()
+                self._interrupted.add(item.id)
             items.append(item)
         limit = data.get("limite", 1) if isinstance(data, dict) else 1
         return max(1, min(MAX_LIMIT, int(limit) if isinstance(limit, int) else 1)), items
+
+    def resume_running(self, alive: set[str]) -> int:
+        """A5: as tarefas cujo terminal seguiu vivo no guardião enquanto o núcleo reiniciava voltam a
+        "rodando" (o agente nunca parou). Devolve quantas voltaram."""
+        resumed = 0
+        with self._lock:
+            for item in self.items:
+                if item.id in self._interrupted and item.status == "erro" and item.erro == INTERRUPTED and item.sessao in alive:
+                    item.status, item.erro, item.fim = "rodando", "", 0.0
+                    resumed += 1
+            self._interrupted.clear()
+        if resumed:
+            self._changed()
+        return resumed
 
     def _save(self) -> None:
         """Chamado com o lock pego: a rota (thread do servidor), a fila (loop) e o hook (outra
