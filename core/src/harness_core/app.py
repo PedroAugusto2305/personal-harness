@@ -52,7 +52,7 @@ from .history import codex_rollout_for, sources as history_sources
 from .history import list_sessions as history_sessions
 from .system import Awake, list_skills, mac_notify, notifier, process_table, set_notifier, tree_usage, wants_awake
 from .prefs import PrefsError
-from . import avisos, barra, ghostty, github, lancar, pastas, reabrir, system, themes, updates
+from . import avisos, barra, ghostty, github, lancar, pastas, preparar, reabrir, system, themes, updates
 from . import app_themes, barra_lateral
 from .commands import CommandError, CommandStore, Keymap, UnknownCommand
 from .transcript import context_breakdown, last_messages
@@ -1115,20 +1115,67 @@ def create_app(
 
     update_state: dict = {"info": None, "avisada": None}
 
+    # --- v1.18.0 (A3): a versão nova é preparada em segundo plano (preparar.py) -------------
+
+    def announce_ready(info: dict) -> None:
+        """A versão nova só é oferecida (o aviso `atualizacao`, uma vez por versão) quando está pronta:
+        montada e testada. Com erro ela não é oferecida."""
+        tag = info.get("nova")
+        state = preparar.for_tag(settings.home, tag)
+        if tag and state and state.get("estado") == "pronta" and tag != update_state["avisada"]:
+            update_state["avisada"] = tag
+            manager.events.publish({"type": "atualizacao", "nova": tag, "versao": info["versao"]})
+
+    def prepare_announce(state: dict) -> None:
+        """Cada passo vai à janela (`preparo`); o fim com erro vira aviso no sino (pela janela) ou
+        no Mac (pelo núcleo, com a janela fechada); o fim pronto vira o aviso de versão nova."""
+        manager.events.publish({"type": "preparo", "preparo": state})
+        if state.get("estado") == "pronta":
+            announce_ready(update_state["info"] or {"nova": state.get("versao"), "versao": __version__})
+        if state.get("estado") not in ("pronta", "erro") or manager.events.listeners:
+            return
+        notice = avisos.aviso_preparo(state, __version__)
+        notices = manager.prefs.get()["avisos"]
+        if notice and not notices["silencio"]:
+            mac_notify(notice["titulo"], notice["texto"], notices["som"], "versao:", "preparo", notice["subtitulo"])
+
+    def start_prepare(repo: str, tag: str) -> bool:
+        """Prepara em segundo plano (thread). False se já há uma preparação rodando."""
+        if preparar.running(settings.home):
+            return False
+
+        def work() -> None:
+            try:
+                preparar.prepare(settings.home, repo, tag, on_step=prepare_announce)
+            except preparar.PrepError:  # outra preparação pegou a trava no meio do caminho
+                pass
+            except Exception as exc:  # noqa: BLE001 - a preparação nunca derruba o núcleo
+                print(f"metis: a preparação da {tag} parou: {exc}", flush=True)
+
+        threading.Thread(target=work, name="metis-preparar", daemon=True).start()
+        return True
+
+    def check_and_prepare(fetch: bool) -> None:
+        """Procura tag nova no repositório principal e, se houver, prepara (só na MÊTIS instalada)."""
+        try:
+            info = updates.check(settings.home, fetch)
+        except Exception:  # noqa: BLE001 - sem repositório ou sem rede: fica para a próxima rodada
+            return
+        update_state["info"] = info
+        tag = preparar.due(settings.home, info)
+        if tag:
+            start_prepare(info["repositorio"], tag)
+        else:
+            announce_ready(info)
+
     async def update_watch() -> None:
-        """A cada 6 h (e logo ao subir), a MÊTIS instalada procura uma versão nova no repositório
-        e avisa uma vez por versão. Sem rede, só fica para a próxima rodada."""
+        """Logo ao subir e a cada 2 h (preparar.INTERVALO), a MÊTIS instalada procura uma versão nova
+        no repositório principal (com as tags do GitHub) e a prepara em segundo plano; o aviso de
+        versão nova sai quando ela fica pronta. Sem rede, só fica para a próxima rodada."""
         await asyncio.sleep(20)
         while True:
-            try:
-                info = await asyncio.to_thread(updates.check, settings.home, True)
-                update_state["info"] = info
-                if info["nova"] and info["nova"] != update_state["avisada"]:
-                    update_state["avisada"] = info["nova"]
-                    manager.events.publish({"type": "atualizacao", "nova": info["nova"], "versao": info["versao"]})
-            except Exception:  # noqa: BLE001 - a busca de versão nunca derruba o núcleo
-                pass
-            await asyncio.sleep(6 * 3600)
+            await asyncio.to_thread(check_and_prepare, True)
+            await asyncio.sleep(preparar.INTERVALO)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -1139,6 +1186,8 @@ def create_app(
         await restore_saved()
         # Lote a0138050 (A1 × A2): o lançamento que o núcleo anterior rodava morreu com ele.
         await asyncio.to_thread(recover_launch)
+        # A3: a preparação que o núcleo anterior rodava morreu com ele: volta a ser procurada.
+        await asyncio.to_thread(preparar.recover, settings.home)
         engine.bind(asyncio.get_running_loop())  # eventos de outras threads disparam automações neste loop
         app.state.auto.bind(asyncio.get_running_loop())  # v0.9.9: a fila Auto do kanban roda neste loop
         app.state.lotes.bind(asyncio.get_running_loop())  # v1.9.0: os lotes da coluna Auto também
@@ -1227,7 +1276,27 @@ def create_app(
         `buscar` traz as tags do GitHub antes (alguns segundos); sem ele, só o repositório local."""
         info = await asyncio.to_thread(updates.check, settings.home, buscar)
         update_state["info"] = info
-        return info
+        return {**info, "preparo": preparar.for_tag(settings.home, info["nova"]), "preparando": preparar.running(settings.home)}
+
+    @app.post("/sistema/preparo/avisar", dependencies=[Depends(require_token)], status_code=204)
+    def prepare_notify() -> None:
+        """O `metis preparar` rodado num terminal terminou: a janela e o sino ficam sabendo."""
+        state = preparar.read_state(settings.home)
+        if state:
+            prepare_announce(state)
+
+    @app.post("/sistema/preparar", dependencies=[Depends(require_token)], status_code=202)
+    async def system_prepare() -> dict:
+        """v1.18.0 (A3): prepara a versão nova agora (também a que ficou com erro: tenta de novo)."""
+        info = await asyncio.to_thread(updates.check, settings.home, False)
+        update_state["info"] = info
+        if not info["instalada"]:
+            raise HTTPException(status_code=409, detail="a MÊTIS de desenvolvimento não prepara versão: ela roda do repositório")
+        if not info["nova"] or not info["repositorio"]:
+            raise HTTPException(status_code=409, detail="não há versão nova para preparar")
+        if not start_prepare(info["repositorio"], info["nova"]):
+            raise HTTPException(status_code=409, detail="já há uma preparação da MÊTIS rodando")
+        return {"ok": True, "versao": info["nova"]}
 
     @app.post("/sistema/atualizar", dependencies=[Depends(require_token)])
     async def system_update(body: dict) -> dict:
@@ -1249,6 +1318,9 @@ def create_app(
         """Cada passo vai à janela (`lancamento`), que põe o fim no sino; com ela fechada, o fim
         vira aviso do Mac pelo próprio núcleo (e o sino o pega ao abrir, por `GET /sistema/lancamento`)."""
         manager.events.publish({"type": "lancamento", "lancamento": state})
+        if state.get("estado") in ("publicar", "publicada"):
+            # A3: a tag nova já está no repositório principal: a preparação começa logo.
+            threading.Thread(target=check_and_prepare, args=(False,), name="metis-procurar-versao", daemon=True).start()
         if state.get("estado") in ("lancando", "nada") or manager.events.listeners:
             return
         notice = avisos.aviso_lancamento(state)

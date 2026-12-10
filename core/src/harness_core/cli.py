@@ -38,6 +38,8 @@
                                        abre um agente num terminal da MÊTIS (pasta padrão: a atual)
     metis versao                       a versão em uso e se há uma nova (na MÊTIS instalada)
     metis atualizar [versão]           instala a versão nova (ou a pedida) aqui, neste terminal
+    metis preparar [versão] [--ver]    monta e testa a versão nova sem instalar (o núcleo já faz isso
+                                       sozinho em segundo plano; aqui serve para tentar de novo a com erro)
     metis lancar [--versao vX.Y.Z]     lança a versão nova da MÊTIS: main verde e por fast-forward,
                                        versão pelos commits (feat/fix), CHANGELOG, tag e push
                                        (--simular só mostra; --sem-push deixa "Publicar vX" no sino;
@@ -584,6 +586,54 @@ def _launch_command(home, args) -> int:
     return 0 if state.get("estado") in ("publicar", "publicada", "nada") else 1
 
 
+PREP_STATES = {"preparando": "preparando em segundo plano", "pronta": "pronta", "erro": "com erro"}
+
+
+def _prepare_command(home, args) -> int:
+    """v1.18.0 (A3): `metis preparar` (preparar.py), aqui mesmo e à vista; no fim avisa o núcleo."""
+    from . import preparar, updates
+
+    def show(state: dict) -> None:
+        if args.json:
+            print(json.dumps(state, ensure_ascii=False))
+            return
+        print(f"{state.get('versao') or '—'} · {PREP_STATES.get(state.get('estado', ''), state.get('estado') or 'nenhuma preparação ainda')}")
+        for key, label in (("erro", "motivo"), ("app", "app"), ("log", "registro")):
+            if state.get(key):
+                print(f"  {label}: {state[key]}")
+
+    if args.ver:
+        show(preparar.read_state(home) or {"estado": ""})
+        return 0
+    info = updates.check(home, fetch=not args.versao)
+    repo = args.repo or info["repositorio"]
+    tag = args.versao or info["nova"] or ""
+    if not repo:
+        print("não achei o repositório da MÊTIS.", file=sys.stderr)
+        return 1
+    if not tag:
+        print("não há versão nova para preparar." if info["instalada"] else "a MÊTIS de desenvolvimento não prepara versão: diga qual (metis preparar vX.Y.Z).",
+              file=sys.stderr)  # fmt: skip
+        return 1
+    if not updates.version_key(tag) or tag not in updates.tags(repo):
+        print(f"versão não encontrada no repositório: {tag}", file=sys.stderr)
+        return 1
+    try:
+        state = preparar.prepare(home, repo, tag, on_step=None if args.json else (lambda st: print(f"· {st.get('passo')}", flush=True)))
+    except preparar.PrepError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    if state is None:
+        print("outra montagem da MÊTIS está rodando: tente de novo quando ela terminar.", file=sys.stderr)
+        return 1
+    try:
+        _core(home, "POST", "/sistema/preparo/avisar", {})
+    except (CoreRefused, OSError, ValueError, KeyError):
+        pass  # sem núcleo de pé: a janela lê o estado quando abrir
+    show(state)
+    return 0 if state.get("estado") == "pronta" else 1
+
+
 def _launch_tell_core(home) -> None:
     try:
         _core(home, "POST", "/sistema/lancamento/avisar", {})
@@ -667,6 +717,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("versao", help="a versão em uso e se há uma nova")
     upgrade = sub.add_parser("atualizar", help="instala a versão nova da MÊTIS neste terminal")
     upgrade.add_argument("versao", nargs="?", default="", help="ex.: v0.9.5 (padrão: a mais nova)")
+    prep = sub.add_parser("preparar", help="monta e testa a versão nova sem instalar (tenta de novo a que ficou com erro)")
+    prep.add_argument("versao", nargs="?", default="", help="ex.: v1.18.0 (padrão: a nova)")
+    prep.add_argument("--repo", default="", help="o repositório da MÊTIS (padrão: o que a MÊTIS guarda)")
+    prep.add_argument("--ver", action="store_true", help="só mostra a última preparação")
     launch = sub.add_parser("lancar", help="lança a versão nova da MÊTIS (versão, CHANGELOG, tag e push)")
     launch.add_argument("--versao", default="", help="a versão, ex.: v1.18.0 (padrão: pelos commits desde a última tag)")
     launch.add_argument("--repo", default="", help="o repositório da MÊTIS (padrão: o que a MÊTIS guarda)")
@@ -685,8 +739,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "lancar":
         return _launch_command(home, args)
 
+    if args.command == "preparar":
+        return _prepare_command(home, args)
+
     if args.command in ("versao", "atualizar"):
-        from . import updates
+        from . import preparar, updates
 
         info = updates.check(home, fetch=True)
         if args.command == "versao":
@@ -696,12 +753,23 @@ def main(argv: list[str] | None = None) -> int:
             where = f"instalada ({info['tag']})" if info["instalada"] else f"de desenvolvimento, em {info['pasta']}"
             print(f"MÊTIS v{info['versao']} · {where}")
             if info["nova"]:
-                print(f"versão nova: {info['nova']} (metis atualizar)")
+                prep = preparar.for_tag(home, info["nova"])
+                estado = PREP_STATES.get((prep or {}).get("estado", ""), "ainda não preparada")
+                print(f"versão nova: {info['nova']} · {estado} (metis atualizar)")
+                if prep and prep.get("estado") == "erro":
+                    print(f"  motivo: {prep.get('erro')}\n  registro: {prep.get('log')}")
             elif info["instalada"]:
                 print("é a mais nova.")
             return 0
         if not info["repositorio"]:
             print("não achei o repositório da MÊTIS para buscar a versão nova.", file=sys.stderr)
+            return 1
+        prep = preparar.for_tag(home, info["ultima"])
+        if not args.versao and prep and prep.get("estado") == "erro":
+            # A3: a versão que ficou com erro na preparação não é oferecida.
+            print(f"a {info['ultima']} ficou com erro na preparação: {prep.get('erro')}\n"
+                  f"registro: {prep.get('log')}\n"
+                  f"para tentar de novo: metis preparar · para instalar assim mesmo: metis atualizar {info['ultima']}", file=sys.stderr)  # fmt: skip
             return 1
         tag = args.versao or info["ultima"] or ""
         if not updates.version_key(tag) or tag not in updates.tags(info["repositorio"]):

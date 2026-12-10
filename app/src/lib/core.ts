@@ -1487,6 +1487,11 @@ export class CoreClient {
     return this.request("POST", "/sistema/lancamento/publicar");
   }
 
+  /** v1.18.0 (A3): prepara a versão nova agora em segundo plano (também tenta de novo a que ficou com erro). */
+  systemPrepare(): Promise<{ ok: boolean; versao: string }> {
+    return this.request("POST", "/sistema/preparar");
+  }
+
   /** Abre um terminal que instala a versão (a mais nova, sem versão) e devolve a sessão dele. */
   systemUpdate(versao?: string): Promise<Session> {
     return this.request("POST", "/sistema/atualizar", versao ? { versao } : {});

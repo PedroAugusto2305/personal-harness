@@ -4,7 +4,7 @@ import type { CoreClient } from "../lib/core";
 import { PROVIDERS, ago, fold, pct, resetIn, shortPath } from "../lib/format";
 import { ACTIONS, formatCombo, hintFor, type Overrides } from "../lib/keymap";
 import { ICON, Icon } from "../icons";
-import type { Accounts, AppTheme, BrowserProfile, Prefs, Project, Provider, RateWindow, SavedCommand, Session, TerminalTheme, ThemeName, Usage, VersionInfo, VoiceStatus } from "../types";
+import type { Accounts, AppTheme, BrowserProfile, Prefs, Preparo, Project, Provider, RateWindow, SavedCommand, Session, TerminalTheme, ThemeName, Usage, VersionInfo, VoiceStatus } from "../types";
 import type { Appearance } from "../lib/appearance";
 import { AppearanceSection, BrowserSection, type LinkTarget } from "./SettingsLook";
 import { ProfilesSection } from "./SettingsProfiles";
@@ -596,6 +596,19 @@ function VoiceSection({ client, language, onLanguage, run }: Props) {
   );
 }
 
+/** v1.18.0 (A3): o que a linha Atualização diz, pelo estado da preparação da versão nova. */
+function updateText(info: VersionInfo): string {
+  const prep = info.preparo;
+  if (!info.nova) return `Esta é a mais nova${info.ultima ? ` (${info.ultima})` : ""}. A MÊTIS procura sozinha a cada 2 horas e logo depois de lançar.`;
+  if (prep?.estado === "pronta")
+    return `A ${info.nova} está pronta: montada e testada em segundo plano. Atualizar não espera build; depois é fechar e abrir a MÊTIS.`;
+  if (prep?.estado === "erro")
+    return `A ${info.nova} ficou com erro na preparação e não é oferecida: ${prep.erro || "a montagem parou"}. A versão em uso segue igual.`;
+  if (prep?.estado === "preparando" || info.preparando)
+    return `A ${info.nova} está sendo preparada em segundo plano (${prep?.passo || "montando"}). Ela aparece aqui pronta para atualizar, sem esperar build.`;
+  return `A ${info.nova} está no repositório e ainda não foi preparada. Atualizar abre um terminal que monta a versão nova (a primeira compilação demora alguns minutos); depois é fechar e abrir a MÊTIS.`;
+}
+
 /**
  * Sobre (v0.9.4): a versão em uso e de onde ela roda. A MÊTIS instalada (scripts/instalar.sh)
  * procura versão nova no repositório e atualiza num terminal à vista; a de desenvolvimento
@@ -603,7 +616,7 @@ function VoiceSection({ client, language, onLanguage, run }: Props) {
  */
 function AboutSection({ client, onUpdateStarted }: { client: CoreClient | null; onUpdateStarted: (session: Session) => void }) {
   const [info, setInfo] = useState<VersionInfo | null>(null);
-  const [busy, setBusy] = useState<"buscar" | "atualizar" | null>(null);
+  const [busy, setBusy] = useState<"buscar" | "atualizar" | "preparar" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = async (buscar: boolean) => {
@@ -624,6 +637,32 @@ function AboutSection({ client, onUpdateStarted }: { client: CoreClient | null; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
 
+  // v1.18.0 (A3): a preparação em segundo plano anda enquanto a tela está aberta.
+  useEffect(() => {
+    const onPrep = (event: Event) => {
+      const preparo = (event as CustomEvent<Preparo>).detail;
+      setInfo((old) =>
+        old && preparo?.versao && preparo.versao === old.nova ? { ...old, preparo, preparando: preparo.estado === "preparando" } : old,
+      );
+    };
+    window.addEventListener("metis:preparo", onPrep);
+    return () => window.removeEventListener("metis:preparo", onPrep);
+  }, []);
+
+  const prepare = async () => {
+    if (!client) return;
+    setBusy("preparar");
+    setError(null);
+    try {
+      await client.systemPrepare();
+      setInfo((old) => (old ? { ...old, preparando: true, preparo: { versao: old.nova ?? undefined, estado: "preparando", passo: "começando" } } : old));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const update = async () => {
     if (!client || !info?.nova) return;
     setBusy("atualizar");
@@ -638,6 +677,7 @@ function AboutSection({ client, onUpdateStarted }: { client: CoreClient | null; 
   };
 
   const coreOld = info && info.versao !== __APP_VERSION__;
+  const prep = info?.preparo ?? null;
   return (
     <section className="settings-page">
       <h1>Sobre</h1>
@@ -661,16 +701,19 @@ function AboutSection({ client, onUpdateStarted }: { client: CoreClient | null; 
             <span className="setting-label">
               Atualização
               <span className="small">
-                {info.nova
-                  ? `A ${info.nova} está no repositório. Atualizar abre um terminal que monta a versão nova (a primeira compilação demora alguns minutos); depois é fechar e abrir a MÊTIS.`
-                  : `Esta é a mais nova${info.ultima ? ` (${info.ultima})` : ""}. A MÊTIS procura sozinha a cada 6 horas.`}
+                {updateText(info)}
+                {prep?.estado === "erro" && prep.log ? <span className="mono"> Registro: {prep.log}</span> : null}
               </span>
             </span>
-            {info.nova ? (
+            {info.nova && prep?.estado === "erro" ? (
+              <button type="button" className="pill ghost" disabled={!!busy || info.preparando} onClick={() => void prepare()}>
+                {busy === "preparar" ? "Começando…" : "Tentar de novo"}
+              </button>
+            ) : info.nova && (prep?.estado === "pronta" || (!prep && !info.preparando)) ? (
               <button type="button" className="pill" disabled={!!busy} onClick={() => void update()}>
                 {busy === "atualizar" ? "Abrindo…" : `Atualizar para ${info.nova}`}
               </button>
-            ) : (
+            ) : info.nova ? null : (
               <button type="button" className="pill ghost" disabled={!!busy} onClick={() => void load(true)}>
                 {busy === "buscar" ? "Procurando…" : "Procurar agora"}
               </button>

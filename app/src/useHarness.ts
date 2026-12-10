@@ -198,12 +198,28 @@ export function useHarness() {
           applyRelease(event.lancamento, true);
           break;
         case "atualizacao":
+          // v1.18.0 (A3): só chega quando a versão nova está pronta (montada e testada em segundo plano).
           notify.current({
             kind: "versao",
-            titulo: `MÊTIS ${event.nova} disponível`,
-            texto: `Você usa a v${event.versao}. Ajustes → Sobre → Atualizar.`,
-            mac: { titulo: `MÊTIS ${event.nova} disponível`, subtitulo: "Atualização da MÊTIS", texto: `Você usa a v${event.versao}. Clique para atualizar em Ajustes → Sobre.` },
+            titulo: `MÊTIS ${event.nova} pronta`,
+            texto: `Você usa a v${event.versao}. Já montada e testada: Ajustes → Sobre → Atualizar, sem esperar build.`,
+            mac: { titulo: `MÊTIS ${event.nova} pronta`, subtitulo: "Atualização da MÊTIS", texto: `Você usa a v${event.versao}. Já montada e testada: clique para atualizar em Ajustes → Sobre.` },
           });
+          break;
+        case "preparo":
+          // A versão com erro não é oferecida: o sino conta o que houve (o registro está em Ajustes → Sobre).
+          if (event.preparo.estado === "erro")
+            notify.current({
+              kind: "versao",
+              titulo: `MÊTIS ${event.preparo.versao ?? "nova"} com erro`,
+              texto: `${event.preparo.erro || "A preparação parou."} A versão em uso segue igual.`,
+              mac: {
+                titulo: `MÊTIS ${event.preparo.versao ?? "nova"} com erro`,
+                subtitulo: "Atualização da MÊTIS",
+                texto: `${event.preparo.erro || "A preparação parou."} A versão em uso segue igual.`,
+              },
+            });
+          window.dispatchEvent(new CustomEvent("metis:preparo", { detail: event.preparo }));
           break;
         case "prefs":
           setPrefs(event.prefs);
