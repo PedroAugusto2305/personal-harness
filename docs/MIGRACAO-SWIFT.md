@@ -492,6 +492,8 @@ Pela prioridade do Pedro (passos manuais e terminais), nesta ordem:
 
 ## 11. Tarefas para o kanban
 
+> **Situação (2026-12-09):** as 20 tarefas dos cinco lotes abaixo já estão no kanban do Personal Harness. A ordem de execução, em 10 etapas para montar os lotes da coluna Auto, está em [`ETAPAS-MIGRACAO-SWIFT.md`](ETAPAS-MIGRACAO-SWIFT.md). Os blocos abaixo ficam como registro do que foi lançado: não lance de novo.
+
 Para pôr o plano em prática. Cada bloco abaixo é um **lote** no formato de entrada do agente **Gerente de Projetos** (Tarefa, Prazo, Prioridade, Contexto), com as tarefas separadas por `---`. É só copiar o bloco inteiro do lote para a barra de entrada do Gerente.
 
 **Lance um lote de cada vez**, só quando a condição dele se cumprir, para o kanban não encher de tarefa que ainda não pode andar. Prazos ficam "sem prazo definido": ponha a data antes de mandar, se quiser. O kanban não tem campo de dependência, então ela vai escrita no Contexto ("Depende de").
@@ -685,7 +687,7 @@ Contexto: Última fase obrigatória: o app novo vira a MÊTIS. Plano na seção 
 - ~~Formato do projeto e onde o app mora~~: decidido na F0. É SwiftPM puro, montado por `mac/scripts/montar.sh`, e mora na pasta `mac/` deste repositório, com o identificador `dev.pedroaquino.metis.nativo` ([`F0-PROVA-SWIFT.md`](F0-PROVA-SWIFT.md)).
 - O tema escolhido na tela React fica no `localStorage` do WebKit, que o Swift não lê. Para os dois apps mostrarem o mesmo tema, a escolha vai para o núcleo na F1.
 
-**Próximo passo sugerido:** mandar o lote 1 da seção 11 para o Gerente de Projetos (a trilha de atualização e a prova F0) e responder as perguntas da seção 8, a da revisão antes de a F0 terminar. Os outros lotes entram quando a condição de cada um se cumprir.
+**Próximo passo sugerido:** rodar a etapa 1 do [`ETAPAS-MIGRACAO-SWIFT.md`](ETAPAS-MIGRACAO-SWIFT.md) (A1, A2 e F0, num lote da coluna Auto) e responder as perguntas da seção 8, a da revisão antes de a F0 terminar. As outras etapas entram quando a condição de cada uma se cumprir.
 
 ## Fontes consultadas (09/12/2026)
 
