@@ -125,6 +125,19 @@ def aviso_lancamento(state: dict) -> dict | None:
     return None
 
 
+def aviso_preparo(state: dict, em_uso: str = "") -> dict | None:
+    """v1.18.0 (A3): o fim da preparação da versão nova em segundo plano (`preparar.py`)."""
+    versao = state.get("versao") or "a versão nova"
+    where = "Atualização da MÊTIS"
+    estado = state.get("estado")
+    if estado == "pronta":
+        uso = f"Você usa a v{em_uso}. " if em_uso else ""
+        return aviso(f"MÊTIS {versao} pronta", where, f"{uso}Montada e testada em segundo plano: atualizar não espera build. Ajustes → Sobre.")
+    if estado == "erro":
+        return aviso(f"MÊTIS {versao} com erro", where, f"{state.get('erro') or 'A preparação parou.'} A versão em uso segue igual; o registro está em Ajustes → Sobre.")
+    return None
+
+
 def aviso_reaberta(quem: str, origin: str) -> dict:
     """A2: a conversa voltou depois de reiniciar o núcleo, mas o turno que estava no meio se perdeu."""
     quem = (quem or "").strip() or "O agente"

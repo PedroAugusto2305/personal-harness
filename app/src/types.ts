@@ -253,12 +253,25 @@ export interface Lancamento {
   rodando?: boolean;
 }
 
+/** v1.18.0 (A3): a preparação da versão nova em segundo plano (montar a cópia e testar o núcleo). */
+export interface Preparo {
+  versao?: string;
+  /** preparando, pronta (montada e testada: atualizar não espera build) ou erro (não é oferecida). */
+  estado?: "preparando" | "pronta" | "erro";
+  passo?: string;
+  erro?: string;
+  log?: string;
+  inicio?: number;
+  fim?: number;
+}
+
 export type CoreEvent =
   | { type: "hello"; version?: string; sessions: Session[]; usage: Usage; accounts: Accounts; projects: Project[]; agents: Agent[] }
   | { type: "prefs"; prefs: Prefs }
   | { type: "comandos" }
   | { type: "session.hibernate"; id: string; hibernando: boolean }
   | { type: "atualizacao"; nova: string; versao: string }
+  | { type: "preparo"; preparo: Preparo }
   | { type: "lancamento"; lancamento: Lancamento }
   | { type: "atalhos" }
   | { type: "awake"; ativo: boolean }
@@ -1392,6 +1405,10 @@ export interface VersionInfo {
   ultima: string | null;
   /** Versão mais nova que a instalada, se houver. */
   nova: string | null;
+  /** v1.18.0 (A3): a preparação da `nova` em segundo plano (null: ainda não começou). */
+  preparo?: Preparo | null;
+  /** Há uma preparação rodando agora. */
+  preparando?: boolean;
 }
 
 // --- Git e GitHub (v0.9.6) --------------------------------------------------------------

@@ -101,7 +101,11 @@ def main() -> None:
         watch_parent(int(parent))
     print(f"Harness core {__version__} em {settings.url}", flush=True)
     # O encerramento espera as conexões abertas (a janela e os terminais) por 3 s no máximo.
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="warning", timeout_graceful_shutdown=3)
+    # v1.18.0 (A3): o teste rápido da versão nova sobe o núcleo só para ver se ele responde. Sem o
+    # agendador (rotinas, automações, Brain, busca de versão) e sem consultar o Codex nem as portas.
+    quick = os.environ.get("METIS_TESTE_RAPIDO") == "1"
+    app = create_app(settings, run_scheduler=not quick, poll_codex=not quick, poll_ports=not quick)
+    uvicorn.run(app, host=settings.host, port=settings.port, log_level="warning", timeout_graceful_shutdown=3)
 
 
 if __name__ == "__main__":
