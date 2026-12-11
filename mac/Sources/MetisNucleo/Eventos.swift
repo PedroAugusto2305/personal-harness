@@ -1,0 +1,160 @@
+import Foundation
+
+/// Uso do plano: provedor (`claude`, `codex`) → conta → limites (`Usage`).
+public typealias Uso = [String: [String: LimitesDaConta]]
+/// Contas por provedor (`Accounts`).
+public typealias Contas = [String: ContasDaCLI]
+
+/// Os eventos do núcleo (`CoreEvent` do `types.ts`, publicados no WebSocket `/events`) que a base
+/// do app usa. O resto chega como `.outro(tipo)` e é ignorado: a lista só cresce, tela a tela.
+public enum Evento: Sendable, Equatable {
+    case ola(versao: String?, sessoes: [Sessao], projetos: [Projeto], agentes: [Agente], uso: Uso, contas: Contas)
+    case sessaoCriada(Sessao)
+    case sessaoFechada(String)
+    case sessaoEstado(id: String, status: String, desde: Double?, atencao: String?)
+    case sessaoRenomeada(id: String, titulo: String)
+    case sessaoHibernada(id: String, hibernando: Bool)
+    /// Hook do agente: `Stop` (terminou) ou `Notification` (espera você), com o aviso pronto (v1.16.0).
+    case gancho(id: String, nome: String, mensagem: String?, aviso: TextoDoAviso?)
+    case projetos([Projeto])
+    case agentes([Agente])
+    case barra(BarraLateral)
+    case ajustes(Ajustes)
+    case uso(Uso)
+    case contas(Contas)
+    case aplicar(Aplicar)
+    case atualizacao(nova: String, versao: String)
+    case aprovacao(id: String, aviso: TextoDoAviso?)
+    case perfis
+    case temas
+    case outro(String)
+
+    private struct Envelope: Decodable { var type: String }
+
+    /// Lê um evento do texto JSON do WebSocket (nil: não é um evento).
+    public static func ler(_ dados: Data) -> Evento? {
+        let leitor = JSONDecoder()
+        guard let tipo = try? leitor.decode(Envelope.self, from: dados).type else { return nil }
+        func ler<T: Decodable>(_: T.Type) -> T? { try? leitor.decode(T.self, from: dados) }
+        switch tipo {
+        case "hello":
+            struct Ola: Decodable {
+                var version: String?
+                var sessions: [Sessao]
+                var usage: Uso?
+                var accounts: Contas?
+                var projects: [Projeto]?
+                var agents: [Agente]?
+            }
+            guard let o = ler(Ola.self) else { return nil }
+            return .ola(versao: o.version, sessoes: o.sessions, projetos: o.projects ?? [], agentes: o.agents ?? [],
+                        uso: o.usage ?? [:], contas: o.accounts ?? [:])
+        case "session.created":
+            struct E: Decodable { var session: Sessao }
+            return ler(E.self).map { .sessaoCriada($0.session) }
+        case "session.closed":
+            struct E: Decodable { var id: String }
+            return ler(E.self).map { .sessaoFechada($0.id) }
+        case "session.status":
+            struct E: Decodable { var id: String; var status: String; var status_desde: Double?; var atencao: String? }
+            return ler(E.self).map { .sessaoEstado(id: $0.id, status: $0.status, desde: $0.status_desde, atencao: $0.atencao) }
+        case "session.renamed":
+            struct E: Decodable { var id: String; var title: String }
+            return ler(E.self).map { .sessaoRenomeada(id: $0.id, titulo: $0.title) }
+        case "session.hibernate":
+            struct E: Decodable { var id: String; var hibernando: Bool }
+            return ler(E.self).map { .sessaoHibernada(id: $0.id, hibernando: $0.hibernando) }
+        case "session.hook":
+            struct E: Decodable { var id: String; var name: String; var message: String?; var aviso: TextoDoAviso? }
+            return ler(E.self).map { .gancho(id: $0.id, nome: $0.name, mensagem: $0.message, aviso: $0.aviso) }
+        case "projects":
+            struct E: Decodable { var projects: [Projeto] }
+            return ler(E.self).map { .projetos($0.projects) }
+        case "agents":
+            struct E: Decodable { var agents: [Agente] }
+            return ler(E.self).map { .agentes($0.agents) }
+        case "barra":
+            struct E: Decodable { var barra: BarraLateral }
+            return ler(E.self).map { .barra($0.barra) }
+        case "prefs":
+            struct E: Decodable { var prefs: Ajustes }
+            return ler(E.self).map { .ajustes($0.prefs) }
+        case "usage":
+            struct E: Decodable { var usage: Uso }
+            return ler(E.self).map { .uso($0.usage) }
+        case "accounts":
+            struct E: Decodable { var accounts: Contas }
+            return ler(E.self).map { .contas($0.accounts) }
+        case "aplicar":
+            struct E: Decodable { var aplicar: Aplicar }
+            return ler(E.self).map { .aplicar($0.aplicar) }
+        case "atualizacao":
+            struct E: Decodable { var nova: String; var versao: String }
+            return ler(E.self).map { .atualizacao(nova: $0.nova, versao: $0.versao) }
+        case "approval":
+            struct E: Decodable { var approval: Aprovacao; var aviso: TextoDoAviso? }
+            return ler(E.self).map { .aprovacao(id: $0.approval.id, aviso: $0.aviso) }
+        case "perfis":
+            return .perfis
+        case "temas-app":
+            return .temas
+        default:
+            return .outro(tipo)
+        }
+    }
+}
+
+/// O WebSocket `/events?token=…`: o `hello` primeiro, depois cada evento. Quem consome trata a
+/// queda (o núcleo reiniciou ou saiu) relendo o `runtime.json` e abrindo de novo.
+public final class ConexaoEventos: NSObject, @unchecked Sendable, URLSessionWebSocketDelegate {
+    private let endereco: URL
+    private var tarefa: URLSessionWebSocketTask?
+    private var sessao: URLSession?
+
+    public init?(runtime: Runtime) {
+        guard var partes = URLComponents(string: runtime.url) else { return nil }
+        partes.scheme = partes.scheme == "https" ? "wss" : "ws"
+        partes.path = "/events"
+        partes.queryItems = [URLQueryItem(name: "token", value: runtime.token)]
+        guard let url = partes.url else { return nil }
+        endereco = url
+    }
+
+    /// Os eventos até a ligação cair (o fluxo termina com o erro).
+    public func eventos() -> AsyncThrowingStream<Evento, Error> {
+        let sessao = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+        let tarefa = sessao.webSocketTask(with: endereco)
+        tarefa.maximumMessageSize = 32 * 1024 * 1024  // o hello traz todas as sessões e o uso
+        self.sessao = sessao
+        self.tarefa = tarefa
+        tarefa.resume()
+        return AsyncThrowingStream { continuacao in
+            @Sendable func ler() {
+                tarefa.receive { resultado in
+                    switch resultado {
+                    case .success(let mensagem):
+                        let dados: Data? = switch mensagem {
+                        case .string(let texto): Data(texto.utf8)
+                        case .data(let dados): dados
+                        @unknown default: nil
+                        }
+                        if let dados, let evento = Evento.ler(dados) { continuacao.yield(evento) }
+                        ler()
+                    case .failure(let erro):
+                        continuacao.finish(throwing: erro)
+                    }
+                }
+            }
+            ler()
+            continuacao.onTermination = { _ in
+                tarefa.cancel(with: .goingAway, reason: nil)
+                sessao.invalidateAndCancel()
+            }
+        }
+    }
+
+    public func fechar() {
+        tarefa?.cancel(with: .goingAway, reason: nil)
+        sessao?.invalidateAndCancel()
+    }
+}

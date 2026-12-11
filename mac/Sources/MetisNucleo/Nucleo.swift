@@ -56,6 +56,76 @@ public struct Nucleo: Sendable {
         try JSONDecoder().decode(T.self, from: try await enviar(pedido("GET", caminho)))
     }
 
+    /// Pedido com corpo JSON (um dicionário: a API recebe objetos soltos em muitas rotas).
+    @discardableResult
+    public func enviar(_ metodo: String, _ caminho: String, json: [String: Any]? = nil) async throws -> Data {
+        let corpo = try json.map { try JSONSerialization.data(withJSONObject: $0) }
+        return try await enviar(pedido(metodo, caminho, corpo: corpo ?? (metodo == "GET" ? nil : Data("{}".utf8))))
+    }
+
+    public func enviar<T: Decodable>(_ metodo: String, _ caminho: String, json: [String: Any]? = nil, como: T.Type = T.self) async throws -> T {
+        try JSONDecoder().decode(T.self, from: try await enviar(metodo, caminho, json: json))
+    }
+
+    /// Endereço de uma imagem do núcleo (o token vai na query, como no `<img src>` da tela React).
+    public func endereco(_ caminho: String, query: [String: String] = [:]) -> URL? {
+        guard var partes = URLComponents(string: runtime.url + caminho) else { return nil }
+        partes.queryItems = [URLQueryItem(name: "token", value: runtime.token)] + query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        return partes.url
+    }
+
+    // MARK: - Rotas da base (F1)
+
+    public func saude() async throws -> String? {
+        struct Saude: Decodable { var version: String? }
+        return try await get("/health", como: Saude.self).version
+    }
+
+    public func projetos() async throws -> [Projeto] { try await get("/projects") }
+    public func barra() async throws -> BarraLateral { try await get("/barra") }
+    public func perfis() async throws -> EstadoDosPerfis { try await get("/perfis") }
+    public func ajustes() async throws -> Ajustes { try await get("/ajustes") }
+    public func versao() async throws -> InfoVersao { try await get("/sistema/versao") }
+
+    public func temas() async throws -> [TemaDoNucleo] {
+        struct Lista: Decodable { var temas: [TemaDoNucleo] }
+        return try await get("/temas-app", como: Lista.self).temas
+    }
+
+    public func gravarTema(_ nome: String) async throws {
+        try await enviar("PUT", "/ajustes", json: ["tema": nome])
+    }
+
+    public func sprite(agente: Agente) -> URL? {
+        guard agente.sprite == true else { return nil }
+        return endereco("/agents/\(agente.id)/sprite", query: ["v": String(Int(agente.updated_at ?? 0))])
+    }
+
+    /// A4 e F1: a janela nativa se apresenta (pid e executável) como cliente `nativa`, à parte da janela de hoje.
+    public func apresentarJanela(pid: Int32, executavel: String) async throws {
+        try await enviar("POST", "/sistema/janela", json: ["pid": Int(pid), "exe": executavel, "cliente": "nativa"])
+    }
+
+    /// A4: tecla ou clique na janela conta como atividade (a versão pronta só entra sozinha sem ninguém mexer).
+    public func atividade() async throws { try await enviar("POST", "/sistema/atividade") }
+
+    public func estadoAplicar() async throws -> Aplicar { try await get("/sistema/aplicar") }
+
+    /// A4: `abertura`, `agora` ou `voltar` (com a versão); `forcar` passa por cima do que segura.
+    public func aplicar(gatilho: String, pid: Int32, executavel: String, versao: String? = nil, forcar: Bool = false) async throws -> RespostaAplicar {
+        var corpo: [String: Any] = ["gatilho": gatilho, "pid": Int(pid), "exe": executavel, "cliente": "nativa", "forcar": forcar]
+        if let versao { corpo["versao"] = versao }
+        return try await enviar("POST", "/sistema/aplicar", json: corpo)
+    }
+
+    public func aplicarVisto() async throws { try await enviar("POST", "/sistema/aplicar/visto") }
+
+    /// A captura rápida (⌥Espaço): o núcleo entende se é lembrete, tarefa, nota ou pedido ao Hermes.
+    public func capturar(_ texto: String) async throws -> String {
+        struct Resposta: Decodable { var acao: String; var mensagem: String }
+        return try await enviar("POST", "/captura", json: ["texto": texto], como: Resposta.self).mensagem
+    }
+
     public func sessoes() async throws -> [Sessao] { try await get("/sessions") }
     public func recursos() async throws -> Recursos { try await get("/recursos") }
 

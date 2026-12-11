@@ -45,6 +45,12 @@ avisa pelo Mac ao subir.
 caminho, porque o app dela ficou guardado pronto. Cópias de antes da A4, sem app guardado, voltam
 pelo terminal com o `instalar.sh` (como antes).
 
+**A MÊTIS nativa** (F1, o app em Swift que roda ao lado durante a migração): ela se apresenta ao
+núcleo como cliente `nativa` e nunca toma o lugar da janela de hoje. Se ela está instalada e a versão
+nova trouxe o app nativo pronto (`.pronta/MÊTIS nativa.app`), o ajudante troca os dois apps; a nativa
+fecha sozinha no passo `abrindo` e abre de novo no fim, se estava aberta. Falha só na nativa não
+volta a versão: ela segue com o app que tinha e se religa ao núcleo novo.
+
 "O que há de novo" vem do `CHANGELOG.md` da cópia nova: as entradas depois da versão em uso até a
 nova (`novidades`). A MÊTIS de desenvolvimento nunca aplica nada.
 """
@@ -76,6 +82,7 @@ LOG_DIR = "aplicar"
 #: A versão que o Voltar deixou: os gatilhos sozinhos (ocioso, abertura) não a aplicam de novo.
 HOLD_FILE = "aplicar-segura"
 APP_NAME = preparar.APP_NAME
+NATIVE_NAME = preparar.NATIVE_NAME
 
 #: Minutos sem atividade que contam como "nenhum agente trabalhando" (o ajuste `atualizar_ocioso_min`).
 OCIOSO_MIN = 5
@@ -343,6 +350,28 @@ def find_bundle(hint: str = "") -> Path | None:
     return None
 
 
+def find_native(hint: str = "") -> Path | None:
+    """F1: a MÊTIS nativa instalada (a que a janela dela disse, ou a de sempre em ~/Applications)."""
+    candidates = [hint] if hint else []
+    if os.environ.get("METIS_NATIVA_APPS"):
+        candidates.append(str(Path(os.environ["METIS_NATIVA_APPS"]) / NATIVE_NAME))
+    candidates += [str(Path.home() / "Applications" / NATIVE_NAME), f"/Applications/{NATIVE_NAME}"]
+    for item in candidates:
+        path = Path(item)
+        if path.name == NATIVE_NAME and path.is_dir():
+            return path
+    return None
+
+
+def native_plan(home: Path, para: str, pid: int = 0, hint: str = "") -> dict:
+    """O que a troca faz com a MÊTIS nativa: a pasta dela, a janela aberta (0: fechada) e se o app é
+    trocado (instalada e com o app nativo pronto na versão de destino)."""
+    bundle = find_native(hint)
+    alive = pid if pid and pid_alive(pid) else 0
+    trocar = bundle is not None and preparar.ready_native(home, para) is not None
+    return {"app": str(bundle or ""), "janela": alive, "trocar": trocar}
+
+
 def bundle_of(exe: str) -> str:
     """`…/MÊTIS.app/Contents/MacOS/harness` → `…/MÊTIS.app` ("" fora de um .app)."""
     for parent in Path(exe).parents:
@@ -364,6 +393,8 @@ def start(
     bundle: str = "",
     python: str | None = None,
     extra_env: dict | None = None,
+    nativa_pid: int = 0,
+    nativa_app: str = "",
 ) -> dict:
     """Grava o plano e solta o ajudante (sessão própria: sobrevive ao núcleo e à janela)."""
     if running(home):
@@ -380,6 +411,7 @@ def start(
         "app": str(app), "janela": int(app_pid or 0), "nucleo": core_url, "nucleo_pid": int(core_pid or 0),
         "log": str(logs / f"{para}.log"), "ajudante": 0,
         "novidades": [] if voltar else novidades_da_copia(home, de, para),
+        "nativa": native_plan(home, para, nativa_pid, nativa_app),
     }  # fmt: skip
     write_state(home, state)
     env = {**os.environ, **(extra_env or {}), "METIS_APLICAR_TOKEN": core_token}
@@ -476,6 +508,35 @@ def keep_app(home: Path, tag: str, bundle: Path) -> Path | None:
                 with exclude.open("a", encoding="utf-8") as handle:
                     handle.write("/.pronta/\n")
     return ready / APP_NAME
+
+
+def keep_native(home: Path, tag: str, bundle: Path) -> Path:
+    """Guarda a MÊTIS nativa em uso junto do app da versão dela (para a volta e o Voltar)."""
+    ready = preparar.copy_dir(home, tag) / preparar.READY_DIR
+    target = ready / NATIVE_NAME if ready.is_dir() else home / LOG_DIR / f"anterior-{tag}" / NATIVE_NAME
+    if not target.is_dir():
+        _copy_app(bundle, target)
+    return target
+
+
+def swap_native(home: Path, state: dict, de: str, para: str) -> Path | None:
+    """Troca a MÊTIS nativa pela da versão nova; devolve onde a de antes ficou guardada. Falha aqui
+    não volta a versão: a nativa segue com o app que tinha (`trocar` vira False e o erro fica no estado)."""
+    native = state.get("nativa") or {}
+    if not native.get("trocar"):
+        return None
+    try:
+        source = preparar.ready_native(home, para)
+        if source is None:
+            raise ApplyError(f"a {para} não tem a MÊTIS nativa pronta")
+        bundle = Path(native["app"])
+        kept = keep_native(home, de, bundle)
+        swap_app(source, bundle)
+        return kept
+    except Exception as exc:  # noqa: BLE001 - a nativa nunca derruba a troca
+        native.update(trocar=False, erro=str(exc) or exc.__class__.__name__)
+        _say(f"a MÊTIS nativa não foi trocada: {native['erro']}")
+        return None
 
 
 def spawn_core(home: Path, tag: str) -> tuple[subprocess.Popen, str]:
@@ -581,10 +642,16 @@ def run(home: Path, *, espera_nucleo: float = ESPERA_NUCLEO, espera_janela: floa
         _say(f"· {PASSOS.get(passo, passo)}")
 
     def finish_window() -> None:
-        """Pede à janela para fechar (ela lê o passo `abrindo`) e espera; se não fechar, encerra."""
-        if window and not _wait_exit(window, espera_janela):
-            _say("a janela não fechou sozinha: SIGTERM")
-            _end(window, 10)
+        """Pede à janela para fechar (ela lê o passo `abrindo`) e espera; se não fechar, encerra. A
+        MÊTIS nativa fecha junto só quando o app dela foi trocado; senão ela se religa sozinha."""
+        native = state.get("nativa") or {}
+        windows = [(window, "a janela")]
+        if native.get("trocar") and native.get("janela"):
+            windows.append((int(native["janela"]), "a MÊTIS nativa"))
+        for pid, name in windows:
+            if pid and not _wait_exit(pid, espera_janela):
+                _say(f"{name} não fechou sozinha: SIGTERM")
+                _end(pid, 10)
 
     step("trocando")
     new_app = preparar.ready_app(home, para)
@@ -600,6 +667,8 @@ def run(home: Path, *, espera_nucleo: float = ESPERA_NUCLEO, espera_janela: floa
             _copy_app(bundle, kept)
         swap_app(new_app, bundle)
         (home / "versao-instalada").write_text(f"{para}\n", encoding="utf-8")
+        kept_native = swap_native(home, state, de, para)
+        state["nativa_guardada"] = str(kept_native or "")
         step("reiniciando")
         stop_core(str(state.get("nucleo") or ""), token, int(state.get("nucleo_pid") or 0))
         proc, new_token = spawn_core(home, para)
@@ -620,7 +689,12 @@ def run(home: Path, *, espera_nucleo: float = ESPERA_NUCLEO, espera_janela: floa
     with contextlib.suppress(OSError):
         hold(home, de if state.get("voltar") else None)
     _say(f"· {para} aplicada")
-    _open_app(bundle)
+    native = state.get("nativa") or {}
+    # Só a nativa aberta: a janela de hoje não abre sem ter sido ela a pedir.
+    if window or not native.get("janela"):
+        _open_app(bundle)
+    if native.get("trocar") and native.get("janela"):
+        _open_app(Path(native["app"]))
     with contextlib.suppress(Exception):
         prune(home, {de, para})
     return state
@@ -646,6 +720,13 @@ def rollback(home: Path, state: dict, why: str, proc, kept: Path | None, step, f
         (home / "versao-instalada").write_text(f"{de}\n", encoding="utf-8")
     except Exception as exc:  # noqa: BLE001
         problems.append(f"o app anterior não voltou ({exc}): rode `metis atualizar {de}`")
+    native = state.get("nativa") or {}
+    kept_native = Path(state.get("nativa_guardada") or "")
+    if native.get("trocar") and state.get("nativa_guardada") and kept_native.is_dir():
+        try:
+            swap_app(kept_native, Path(native["app"]))
+        except Exception as exc:  # noqa: BLE001
+            problems.append(f"a MÊTIS nativa anterior não voltou ({exc})")
     if not state.get("voltar"):
         mark_broken(home, para, f"não subiu ao aplicar: {why}")
     # O núcleo anterior: se o de antes ainda está de pé (a troca parou antes de desligá-lo), fica.
@@ -662,8 +743,11 @@ def rollback(home: Path, state: dict, why: str, proc, kept: Path | None, step, f
     _say(f"· voltou para a {de}: {state['erro']}")
     # A janela que pediu ainda é a do app anterior: ela se religa sozinha. Fechada, o app abre de novo.
     window = int(state.get("janela") or 0)
-    if not pid_alive(window):
+    native_window = int(native.get("janela") or 0)
+    if not pid_alive(window) and (window or not native_window):
         _open_app(bundle)
+    if native.get("trocar") and native_window and not pid_alive(native_window):
+        _open_app(Path(native["app"]))
     return state
 
 

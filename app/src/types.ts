@@ -1329,6 +1329,8 @@ export interface Prefs {
   vista_agente?: "conversa" | "terminal";
   /** v1.10.0: o agente da galeria de cada papel da aba Projetos. */
   projetos_agentes?: Partial<Record<ProjetoPapel, string>>;
+  /** F1: o tema escolhido, para a MÊTIS nativa mostrar o mesmo ("" = ainda não gravado). */
+  tema?: string;
 }
 
 export interface HistoryItem {

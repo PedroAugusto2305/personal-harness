@@ -16,12 +16,10 @@ public struct Runtime: Codable, Sendable, Equatable {
         self.version = version
     }
 
-    /// A pasta de dados do núcleo, com o mesmo `HARNESS_HOME` que o Python respeita.
-    public static func pasta(ambiente: [String: String] = ProcessInfo.processInfo.environment) -> URL {
-        if let home = ambiente["HARNESS_HOME"], !home.isEmpty {
-            return URL(fileURLWithPath: (home as NSString).expandingTildeInPath, isDirectory: true)
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".harness", isDirectory: true)
+    /// A pasta de dados do núcleo: a do perfil ativo (F1), ou o `HARNESS_HOME` do ambiente, como o Python.
+    public static func pasta(ambiente: [String: String] = ProcessInfo.processInfo.environment,
+                             casa: URL = Perfil.casa()) -> URL {
+        Perfil.ativo(ambiente: ambiente, casa: casa).pasta
     }
 
     public static func ler(de pasta: URL = Runtime.pasta()) throws -> Runtime {

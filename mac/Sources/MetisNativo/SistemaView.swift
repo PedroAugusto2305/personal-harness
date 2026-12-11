@@ -238,20 +238,21 @@ struct IconeDoTipo: View {
 }
 
 struct BotaoMetis: ButtonStyle {
-    enum Papel { case normal, perigo, fantasma }
+    enum Papel { case normal, primario, perigo, fantasma }
     @Environment(\.tema) private var tema
     let papel: Papel
 
     func makeBody(configuration: Configuration) -> some View {
         let fundo: Color = switch papel {
         case .normal: tema.cor("elev")
+        case .primario: tema.cor("acc")
         case .perigo: tema.cor("err")
         case .fantasma: .clear
         }
         configuration.label
             .font(.system(size: 12.5, weight: .medium))
             .padding(.horizontal, 12).padding(.vertical, 5)
-            .foregroundStyle(papel == .perigo ? tema.cor("onacc") : tema.cor("tx"))
+            .foregroundStyle(papel == .perigo || papel == .primario ? tema.cor("onacc") : tema.cor("tx"))
             .background(fundo.opacity(configuration.isPressed ? 0.7 : 1), in: Capsule())
             .overlay { if papel == .fantasma { Capsule().stroke(tema.cor("line2"), lineWidth: 1) } }
     }

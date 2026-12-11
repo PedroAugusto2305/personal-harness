@@ -1206,7 +1206,11 @@ def create_app(
 
     #: A janela conectada (pid e o .app dela, para o ajudante esperar ela fechar e trocar o app certo)
     #: e a última tecla ou clique nela.
-    window_state: dict = {"pid": 0, "app": "", "atividade": 0.0}
+    #: F1: a MÊTIS nativa (o app em Swift) se apresenta à parte e nunca toma o lugar da janela de hoje.
+    window_state: dict = {"pid": 0, "app": "", "atividade": 0.0, "nativa": {"pid": 0, "app": ""}}
+
+    def native_client(body: dict) -> bool:
+        return str(body.get("cliente") or "") == "nativa"
 
     def idle_minutes() -> int:
         value = manager.prefs.get().get("atualizar_ocioso_min")
@@ -1233,7 +1237,7 @@ def create_app(
     def apply_announce(state: dict) -> None:
         manager.events.publish({"type": "aplicar", "aplicar": state})
 
-    def try_apply(gatilho: str, versao: str | None = None, forcar: bool = False, pid: int = 0, bundle: str = "") -> dict:
+    def try_apply(gatilho: str, versao: str | None = None, forcar: bool = False, pid: int = 0, bundle: str = "", nativa: bool = False) -> dict:
         """Aplica a versão pronta (ou `versao`, ao voltar) se nada segura; devolve o que houve."""
         info = updates.check(settings.home, False)
         update_state["info"] = info
@@ -1248,8 +1252,10 @@ def create_app(
         try:
             state = aplicar.start(
                 settings.home, de=str(info["tag"]), para=tag, gatilho=gatilho, core_url=settings.url,
-                core_token=settings.token, core_pid=os.getpid(), app_pid=pid or window_state["pid"],
-                bundle=bundle or window_state["app"],
+                core_token=settings.token, core_pid=os.getpid(),
+                app_pid=window_state["pid"] if nativa else (pid or window_state["pid"]),
+                bundle=window_state["app"] if nativa else (bundle or window_state["app"]),
+                nativa_pid=window_state["nativa"]["pid"], nativa_app=window_state["nativa"]["app"],
             )  # fmt: skip
         except aplicar.ApplyError as exc:
             return {"aplicando": False, "versao": tag, "motivos": [str(exc)]}
@@ -1262,7 +1268,8 @@ def create_app(
         uma versão pronta, ela entra. Com a janela fechada, espera a abertura (a tela das novidades)."""
         while True:
             await asyncio.sleep(30)
-            if not manager.events.listeners or not window_state["pid"] or idle_minutes() <= 0:
+            opened = window_state["pid"] or window_state["nativa"]["pid"]
+            if not manager.events.listeners or not opened or idle_minutes() <= 0:
                 continue
             try:
                 if await asyncio.to_thread(apply_blockers, "ocioso"):
@@ -1417,7 +1424,10 @@ def create_app(
     def apply_state_route() -> dict:
         """A4: a última troca de versão (passo, novidades, erro, vista) e o que segura a aplicação sozinha agora."""
         state = aplicar.read_state(settings.home)
-        return {**state, "rodando": aplicar.running(settings.home), "ocioso_min": idle_minutes(), "segura": apply_blockers("ocioso")}
+        # F1: `clientes` diz que este núcleo separa a janela da MÊTIS nativa da do app atual. Um núcleo
+        # sem ele (até a v1.19.x) tomaria a nativa pela janela de hoje: lá ela não se apresenta.
+        return {**state, "rodando": aplicar.running(settings.home), "ocioso_min": idle_minutes(),
+                "segura": apply_blockers("ocioso"), "clientes": ["app", "nativa"]}  # fmt: skip
 
     @app.post("/sistema/aplicar", dependencies=[Depends(require_token)])
     async def apply_now(body: dict | None = None) -> dict:
@@ -1433,9 +1443,12 @@ def create_app(
             raise HTTPException(status_code=400, detail="voltar pede a versão")
         pid = int(body.get("pid") or 0)
         bundle = aplicar.bundle_of(str(body.get("exe") or "")) or str(body.get("app") or "")
-        if pid:
+        nativa = native_client(body)
+        if pid and nativa:
+            window_state["nativa"] = {"pid": pid, "app": bundle or window_state["nativa"]["app"]}
+        elif pid:
             window_state.update(pid=pid, app=bundle or window_state["app"])
-        return await asyncio.to_thread(try_apply, gatilho, versao, bool(body.get("forcar")), pid, bundle)
+        return await asyncio.to_thread(try_apply, gatilho, versao, bool(body.get("forcar")), pid, bundle, nativa)
 
     @app.post("/sistema/aplicar/visto", dependencies=[Depends(require_token)])
     def apply_seen() -> dict:
@@ -1444,9 +1457,15 @@ def create_app(
 
     @app.post("/sistema/janela", dependencies=[Depends(require_token)], status_code=204)
     def window_register(body: dict | None = None) -> None:
-        """A4: a janela se apresenta ao ligar (pid e o executável do app); abrir conta como atividade."""
+        """A4: a janela se apresenta ao ligar (pid e o executável do app); abrir conta como atividade.
+        F1: com `cliente: "nativa"`, é a MÊTIS nativa, guardada à parte (a troca cuida dos dois apps)."""
         body = body or {}
-        window_state.update(pid=int(body.get("pid") or 0), app=aplicar.bundle_of(str(body.get("exe") or "")), atividade=time.time())
+        pid, bundle = int(body.get("pid") or 0), aplicar.bundle_of(str(body.get("exe") or ""))
+        if native_client(body):
+            window_state["nativa"] = {"pid": pid, "app": bundle}
+            window_state["atividade"] = time.time()
+        else:
+            window_state.update(pid=pid, app=bundle, atividade=time.time())
 
     @app.post("/sistema/atividade", dependencies=[Depends(require_token)], status_code=204)
     def window_activity() -> None:

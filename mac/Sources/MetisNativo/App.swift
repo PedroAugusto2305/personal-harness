@@ -3,11 +3,19 @@ import MetisNucleo
 import SwiftUI
 
 /// O que a linha de comando pede (para o agente conferir a tela sem o Pedro):
-/// `--tela sistema|terminal`, `--sessao <id>`, `--tema <id>`, `--tamanho 1280x820`,
+/// `--tela inicio|projetos|kanban|…|ajustes|nucleo|aparencia|app|recursos|sobre|terminal|projeto`,
+/// `--sessao <id>`, `--projeto <id>`, `--tema <id>`, `--tamanho 1280x820`,
 /// `--foto <arquivo.png>` (tira a foto da própria janela depois de `--espera` segundos e sai),
-/// `--mudar-tamanho 900x560` (muda o tamanho 3 s depois de abrir, como quem arrasta a borda).
+/// `--mudar-tamanho 900x560` (muda o tamanho 3 s depois de abrir, como quem arrasta a borda),
+/// `--capa <arquivo.json>` (mostra a capa da atualização com esse estado, para conferir a tela),
+/// `--sem-abertura` (não dispara o gatilho `abertura` da versão pronta; com `--foto`, também não),
+/// `--acao reiniciar|perfil:<id>` (depois de ligar, reinicia o núcleo ou troca de perfil, sem confirmar).
 struct Pedido {
-    var tela = "sistema"
+    var tela = "inicio"
+    var projeto: String?
+    var capa: String?
+    var semAbertura = false
+    var acao: String?
     var sessao: String?
     var tema: String?
     var foto: String?
@@ -35,6 +43,10 @@ struct Pedido {
                 let partes = (proximo() ?? "").split(separator: "x").compactMap { Double($0) }
                 if partes.count == 2 { pedido.largura = partes[0]; pedido.altura = partes[1] }
             case "--buscar": pedido.buscar = proximo()
+            case "--projeto": pedido.projeto = proximo()
+            case "--capa": pedido.capa = proximo()
+            case "--sem-abertura": pedido.semAbertura = true
+            case "--acao": pedido.acao = proximo()
             case "--mudar-tamanho":
                 let partes = (proximo() ?? "").split(separator: "x").compactMap { Double($0) }
                 if partes.count == 2 { pedido.mudarPara = CGSize(width: partes[0], height: partes[1]) }
@@ -42,22 +54,58 @@ struct Pedido {
             }
             i += 1
         }
+        if pedido.foto != nil { pedido.semAbertura = true }
         return pedido
+    }
+
+    /// A tela pedida em `--tela` (nil: a de sempre, o Início).
+    var telaInicial: Tela? {
+        if let secao = SecaoAjustes(rawValue: tela) { return .ajustes(secao) }
+        switch tela {
+        case "sistema": return .ajustes(.recursos)
+        case "ajustes": return .ajustes(.nucleo)
+        case "terminal": return sessao.map { .terminal($0) }
+        case "projeto": return projeto.map { .projeto($0) }
+        case "projetos": return .projetos
+        case "kanban": return .kanban
+        case "quadros": return .quadros
+        case "artefatos": return .artefatos
+        case "brain": return .brain
+        case "agentes": return .agentes
+        case "estudo": return .estudo
+        case "automacoes": return .automacoes
+        case "conectores": return .conectores
+        default: return nil
+        }
     }
 }
 
 @main
 struct MetisNativoApp: App {
     @NSApplicationDelegateAdaptor(Delegado.self) private var delegado
-    private let pedido = Pedido.daLinhaDeComando()
+    @State private var estado: EstadoApp
+
+    init() {
+        // `MetisNativo --aviso '<json>'`: só o aviso, sem janela nem núcleo.
+        let argumentos = CommandLine.arguments
+        if let i = argumentos.firstIndex(of: "--aviso"), i + 1 < argumentos.count {
+            exit(Avisos.ajudante(argumentos[i + 1]))
+        }
+        // Aberto pelo Finder ou pelo Dock, o app herda um PATH curto: o do shell de login entra antes
+        // de subir qualquer núcleo (o `uv`, o `claude` e o `codex` moram nele).
+        Ambiente.adotarPathDoLogin()
+        Fontes.registrar()
+        _estado = State(initialValue: EstadoApp(pedido: Pedido.daLinhaDeComando()))
+    }
 
     var body: some Scene {
-        WindowGroup("MÊTIS nativa") {
-            Raiz(pedido: pedido)
+        WindowGroup("MÊTIS nativa", id: "principal") {
+            Raiz(estado: estado)
                 .frame(minWidth: 900, minHeight: 560)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: pedido.largura, height: pedido.altura)
+        .defaultSize(width: estado.pedido.largura, height: estado.pedido.altura)
+        .commands { Menus(estado: estado) }
     }
 }
 
@@ -138,103 +186,3 @@ enum Foto {
     }
 }
 
-/// A janela: barra lateral com os terminais do núcleo e os Ajustes; à direita, a tela escolhida.
-struct Raiz: View {
-    let pedido: Pedido
-    @State private var nucleo: Nucleo?
-    @State private var erro: String?
-    @State private var sessoes: [Sessao] = []
-    @State private var escolha: Escolha?
-    @State private var tema: Tema = .dracula
-
-    enum Escolha: Hashable {
-        case sistema
-        case terminal(String)
-    }
-
-    var body: some View {
-        if let arquivo = pedido.reproduzir {
-            ReproducaoView(arquivo: URL(fileURLWithPath: arquivo), tema: tema).padding(10).background(tema.cor("term"))
-        } else {
-            janela
-        }
-    }
-
-    private var janela: some View {
-        NavigationSplitView {
-            barraLateral
-                .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
-        } detail: {
-            detalhe
-        }
-        .environment(\.tema, tema)
-        .preferredColorScheme(tema.claro ? .light : .dark)
-        .task { await iniciar() }
-    }
-
-    private var barraLateral: some View {
-        List(selection: $escolha) {
-            Section("Terminais") {
-                ForEach(sessoes) { sessao in
-                    HStack(spacing: 8) {
-                        IconeDoTipo(tipo: sessao.kind)
-                        Text(sessao.title).lineLimit(1)
-                        Spacer()
-                        Circle().fill(tema.cor(EstadoSessao.token(sessao.status))).frame(width: 7, height: 7)
-                    }
-                    .tag(Escolha.terminal(sessao.id))
-                }
-            }
-            Section("Ajustes") {
-                Label("Recursos", systemImage: "cpu").tag(Escolha.sistema)
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(tema.cor("bar"))
-    }
-
-    @ViewBuilder
-    private var detalhe: some View {
-        if let erro {
-            CaixaDeErro(texto: erro).padding(30).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(tema.cor("side"))
-        } else if let nucleo {
-            switch escolha {
-            case .terminal(let id):
-                if let sessao = sessoes.first(where: { $0.id == id }) {
-                    TerminalPTY(runtime: nucleo.runtime, sessao: sessao, tema: tema)
-                        .id(sessao.id)
-                        .padding(10)
-                        .background(tema.cor("term"))
-                } else {
-                    Text("Sessão \(id) não está mais aberta.").foregroundStyle(tema.cor("mut"))
-                }
-            default:
-                SistemaView(nucleo: nucleo) { id in escolha = .terminal(id) }
-            }
-        } else {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(tema.cor("side"))
-        }
-    }
-
-    private func iniciar() async {
-        tema = Tema.escolher(pedido.tema)
-        do {
-            let nucleo = try Nucleo.noAr()
-            self.nucleo = nucleo
-            sessoes = try await nucleo.sessoes()
-            if pedido.tela == "terminal", let id = pedido.sessao ?? sessoes.first?.id {
-                escolha = .terminal(id)
-            } else {
-                escolha = .sistema
-            }
-        } catch {
-            erro = error.localizedDescription
-        }
-        // A lista de terminais acompanha o núcleo (a tela React usa o /events; aqui, a cada 5 s).
-        while !Task.isCancelled, let nucleo {
-            try? await Task.sleep(for: .seconds(5))
-            if let novas = try? await nucleo.sessoes() { sessoes = novas }
-        }
-    }
-}

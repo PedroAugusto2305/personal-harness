@@ -51,6 +51,9 @@ LOCK_FILE = "preparo.lock"
 LOG_DIR = "preparo"
 READY_DIR = ".pronta"
 APP_NAME = "MÊTIS.app"
+#: F1: o app em Swift (`mac/`), montado na mesma cópia quando o Mac tem o Swift. É opcional: sem ele,
+#: ou com o build dele falhando, a versão fica pronta do mesmo jeito (só o app de hoje é obrigatório).
+NATIVE_NAME = "MÊTIS nativa.app"
 
 #: Estados de uma versão: `preparando` (montando ou testando), `pronta` e `erro` ("com erro").
 ESTADOS = ("preparando", "pronta", "erro")
@@ -137,6 +140,13 @@ def ready_app(home: Path, tag: str) -> Path | None:
         return None
     head = _git(copy, "rev-parse", "HEAD")
     return ready / APP_NAME if commit and commit == tested == head and (ready / APP_NAME).is_dir() else None
+
+
+def ready_native(home: Path, tag: str) -> Path | None:
+    """F1: o app nativo pronto da versão, quando a versão está pronta e o build do Swift saiu."""
+    app = ready_app(home, tag)
+    native = app.parent / NATIVE_NAME if app is not None else None
+    return native if native is not None and native.is_dir() else None
 
 
 def recover(home: Path) -> dict | None:

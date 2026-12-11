@@ -338,6 +338,27 @@ export default function App() {
     remember("harness.theme", theme);
     remember("harness.themeCustom", customOf(theme));
   }, [theme, appThemes]);
+  // F1 (MÊTIS nativa): o tema escolhido mora também no núcleo (o ajuste `tema`), para o app em Swift
+  // mostrar o mesmo. Trocado do outro lado, esta janela segue; trocado aqui, o núcleo fica sabendo.
+  const coreTheme = harness.prefs?.tema;
+  const themeSync = useRef<{ core?: string; theme?: string }>({});
+  useEffect(() => {
+    if (!harness.client || coreTheme === undefined) return; // núcleo de antes da F1: só a tela
+    const sync = themeSync.current;
+    if (coreTheme !== sync.core) {
+      sync.core = coreTheme;
+      if (coreTheme) {
+        sync.theme = coreTheme;
+        if (coreTheme !== theme) setTheme(coreTheme as ThemeName);
+        return;
+      }
+    }
+    if (theme !== sync.theme && theme !== coreTheme) {
+      sync.core = theme;
+      void harness.client.savePrefs({ tema: theme }).catch(() => undefined);
+    }
+    sync.theme = theme;
+  }, [theme, coreTheme, harness.client]);
   useEffect(() => {
     applyAppearance(appearance, inTauri());
     saveAppearance(appearance);

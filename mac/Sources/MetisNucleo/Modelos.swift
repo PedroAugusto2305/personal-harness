@@ -1,13 +1,33 @@
 import Foundation
 
-/// Uma sessão de terminal do núcleo (`GET /sessions`). Só os campos que a prova usa; o
-/// resto do JSON é ignorado, então a API pode crescer sem quebrar o app (regra 4.2 do plano).
+/// Uma sessão de terminal do núcleo (`Session` do `types.ts`, `GET /sessions` e o `hello`). Só os
+/// campos que o app usa; o resto do JSON é ignorado, então a API pode crescer sem quebrar o app
+/// (regra 4.2 do plano). O que veio depois da v0.9 é opcional: o app funciona com núcleo mais velho.
 public struct Sessao: Codable, Sendable, Identifiable, Hashable {
     public var id: String
     public var title: String
+    /// `claude`, `codex` ou `shell`.
     public var kind: String
+    /// `starting`, `running`, `working`, `waiting` ou `exited`.
     public var status: String
     public var cwd: String
+    public var agent: String?
+    public var created_at: Double?
+    public var status_desde: Double?
+    /// `pergunta` (Notification) ou `terminou` (Stop).
+    public var atencao: String?
+    public var hibernando: Bool?
+
+    public init(id: String, title: String, kind: String, status: String, cwd: String, agent: String? = nil) {
+        self.id = id
+        self.title = title
+        self.kind = kind
+        self.status = status
+        self.cwd = cwd
+        self.agent = agent
+    }
+
+    public var viva: Bool { status != "exited" }
 }
 
 /// Ajustes → Recursos (`GET /recursos`): memória e CPU do núcleo e de cada terminal.
