@@ -2,6 +2,10 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.19.3 · prova da troca sozinha quando ninguém está trabalhando
+
+Versão de prova da A4 (tarefa 1ca2397d), sem mudar o que a MÊTIS faz: ela entra pelo gatilho de ninguém trabalhando há 5 minutos com a janela aberta, e depois o Voltar para a v1.19.2 tem de ficar, sem a abertura aplicá-la de novo.
+
 ## v1.19.2 · o Voltar não é desfeito pela abertura da janela
 
 Achado na prova da A4 no Mac (tarefa 1ca2397d): o Voltar de Ajustes → Sobre da v1.19.1 para a v1.19.0 trocou o app e o núcleo certo, mas a janela da v1.19.0 abriu, o gatilho da abertura viu a v1.19.1 pronta e mais nova e a aplicou de novo em 7 segundos.
