@@ -2,6 +2,20 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.20.0 · a base da MÊTIS nativa em Swift, ligada ao núcleo (F1)
+
+### A base do app novo (F1)
+
+Tarefa do kanban (76269278; F1 em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md), seções 4.2, 6 e 10.5): o app novo em Swift e SwiftUI ([`mac/`](mac/README.md)) deixa de ser só a prova da F0 e vira a base onde cada tela nova pluga, aberto ao lado da MÊTIS atual e ligado ao mesmo núcleo.
+
+- **Janela e menus nativos:** moldura escondida, barra lateral com as telas, a **Equipe** (com as sprites e quem pede você primeiro), os **Projetos** (com as cores da barra), o uso dos planos, o perfil e a versão; menus Ir (⌘1 a ⌘0), Núcleo (Reiniciar ⌥⌘R, Religar, Perfil, Trocar o tema) e Ajustes ⌘,. As telas que ainda não vieram dizem de que fase são e abrem a MÊTIS atual.
+- **Ligação com o núcleo:** acha o núcleo do perfil ativo ou sobe um (com o PATH do shell de login, como a casca Tauri), **reinicia** no mesmo endereço e com o mesmo token (a MÊTIS atual se religa sozinha), **troca de perfil** (e volta ao de antes se o outro não subir) e se religa sozinha quando a ligação cai.
+- **Tema no núcleo:** a escolha do tema virou o ajuste `tema` do núcleo; as duas MÊTIS mostram o mesmo e a troca numa aparece na outra.
+- **Fontes da casa** (Geist, Geist Mono, Bricolage Grotesque) e os tokens do tema.
+- **Troca de versão:** a tela de carregamento com os passos e as novidades e o **Atualizar agora** em Ajustes → Sobre. Quando a versão nova entra, o ajudante troca também a `MÊTIS nativa.app`, espera ela fechar e a abre de novo nas novidades; se a versão voltar, a nativa volta junto. A nativa se apresenta ao núcleo como um cliente à parte e não toma o lugar da janela da MÊTIS atual; a um núcleo de antes desta versão ela nem se apresenta.
+- **Preparação em segundo plano:** com a MÊTIS nativa instalada, a preparação monta a dela junto com a versão, e a instalação a substitui; sem ela instalada, nada muda, e a falha dela não segura a versão.
+- **Avisos do Mac e ⌥Espaço** já existem no app novo, desligados em Ajustes → Este app: até a troca eles continuam com a MÊTIS atual.
+
 ## v1.19.3 · prova da troca sozinha quando ninguém está trabalhando
 
 Versão de prova da A4 (tarefa 1ca2397d), sem mudar o que a MÊTIS faz: ela entra pelo gatilho de ninguém trabalhando há 5 minutos com a janela aberta, e depois o Voltar para a v1.19.2 tem de ficar, sem a abertura aplicá-la de novo.
