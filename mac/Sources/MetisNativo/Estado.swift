@@ -174,9 +174,10 @@ final class EstadoApp {
         while !Task.isCancelled {
             if nucleo == nil {
                 let perfil = Perfil.ativo()
-                // Ao abrir, sobe na hora (como a MÊTIS atual); depois de uma queda, espera um pouco:
-                // quem derrubou (o Reiniciar da outra janela, o ajudante da versão nova) sobe outro.
-                let podeSubir = (!jaLigou || falhas >= 3) && !trocando
+                // Ao abrir, sobe na hora (como a MÊTIS atual); depois de uma queda, espera 30 s, como o
+                // `core_reconnect` da casca Tauri: quem derrubou (o Reiniciar ou a troca de perfil da
+                // outra janela, o ajudante da versão nova) sobe outro, e subir antes duplicaria o núcleo.
+                let podeSubir = (!jaLigou || falhas >= 30) && !trocando
                 do {
                     let runtime = try await Task.detached { () throws -> Runtime? in
                         if let achado = Ligacao.noAr(perfil) { return achado }
