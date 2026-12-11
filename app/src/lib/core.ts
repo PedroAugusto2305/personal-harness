@@ -327,6 +327,15 @@ export async function reconnectCore(): Promise<boolean> {
   return true;
 }
 
+/** F1: a ligação de eventos caiu e não volta: outro app (a MÊTIS nativa) pode ter reiniciado o núcleo
+ *  ou trocado de perfil, e o núcleo novo tem outro token. A casca se liga ao que estiver no ar (sobe um
+ *  se nenhum responder em 30 s) e devolve o endereço dele; fora do app, nada. */
+export async function adoptCore(): Promise<CoreInfo | null> {
+  if (!inTauri()) return null;
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<CoreInfo>("core_reconnect");
+}
+
 /** O alvo do clique que abriu o app (e esquece): a janela ainda não ouvia quando ele chegou. */
 export async function takePendingNotice(): Promise<string | null> {
   if (!inTauri()) return null;

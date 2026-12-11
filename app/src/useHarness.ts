@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appIdentity, CoreClient, getCoreInfo, type NewSessionOptions } from "./lib/core";
+import { adoptCore, appIdentity, CoreClient, getCoreInfo, type NewSessionOptions } from "./lib/core";
 import { throttle } from "./lib/aplicar";
 import { useInbox, type NoticeInput } from "./lib/inbox";
 import { releaseNotice } from "./lib/lancamento";
@@ -437,14 +437,34 @@ export function useHarness() {
       if (notice) notify.current(notice);
     }
 
+    let failures = 0;
+    let adopting = false;
     const listen = (core: CoreClient) => {
       if (cancelled) return;
       socket = new WebSocket(core.wsUrl("/events"));
-      socket.onopen = () => setConnection("online");
+      socket.onopen = () => {
+        failures = 0;
+        setConnection("online");
+      };
       socket.onmessage = (event) => apply(JSON.parse(event.data) as CoreEvent);
       socket.onclose = () => {
         if (cancelled) return;
         setConnection("offline");
+        failures += 1;
+        // F1: caiu e não volta (uns 5 s): a MÊTIS nativa pode ter reiniciado o núcleo ou trocado de
+        // perfil. Se o núcleo no ar agora é outro (outro endereço ou token), a janela recarrega nele.
+        if (failures >= 3 && !adopting) {
+          adopting = true;
+          void adoptCore()
+            .then((info) => {
+              if (cancelled) return;
+              if (info && (info.url !== core.info.url || info.token !== core.info.token)) window.location.reload();
+              else adopting = false;
+            })
+            .catch(() => {
+              adopting = false;
+            });
+        }
         retry.current = window.setTimeout(() => listen(core), 1500);
       };
     };
