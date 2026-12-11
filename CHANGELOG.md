@@ -2,6 +2,12 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.19.1 · prova da troca sozinha no Mac
+
+Versão de prova da A4 (tarefa 1ca2397d): a primeira que entra pelo ajudante da v1.19.0, sem fechar nem abrir a MÊTIS à mão. Não muda o que a MÊTIS faz.
+
+- **O que se confere:** o Atualizar agora cobre a janela com os passos, a janela fecha e abre sozinha na versão nova, esta tela de novidades aparece e os agentes seguem vivos no guardião dos terminais. Depois, Voltar para v1.19.0 em Ajustes → Sobre troca na hora, sem build, e a v1.19.1 entra de novo sozinha quando ninguém estiver trabalhando por 5 minutos.
+
 ## v1.19.0 · a versão nova entra sozinha, com a tela das novidades e a volta automática
 
 ### Aplicar a versão nova sozinha (A4)
