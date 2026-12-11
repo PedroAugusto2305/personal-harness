@@ -353,9 +353,10 @@ def find_bundle(hint: str = "") -> Path | None:
 def find_native(hint: str = "") -> Path | None:
     """F1: a MÊTIS nativa instalada (a que a janela dela disse, ou a de sempre em ~/Applications)."""
     candidates = [hint] if hint else []
-    if os.environ.get("METIS_NATIVA_APPS"):
+    if os.environ.get("METIS_NATIVA_APPS"):  # os testes: vale sozinha, a nativa de verdade não entra
         candidates.append(str(Path(os.environ["METIS_NATIVA_APPS"]) / NATIVE_NAME))
-    candidates += [str(Path.home() / "Applications" / NATIVE_NAME), f"/Applications/{NATIVE_NAME}"]
+    else:
+        candidates += [str(Path.home() / "Applications" / NATIVE_NAME), f"/Applications/{NATIVE_NAME}"]
     for item in candidates:
         path = Path(item)
         if path.name == NATIVE_NAME and path.is_dir():

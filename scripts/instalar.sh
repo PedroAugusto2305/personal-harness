@@ -50,7 +50,9 @@ fail() { printf '\033[31mmetis: %s\033[0m\n' "$*" >&2; exit 1; }
 
 # F1: a MÊTIS nativa instalada, se houver (a de ~/Applications primeiro, onde o montar.sh instala).
 native_installed() {
-  for dir in ${METIS_NATIVA_APPS:+"$METIS_NATIVA_APPS"} "$HOME/Applications" /Applications; do
+  # METIS_NATIVA_APPS (os testes) vale sozinha: a nativa de verdade do Mac não entra.
+  if [ -n "${METIS_NATIVA_APPS:-}" ]; then set -- "$METIS_NATIVA_APPS"; else set -- "$HOME/Applications" /Applications; fi
+  for dir in "$@"; do
     if [ -d "$dir/$NATIVE_NAME" ]; then
       printf '%s\n' "$dir/$NATIVE_NAME"
       return 0
