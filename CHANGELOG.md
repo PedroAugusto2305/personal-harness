@@ -2,6 +2,13 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.19.2 · o Voltar não é desfeito pela abertura da janela
+
+Achado na prova da A4 no Mac (tarefa 1ca2397d): o Voltar de Ajustes → Sobre da v1.19.1 para a v1.19.0 trocou o app e o núcleo certo, mas a janela da v1.19.0 abriu, o gatilho da abertura viu a v1.19.1 pronta e mais nova e a aplicou de novo em 7 segundos.
+
+- **A versão deixada fica de lado:** o Voltar grava a versão de que saiu (`~/.harness/aplicar-segura`) e os gatilhos sozinhos (abertura e ninguém trabalhando) a pulam. Ela entra pelo Atualizar agora, no sino e em Ajustes → Sobre, e uma versão mais nova que ela entra normalmente; a próxima troca para a frente solta a trava.
+- **Vale daqui para a frente:** quem respeita a trava é o núcleo da versão para onde se volta, então ela vale ao voltar para a v1.19.2 ou mais nova.
+
 ## v1.19.1 · prova da troca sozinha no Mac
 
 Versão de prova da A4 (tarefa 1ca2397d): a primeira que entra pelo ajudante da v1.19.0, sem fechar nem abrir a MÊTIS à mão. Não muda o que a MÊTIS faz.

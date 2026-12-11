@@ -316,6 +316,21 @@ def test_going_back_on_purpose_uses_the_kept_app(world):
     assert (home / "versao-instalada").read_text().strip() == "v1.0.0"
     assert json.loads((home / "runtime.json").read_text())["version"] == "1.0.0"
     assert preparar.read_state(home).get("estado") != "erro"  # voltar não marca ninguém com erro
+    # a versão deixada fica de lado: a abertura da janela da anterior (e o ocioso) não a aplica de
+    # novo em segundos; o Atualizar agora aplica, e uma versão mais nova que ela entra normalmente
+    assert aplicar.held(home) == "v1.1.0"
+    info = {"instalada": True, "nova": "v1.1.0", "tag": "v1.0.0"}
+    assert preparar.ready_app(home, "v1.1.0") is not None
+    for gatilho in ("abertura", "ocioso"):
+        assert aplicar.alvo(home, info, gatilho=gatilho) == (None, "a v1.1.0 ficou de lado pelo Voltar: entra pelo Atualizar agora")
+    assert aplicar.alvo(home, info, gatilho="agora") == ("v1.1.0", "")
+    make_copy(home, "v1.2.0", world["fake"], ready=True)
+    assert aplicar.alvo(home, {**info, "nova": "v1.2.0"}, gatilho="abertura") == ("v1.2.0", "")
+    # e a próxima troca para a frente solta a trava
+    plan(world, "v1.1.0")
+    os.environ["METIS_APLICAR_TOKEN"] = json.loads((home / "runtime.json").read_text())["token"]
+    assert aplicar.run(home, espera_nucleo=15, espera_janela=1)["estado"] == "aplicada"
+    assert aplicar.held(home) is None
 
 
 def test_start_lets_the_helper_loose_and_it_finishes_alone(world):

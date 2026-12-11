@@ -1237,7 +1237,7 @@ def create_app(
         """Aplica a versão pronta (ou `versao`, ao voltar) se nada segura; devolve o que houve."""
         info = updates.check(settings.home, False)
         update_state["info"] = info
-        tag, why = aplicar.alvo(settings.home, info, versao)
+        tag, why = aplicar.alvo(settings.home, info, versao, gatilho)
         if not tag:
             return {"aplicando": False, "versao": versao or info.get("nova"), "motivos": [why]}
         if aplicar.running(settings.home):

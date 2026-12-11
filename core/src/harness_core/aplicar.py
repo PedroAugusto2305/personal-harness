@@ -73,6 +73,8 @@ from .updates import version_key
 
 STATE_FILE = "aplicar.json"
 LOG_DIR = "aplicar"
+#: A versão que o Voltar deixou: os gatilhos sozinhos (ocioso, abertura) não a aplicam de novo.
+HOLD_FILE = "aplicar-segura"
 APP_NAME = preparar.APP_NAME
 
 #: Minutos sem atividade que contam como "nenhum agente trabalhando" (o ajuste `atualizar_ocioso_min`).
@@ -128,6 +130,25 @@ def write_state(home: Path, state: dict) -> None:
         json.dump(state, handle, ensure_ascii=False, indent=2)
     os.chmod(tmp, 0o600)
     os.replace(tmp, state_path(home))
+
+
+def held(home: Path) -> str | None:
+    """A versão deixada pelo Voltar, que só entra de novo pelo Atualizar agora (ou uma mais nova)."""
+    try:
+        tag = (home / HOLD_FILE).read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return tag or None
+
+
+def hold(home: Path, tag: str | None) -> None:
+    """Segura `tag` (o Voltar saiu dela) ou, com None, solta (uma versão entrou para a frente)."""
+    path = home / HOLD_FILE
+    if tag:
+        path.write_text(f"{tag}\n", encoding="utf-8")
+    else:
+        with contextlib.suppress(OSError):
+            path.unlink()
 
 
 def pid_alive(pid: int) -> bool:
@@ -272,8 +293,10 @@ def motivos(
     return found
 
 
-def alvo(home: Path, info: dict, versao: str | None = None) -> tuple[str | None, str]:
-    """A versão a aplicar (a nova pronta, ou `versao` com o app pronto guardado) e, sem ela, o porquê."""
+def alvo(home: Path, info: dict, versao: str | None = None, gatilho: str = "agora") -> tuple[str | None, str]:
+    """A versão a aplicar (a nova pronta, ou `versao` com o app pronto guardado) e, sem ela, o porquê.
+    A versão deixada pelo Voltar não entra pelos gatilhos sozinhos: sem isso, a abertura da janela
+    da anterior aplicava de novo, em segundos, a versão de que o Pedro acabou de sair."""
     if not info.get("instalada"):
         return None, "a MÊTIS de desenvolvimento não se atualiza: ela roda do repositório"
     tag = versao or info.get("nova")
@@ -281,6 +304,8 @@ def alvo(home: Path, info: dict, versao: str | None = None) -> tuple[str | None,
         return None, "não há versão nova"
     if tag == info.get("tag"):
         return None, f"a {tag} já é a versão em uso"
+    if not versao and gatilho in ("ocioso", "abertura") and held(home) == tag:
+        return None, f"a {tag} ficou de lado pelo Voltar: entra pelo Atualizar agora"
     if preparar.ready_app(home, tag) is None:
         if versao:
             return None, f"a {tag} não tem o app guardado pronto"
@@ -592,6 +617,8 @@ def run(home: Path, *, espera_nucleo: float = ESPERA_NUCLEO, espera_janela: floa
     # Aplicada antes de abrir: a janela nova não pode ler o passo "abrindo" (ela fecharia).
     state.update(estado="aplicada", passo="pronta", fim=time.time())
     write_state(home, state)
+    with contextlib.suppress(OSError):
+        hold(home, de if state.get("voltar") else None)
     _say(f"· {para} aplicada")
     _open_app(bundle)
     with contextlib.suppress(Exception):
