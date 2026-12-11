@@ -2,6 +2,13 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.20.2 · a MÊTIS atual se religa sozinha quando a nativa troca o núcleo
+
+Correções da F1 (tarefa 76269278), achadas na troca de perfil de verdade feita pela MÊTIS nativa.
+
+- **A MÊTIS atual se religa sozinha:** quando a nativa reinicia o núcleo ou troca de perfil, a MÊTIS atual ficava em "token inválido" até ser fechada e aberta de novo. Agora, se a ligação cai e não volta em uns 5 s, ela procura o núcleo que está no ar e recarrega nele.
+- **A nativa espera 30 s antes de subir um núcleo:** depois de uma queda, ela esperava só uns 2 s, e a troca de perfil feita pela MÊTIS atual podia ganhar um segundo núcleo no perfil novo. Agora espera como a MÊTIS atual.
+
 ## v1.20.1 · prova da troca da MÊTIS nativa junto com a atual
 
 Versão de prova da F1 (tarefa 76269278), sem mudar o que a MÊTIS faz: a primeira troca feita pelo ajudante da v1.20.0, que conhece a MÊTIS nativa.
