@@ -2,6 +2,12 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.20.1 · prova da troca da MÊTIS nativa junto com a atual
+
+Versão de prova da F1 (tarefa 76269278), sem mudar o que a MÊTIS faz: a primeira troca feita pelo ajudante da v1.20.0, que conhece a MÊTIS nativa.
+
+- **O que se confere:** com as duas abertas, o Atualizar agora troca o `MÊTIS.app` e a `MÊTIS nativa.app`, a nativa fecha sozinha no passo de abrir e volta já na v1.20.1, nas novidades, e os agentes seguem vivos no guardião dos terminais.
+
 ## v1.20.0 · a base da MÊTIS nativa em Swift, ligada ao núcleo (F1)
 
 ### A base do app novo (F1)
