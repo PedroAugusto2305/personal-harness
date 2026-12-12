@@ -226,6 +226,10 @@ export function useHarness() {
         case "session.hibernate":
           setSessions((all) => (all[event.id] ? { ...all, [event.id]: { ...all[event.id], hibernando: event.hibernando } } : all));
           break;
+        case "session.dono":
+          // F2: o terminal foi aberto na MÊTIS nativa (ou voltou a ficar livre): o painel daqui segue.
+          setSessions((all) => (all[event.id] ? { ...all, [event.id]: { ...all[event.id], dono: event.dono } } : all));
+          break;
         case "lancamento":
           applyRelease(event.lancamento, true);
           break;

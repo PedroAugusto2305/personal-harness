@@ -76,6 +76,9 @@ DEFAULTS: dict[str, Any] = {
     # F1 (MÊTIS nativa): o tema escolhido mora no núcleo, para os dois apps mostrarem o mesmo
     # (a tela React guardava só no armazenamento dela). Vazio: cada app usa o que tinha.
     "tema": "",
+    # F2 (MÊTIS nativa): o tema do terminal (o do Ghostty, importado ou lido de um arquivo), como a
+    # tela React guarda: {"nome", "cores"} com as chaves do xterm.js. None: as cores do tema da janela.
+    "tema_terminal": None,
 }
 
 
@@ -165,6 +168,8 @@ class Prefs:
                     value = str(value or "").strip()
                     if value and not THEME.match(value):
                         raise PrefsError("o tema é dracula, grafite, claro ou tema:<id>")
+                if key == "tema_terminal":
+                    value = _terminal_theme(value)
                 if key == "estudo_projeto":
                     if not isinstance(value, str) or not value.strip() or len(value) > 120:
                         raise PrefsError("o projeto de estudo é o nome de um projeto do Brain")
@@ -174,6 +179,32 @@ class Prefs:
             tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
             os.replace(tmp, self.path)
             return data
+
+
+#: As cores que o tema do terminal pode trazer (as do `ITheme` do xterm.js que o ghostty.py gera).
+TERMINAL_COLOR_KEYS = frozenset(
+    ("background", "foreground", "cursor", "cursorAccent", "selectionBackground", "selectionForeground")
+    + tuple(name for base in ("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white") for name in (base, "bright" + base.capitalize()))
+)
+HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _terminal_theme(value: object) -> dict | None:
+    if value is None or value == "":
+        return None
+    if not isinstance(value, dict) or not isinstance(value.get("cores"), dict):
+        raise PrefsError("o tema do terminal é {nome, cores}")
+    nome = " ".join(str(value.get("nome") or "").split())[:80]
+    cores: dict[str, str] = {}
+    for chave, cor in value["cores"].items():
+        if chave not in TERMINAL_COLOR_KEYS:
+            continue
+        if not isinstance(cor, str) or not HEX_COLOR.match(cor):
+            raise PrefsError(f"cor inválida no tema do terminal: {chave}")
+        cores[chave] = cor.lower()
+    if not nome or not cores:
+        raise PrefsError("o tema do terminal precisa de nome e de pelo menos uma cor")
+    return {"nome": nome, "cores": cores}
 
 
 def permission_args(kind: str, mode: str) -> list[str]:

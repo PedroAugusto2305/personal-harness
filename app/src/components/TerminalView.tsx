@@ -305,10 +305,21 @@ export function TerminalView({
    * fila e sai quando ela (re)abrir; antes, era descartada sem aviso.
    */
   const outbox = useRef<string[]>([]);
-  const post = (message: object) => {
+  /**
+   * F2: o terminal está aberto na MÊTIS nativa (o núcleo deixa uma sessão aberta num app só). Aqui
+   * fica um véu com "Trazer para cá"; quando a nativa larga a sessão, este painel religa sozinho.
+   */
+  const [away, setAway] = useState<string | null>(null);
+  const awayRef = useRef(false);
+  const reconnect = useRef<(take: boolean) => void>(() => undefined);
+  const post = (message: { type: string; text?: string; [key: string]: unknown }) => {
     const data = JSON.stringify(message);
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(data);
-    else if (outbox.current.length < 2000) outbox.current.push(data);
+    else if (awayRef.current) {
+      // Com o terminal na nativa, a mensagem da barra vai pelo núcleo mesmo assim (ele entrega no
+      // terminal, esteja aberto onde estiver); tecla e tamanho não têm para onde ir.
+      if (message.type === "submit" && message.text) void client.sendToSession(session.id, message.text).catch(() => undefined);
+    } else if (outbox.current.length < 2000) outbox.current.push(data);
   };
   const sendInput = (data: string) => post({ type: "input", data });
 
@@ -463,14 +474,16 @@ export function TerminalView({
     let ended = false;
     let attempts = 0;
     let retry = 0;
-    const connect = () => {
+    const connect = (take = false) => {
       if (disposed || ended) return;
-      const ws = new WebSocket(client.wsUrl(`/sessions/${session.id}/pty`));
+      const ws = new WebSocket(client.wsUrl(`/sessions/${session.id}/pty?cliente=janela${take ? "&tomar=1" : ""}`));
       ws.binaryType = "arraybuffer";
       ws.onopen = () => {
         if (opened) terminal.reset(); // o histórico vem inteiro de novo
         opened = true;
         attempts = 0;
+        awayRef.current = false;
+        setAway(null);
         sendResize();
         if (menuHolds) ws.send(JSON.stringify({ type: "menu", open: true }));
         for (const data of outbox.current.splice(0)) ws.send(data);
@@ -478,6 +491,12 @@ export function TerminalView({
       ws.onmessage = (message) => {
         if (typeof message.data === "string") {
           const control = JSON.parse(message.data);
+          // F2: aberta na MÊTIS nativa ("ocupada" ao ligar, "levada" quando a nativa a tomou).
+          if (control.type === "ocupada" || control.type === "levada") {
+            awayRef.current = true;
+            setAway(control.dono ?? control.para ?? "nativa");
+            return;
+          }
           if (control.type === "exit") {
             ended = true;
             const code = control.code == null ? "" : ` · código ${control.code}`;
@@ -491,10 +510,18 @@ export function TerminalView({
         if (socket.current === ws) socket.current = null;
         // 4401/4404: token errado ou sessão que não existe mais; a sessão que saiu não volta.
         if (disposed || ended || event.code === 4401 || event.code === 4404) return;
-        retry = window.setTimeout(connect, Math.min(5000, 250 * 2 ** attempts));
+        // 4409: a sessão está na MÊTIS nativa; religa quando ela a largar (evento session.dono) ou no botão.
+        if (event.code === 4409 || awayRef.current) return;
+        retry = window.setTimeout(() => connect(), Math.min(5000, 250 * 2 ** attempts));
         attempts += 1;
       };
       socket.current = ws;
+    };
+    reconnect.current = (take) => {
+      window.clearTimeout(retry);
+      if (socket.current && socket.current.readyState <= WebSocket.OPEN) return;
+      attempts = 0;
+      connect(take);
     };
 
     (async () => {
@@ -579,6 +606,11 @@ export function TerminalView({
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, slot]);
+
+  // F2: a MÊTIS nativa largou a sessão (fechou a aba, saiu): este painel volta a mostrar o terminal.
+  useEffect(() => {
+    if (away && session.dono !== "nativa") reconnect.current(false);
+  }, [away, session.dono]);
 
   // Agente hibernado (v0.9.8) acorda quando o terminal dele ganha o foco.
   useEffect(() => {
@@ -770,6 +802,15 @@ export function TerminalView({
           }}
           onContextMenu={(event) => openContextMenu(event, terminalMenu)}
         >
+          {away && (
+            <div className="term-away" role="status">
+              <strong>Aberto na MÊTIS {away === "nativa" ? "nativa" : "atual"}</strong>
+              <span>Um terminal fica aberto num app por vez, para os dois não brigarem pelo tamanho. Volta sozinho quando o outro app fechar a aba.</span>
+              <button type="button" className="btn" onClick={() => reconnect.current(true)}>
+                Trazer para cá
+              </button>
+            </div>
+          )}
           {cover && (
             <div className="term-cover" style={{ top: `calc(10px + ${cover.top} * var(--cell-h, 17px))` }} aria-hidden="true">
               <span>{footer ? "escreva na barra abaixo · ↑↓ ↵ esc vão para o agente" : "escreva na barra de baixo · ↑↓ ↵ esc vão para o agente"}</span>

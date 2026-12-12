@@ -4043,6 +4043,32 @@ body.capture-body {
   opacity: 0.75;
 }
 
+/* F2: o terminal está aberto na MÊTIS nativa (um app por sessão). */
+.term-away {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: var(--term);
+}
+
+.term-away strong {
+  font-size: var(--fs-md, 14px);
+  color: var(--tx);
+}
+
+.term-away span {
+  max-width: 420px;
+  font-size: var(--fs-sm, 12.5px);
+  color: var(--mut);
+}
+
 .pane-mode {
   color: var(--fnt);
   overflow: hidden;
