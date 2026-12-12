@@ -8,6 +8,7 @@ HARNESS_PARENT_PID ainda vale para quem quiser o núcleo preso a um processo (te
 from __future__ import annotations
 
 import dataclasses
+import faulthandler
 import json
 import os
 import resource
@@ -80,6 +81,9 @@ def free_port(host: str) -> int:
 
 
 def main() -> None:
+    # F1: `kill -USR1 <pid>` escreve no nucleo.log onde cada thread está (um núcleo travou ao subir
+    # e o `sample` do macOS só mostrava o open() do C, sem a linha do Python).
+    faulthandler.register(signal.SIGUSR1, all_threads=True)
     raise_open_files()
     settings = load_settings()
     # O uvicorn só tenta a porta depois de subir tudo (sessões, consulta ao Codex), então

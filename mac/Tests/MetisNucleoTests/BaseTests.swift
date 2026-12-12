@@ -217,6 +217,25 @@ srv.serve_forever()
         #expect(!Ligacao.vivo(novo.pid ?? 0) && Ligacao.noAr(perfil) == nil)
     }
 
+    @Test func nucleoDoAmbienteSoValeSeAceitaOToken() throws {
+        let pasta = pastaTemporaria()
+        let script = pasta.appendingPathComponent("nucleo.py")
+        try Data(nucleoDeMentira.utf8).write(to: script)
+        setenv("METIS_NUCLEO_COMANDO", "exec python3 '\(script.path)'", 1)
+        defer { unsetenv("METIS_NUCLEO_COMANDO") }
+        let perfil = Perfil(id: "teste", pasta: pasta, porta: Ligacao.portaLivre(0))
+        let (runtime, _) = try Ligacao.ligar(perfil, ambiente: [:])
+        defer { Ligacao.parar(runtime, terminais: "fechar") }
+        // o do ambiente que aceita o token vale como está
+        let certo = ["HARNESS_CORE_URL": runtime.url, "HARNESS_TOKEN": runtime.token]
+        #expect(try Ligacao.ligar(perfil, ambiente: certo) == (Runtime(url: runtime.url, token: runtime.token), false))
+        // o de um terminal antigo (outro token, ou ninguém no endereço) dá lugar ao que está no ar
+        for velho in [["HARNESS_CORE_URL": runtime.url, "HARNESS_TOKEN": "velho"],
+                      ["HARNESS_CORE_URL": "http://127.0.0.1:\(Ligacao.portaLivre(0))", "HARNESS_TOKEN": runtime.token]] {
+            #expect(try Ligacao.ligar(perfil, ambiente: velho) == (runtime, false))
+        }
+    }
+
     @Test func nucleoQueNaoSobeDizOMotivo() {
         setenv("METIS_NUCLEO_COMANDO", "exit 3", 1)
         defer { unsetenv("METIS_NUCLEO_COMANDO") }

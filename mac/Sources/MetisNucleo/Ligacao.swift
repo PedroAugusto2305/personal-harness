@@ -72,7 +72,9 @@ public enum Ligacao {
     /// novo. `subiu` diz se foi este app que subiu.
     public static func ligar(_ perfil: Perfil = .ativo(),
                              ambiente: [String: String] = ProcessInfo.processInfo.environment) throws -> (runtime: Runtime, subiu: Bool) {
-        if let url = ambiente["HARNESS_CORE_URL"], let token = ambiente["HARNESS_TOKEN"] {
+        // Só se esse núcleo está no ar e aceita o token (F1): senão, o de sempre (achar ou subir).
+        if let url = ambiente["HARNESS_CORE_URL"], let token = ambiente["HARNESS_TOKEN"],
+           pedir(Runtime(url: url, token: token), "GET", "/sessions", limite: 3)?.codigo == 200 {
             return (Runtime(url: url, token: token), false)
         }
         if let runtime = noAr(perfil) { return (runtime, false) }
@@ -144,6 +146,8 @@ public enum Ligacao {
         ambiente["HARNESS_HOME"] = perfil.pasta.path
         ambiente["HARNESS_PROFILE"] = perfil.id
         ambiente["HARNESS_PARENT_PID"] = nil
+        // O núcleo não leva a sessão nem o MCP de um terminal da MÊTIS de onde o app tenha sido aberto.
+        for nome in Ambiente.variaveisDaSessao where nome != "HARNESS_TOKEN" { ambiente[nome] = nil }
         if let vault = perfil.vault { ambiente["BRAIN_VAULT"] = vault }
         return try lancar(argumentos, ambiente: ambiente, registro: perfil.pasta.appendingPathComponent("nucleo.log").path)
     }

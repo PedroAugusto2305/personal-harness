@@ -470,8 +470,10 @@ export function useHarness() {
     };
 
     (async () => {
+      let first: CoreClient | null = null;
       try {
         const core = new CoreClient(await getCoreInfo());
+        first = core;
         await core.waitUntilHealthy();
         if (cancelled) return;
         coreRef = core;
@@ -508,6 +510,14 @@ export function useHarness() {
         if (!cancelled) {
           setConnection("offline");
           setError(message(cause));
+          // F1: abriu e o núcleo não respondeu: a casca se liga ao que estiver no ar (ou sobe um) e a
+          // janela recarrega nele, em vez de ficar fora do ar até ser aberta de novo.
+          void adoptCore()
+            .then((info) => {
+              if (cancelled || !info) return;
+              if (!first || info.url !== first.info.url || info.token !== first.info.token) window.location.reload();
+            })
+            .catch(() => undefined);
         }
       }
     })();

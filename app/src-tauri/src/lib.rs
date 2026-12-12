@@ -256,6 +256,9 @@ fn spawn_core() -> (CoreInfo, Option<Child>) {
         .env("HARNESS_HOME", &home)
         .env("HARNESS_PROFILE", &active.id)
         .env_remove("HARNESS_PARENT_PID")
+        .env_remove("HARNESS_CORE_URL")
+        .env_remove("HARNESS_SESSION_ID")
+        .env_remove("METIS_MCP_TOKEN")
         .stdin(Stdio::null())
         .process_group(0);
     if let Some(vault) = &active.vault {
@@ -276,7 +279,10 @@ fn spawn_core() -> (CoreInfo, Option<Child>) {
 
 fn start_core() -> CoreState {
     if let (Ok(url), Ok(token)) = (std::env::var("HARNESS_CORE_URL"), std::env::var("HARNESS_TOKEN")) {
-        return CoreState { info: Mutex::new(CoreInfo { url, token, managed: false }), child: Mutex::new(None) };
+        // F1: só se esse núcleo está no ar e aceita o token; senão, o de sempre (achar ou subir).
+        if matches!(core_request(&url, "GET", "/sessions", &token), Some((200, _))) {
+            return CoreState { info: Mutex::new(CoreInfo { url, token, managed: false }), child: Mutex::new(None) };
+        }
     }
     if let Some(info) = existing_core() {
         return CoreState { info: Mutex::new(info), child: Mutex::new(None) };
@@ -499,8 +505,26 @@ fn adopt_login_path() {
     }
 }
 
+/// O que um terminal da MÊTIS exporta para o agente dele (o núcleo daquela hora, a sessão, o MCP).
+const SESSION_VARS: [&str; 4] = ["HARNESS_CORE_URL", "HARNESS_TOKEN", "HARNESS_SESSION_ID", "METIS_MCP_TOKEN"];
+
+/// F1: aberto de dentro de um terminal da MÊTIS (o `open` passa o ambiente), o app herdaria o
+/// núcleo daquela sessão, que pode já ter saído: ficava preso a ele sem subir outro, e o núcleo que
+/// subisse levaria a sessão e o token do MCP de outro terminal. O ambiente da sessão sai. Roda antes
+/// de qualquer thread, como o PATH.
+fn drop_session_env() {
+    if std::env::var_os("HARNESS_SESSION_ID").is_none() {
+        return;
+    }
+    for name in SESSION_VARS {
+        // SAFETY: chamado no começo do run(), antes de o Tauri ou o núcleo criarem threads.
+        unsafe { std::env::remove_var(name) };
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    drop_session_env();
     adopt_login_path();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

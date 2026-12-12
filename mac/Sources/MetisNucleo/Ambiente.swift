@@ -47,6 +47,17 @@ public enum Ambiente {
 
     /// Aberto fora de um terminal (sem TERM), o processo passa a usar o PATH do shell de login.
     /// Chamado no começo, antes de qualquer processo filho.
+    /// O que um terminal da MÊTIS exporta para o agente dele (o núcleo daquela hora, a sessão, o MCP).
+    public static let variaveisDaSessao = ["HARNESS_CORE_URL", "HARNESS_TOKEN", "HARNESS_SESSION_ID", "METIS_MCP_TOKEN"]
+
+    /// F1: aberto de dentro de um terminal da MÊTIS (o `open` passa o ambiente), o app herdaria o
+    /// núcleo daquela sessão, que pode já ter saído: ficava preso a ele sem subir outro, e o núcleo
+    /// que subisse levaria a sessão e o token do MCP de outro terminal. O ambiente da sessão sai.
+    public static func descartarSessao() {
+        guard getenv("HARNESS_SESSION_ID") != nil else { return }
+        for nome in variaveisDaSessao { unsetenv(nome) }
+    }
+
     public static func adotarPathDoLogin() {
         let ambiente = ProcessInfo.processInfo.environment
         guard ambiente["TERM"] == nil, let login = pathDoLogin() else { return }

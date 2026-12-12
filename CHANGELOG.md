@@ -2,6 +2,14 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.20.3 · as duas MÊTIS sobem o núcleo sozinhas, mesmo abertas de dentro de um terminal
+
+Correções da F1 (tarefa 76269278), achadas na prova da v1.20.2, quando a MÊTIS ficou uma noite sem núcleo.
+
+- **Aberta de dentro de um terminal da MÊTIS:** o `open` passa o ambiente, e o app herdava o núcleo daquela sessão (`HARNESS_CORE_URL` e `HARNESS_TOKEN`). Com ele, a MÊTIS atual e a nativa ficavam presas a um núcleo que já tinha saído, sem procurar nem subir outro (a nativa passou 15 horas assim), e a troca de perfil da MÊTIS atual ficava bloqueada. Agora o ambiente de um terminal da MÊTIS sai ao abrir, o núcleo do ambiente só vale se aceitar o token, e o núcleo que um app sobe não leva a sessão nem o token do MCP de outro terminal.
+- **Abrir sem núcleo no ar:** a MÊTIS atual que abria e não achava o núcleo ficava fora do ar até ser aberta de novo. Agora ela se liga ao que estiver no ar, ou sobe um, e recarrega nele.
+- **Diagnóstico:** `kill -USR1 <pid do núcleo>` escreve no `nucleo.log` onde cada thread está.
+
 ## v1.20.2 · a MÊTIS atual se religa sozinha quando a nativa troca o núcleo
 
 Correções da F1 (tarefa 76269278), achadas na troca de perfil de verdade feita pela MÊTIS nativa.

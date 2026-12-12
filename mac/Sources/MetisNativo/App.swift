@@ -93,6 +93,7 @@ struct MetisNativoApp: App {
         }
         // Aberto pelo Finder ou pelo Dock, o app herda um PATH curto: o do shell de login entra antes
         // de subir qualquer núcleo (o `uv`, o `claude` e o `codex` moram nele).
+        Ambiente.descartarSessao()
         Ambiente.adotarPathDoLogin()
         Fontes.registrar()
         _estado = State(initialValue: EstadoApp(pedido: Pedido.daLinhaDeComando()))
