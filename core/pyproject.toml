@@ -36,6 +36,9 @@ packages = ["src/harness_core"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+# Um teste que passa de 5 min escreve a pilha de cada thread (a suíte travou duas vezes no motor de
+# automações no `metis lancar` e não dava para saber onde).
+faulthandler_timeout = 300
 
 [tool.uv]
 # O onnxruntime não publica mais wheels para Mac Intel. O faster-whisper só o usa no
