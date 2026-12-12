@@ -17,6 +17,13 @@ public struct Sessao: Codable, Sendable, Identifiable, Hashable {
     /// `pergunta` (Notification) ou `terminou` (Stop).
     public var atencao: String?
     public var hibernando: Bool?
+    /// F2: a conta da CLI, a marca (`float` é o terminal flutuante), o código de saída e o app em que o
+    /// terminal está aberto agora (`janela` é a MÊTIS atual, `nativa` é este; nil: em nenhum).
+    public var account: String?
+    public var tag: String?
+    public var exit_code: Int?
+    public var dono: String?
+    public var modelo: String?
 
     public init(id: String, title: String, kind: String, status: String, cwd: String, agent: String? = nil) {
         self.id = id
@@ -72,12 +79,20 @@ public struct NovaSessao: Codable, Sendable {
     public var cols: Int
     public var rows: Int
     public var title: String?
+    /// F2: `float` (o terminal flutuante); a conta da CLI; a conversa do histórico a retomar.
+    public var tag: String?
+    public var account: String?
+    public var resume: String?
 
-    public init(kind: String, cwd: String?, cols: Int = 120, rows: Int = 32, title: String? = nil) {
+    public init(kind: String, cwd: String?, cols: Int = 120, rows: Int = 32, title: String? = nil,
+                tag: String? = nil, account: String? = nil, resume: String? = nil) {
         self.kind = kind
         self.cwd = cwd
         self.cols = cols
         self.rows = rows
         self.title = title
+        self.tag = tag
+        self.account = account
+        self.resume = resume
     }
 }

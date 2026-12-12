@@ -155,7 +155,7 @@ enum Foto {
         // A maior janela visível: dicas e painéis do sistema também são janelas do app.
         let janelas = NSApp.windows.filter(\.isVisible).sorted { $0.frame.width * $0.frame.height > $1.frame.width * $1.frame.height }
         if ProcessInfo.processInfo.environment["METIS_DEPURAR"] == "1" {
-            for j in NSApp.windows { print("janela: \(type(of: j)) \(j.frame) visível=\(j.isVisible)") }
+            for j in NSApp.windows { FileHandle.standardError.write(Data("janela: \(type(of: j)) \(j.frame) visível=\(j.isVisible) app escondido=\(NSApp.isHidden)\n".utf8)) }
         }
         guard let janela = janelas.first, let vista = janela.contentView else {
             FileHandle.standardError.write(Data("sem janela para fotografar\n".utf8))

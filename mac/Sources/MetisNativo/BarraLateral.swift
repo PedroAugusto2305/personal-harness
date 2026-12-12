@@ -103,7 +103,7 @@ struct BarraLateralView: View {
                         }
                     }
                     .padding(.horizontal, 8).padding(.vertical, 5)
-                    .background(estado.tela == .terminal(sessao.id) ? tema.cor("elev") : .clear, in: RoundedRectangle(cornerRadius: 10))
+                    .background(estado.tela == .terminais && estado.terminais.focada == sessao.id ? tema.cor("elev") : .clear, in: RoundedRectangle(cornerRadius: 10))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -150,7 +150,7 @@ struct BarraLateralView: View {
         VStack(alignment: .leading, spacing: 1) {
             TituloDeSecao(texto: recolhida ? "·" : "Projetos") { estado.tela = .projetos }
             ForEach(Array(estado.projetos.enumerated()), id: \.element.id) { indice, projeto in
-                let ligado = estado.tela == .projeto(projeto.id)
+                let ligado = estado.tela == .terminais && estado.terminais.lugarAtual?.projeto.id == projeto.id
                 let n = sessoesEm(projeto)
                 Button { estado.tela = .projeto(projeto.id) } label: {
                     HStack(spacing: 10) {

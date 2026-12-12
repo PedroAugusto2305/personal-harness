@@ -28,11 +28,16 @@ public struct Runtime: Codable, Sendable, Equatable {
     }
 
     /// Endereço do WebSocket do PTY de uma sessão (o token vai na query, como na tela React).
-    public func enderecoPTY(sessao: String) -> URL? {
+    /// F2: `cliente` diz de que app é o terminal (o núcleo deixa a sessão aberta num só) e `tomar`
+    /// a traz deste app, fechando o terminal dela no outro. Sem `cliente`, o núcleo toma por `janela`.
+    public func enderecoPTY(sessao: String, cliente: String? = nil, tomar: Bool = false) -> URL? {
         guard var partes = URLComponents(string: url) else { return nil }
         partes.scheme = partes.scheme == "https" ? "wss" : "ws"
         partes.path = "/sessions/\(sessao)/pty"
-        partes.queryItems = [URLQueryItem(name: "token", value: token)]
+        var itens = [URLQueryItem(name: "token", value: token)]
+        if let cliente { itens.append(URLQueryItem(name: "cliente", value: cliente)) }
+        if tomar { itens.append(URLQueryItem(name: "tomar", value: "1")) }
+        partes.queryItems = itens
         return partes.url
     }
 }

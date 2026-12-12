@@ -14,6 +14,8 @@ public enum Evento: Sendable, Equatable {
     case sessaoEstado(id: String, status: String, desde: Double?, atencao: String?)
     case sessaoRenomeada(id: String, titulo: String)
     case sessaoHibernada(id: String, hibernando: Bool)
+    /// F2: o app em que o terminal está aberto agora (`janela`, `nativa` ou nil).
+    case sessaoDono(id: String, dono: String?)
     /// Hook do agente: `Stop` (terminou) ou `Notification` (espera você), com o aviso pronto (v1.16.0).
     case gancho(id: String, nome: String, mensagem: String?, aviso: TextoDoAviso?)
     case projetos([Projeto])
@@ -64,6 +66,9 @@ public enum Evento: Sendable, Equatable {
         case "session.hibernate":
             struct E: Decodable { var id: String; var hibernando: Bool }
             return ler(E.self).map { .sessaoHibernada(id: $0.id, hibernando: $0.hibernando) }
+        case "session.dono":
+            struct E: Decodable { var id: String; var dono: String? }
+            return ler(E.self).map { .sessaoDono(id: $0.id, dono: $0.dono) }
         case "session.hook":
             struct E: Decodable { var id: String; var name: String; var message: String?; var aviso: TextoDoAviso? }
             return ler(E.self).map { .gancho(id: $0.id, nome: $0.name, mensagem: $0.message, aviso: $0.aviso) }

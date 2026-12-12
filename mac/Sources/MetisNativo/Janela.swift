@@ -50,8 +50,7 @@ struct Raiz: View {
             Esperando(estado: estado)
         } else {
             switch estado.tela {
-            case .terminal(let id): TerminalTela(estado: estado, id: id)
-            case .projeto(let id): ProjetoTela(estado: estado, id: id)
+            case .terminais, .terminal, .projeto: TerminaisTela(estado: estado)
             case .ajustes(let secao): AjustesView(estado: estado, secao: secao)
             case .inicio: InicioTela(estado: estado)
             default: TelaPorVir(estado: estado, tela: estado.tela)
@@ -171,7 +170,7 @@ struct InicioTela: View {
         let pedem = vivas.filter { $0.status == "waiting" }
         let trabalhando = vivas.filter { $0.status == "working" }
         Pagina {
-            Cabecalho(titulo: "Início", texto: "A base da MÊTIS nativa: os terminais vivos no núcleo de uso, ao lado da MÊTIS atual. A ágora, a Entrada e as aprovações chegam na F3; por enquanto, elas seguem na MÊTIS atual.")
+            Cabecalho(titulo: "Início", texto: "Os terminais vivos no núcleo de uso, ao lado da MÊTIS atual. Clique num deles para abrir na tela de Terminais (⌘T). A ágora, a Entrada e as aprovações chegam na F3; por enquanto, elas seguem na MÊTIS atual.")
             HStack(spacing: 12) {
                 Ladrilho(rotulo: "Pedem você", valor: "\(pedem.count)", rodape: pedem.first?.title ?? "ninguém esperando", mono: false)
                 Ladrilho(rotulo: "Trabalhando", valor: "\(trabalhando.count)", rodape: "\(vivas.count) terminais abertos", mono: false)
@@ -188,65 +187,6 @@ struct InicioTela: View {
                         LinhaDeSessao(estado: estado, sessao: sessao, ultima: i == ordem.count - 1)
                     }
                 }
-            }
-        }
-    }
-}
-
-/// Um projeto da barra lateral: os terminais abertos nele. Cartões de worktree e abas chegam na F2.
-struct ProjetoTela: View {
-    let estado: EstadoApp
-    let id: String
-    @Environment(\.tema) private var tema
-
-    var body: some View {
-        if let projeto = estado.projetos.first(where: { $0.id == id }) {
-            let lista = estado.sessoesVivas.filter { $0.cwd == projeto.path || $0.cwd.hasPrefix(projeto.path + "/") || $0.cwd.contains("/\(projeto.name)/") }
-            Pagina {
-                Cabecalho(titulo: estado.barra.nomes[projeto.id] ?? projeto.name, texto: Formato.caminhoCurto(projeto.path))
-                if lista.isEmpty {
-                    Text("Nenhum terminal aberto neste projeto.").font(.metis(13)).foregroundStyle(tema.cor("mut")).padding(.bottom, 16)
-                } else {
-                    Cartao {
-                        ForEach(Array(lista.enumerated()), id: \.element.id) { i, sessao in
-                            LinhaDeSessao(estado: estado, sessao: sessao, ultima: i == lista.count - 1)
-                        }
-                    }
-                }
-                AvisoDeFase(texto: "Worktrees, abas, divisão da tela e a barra de entrada chegam na F2. Para abrir um terminal novo, use a MÊTIS atual.")
-            }
-        } else {
-            TelaPorVir(estado: estado, tela: .projetos)
-        }
-    }
-}
-
-/// O terminal de uma sessão (o SwiftTerm da F0). As abas, a divisão e a barra de entrada chegam na F2.
-struct TerminalTela: View {
-    let estado: EstadoApp
-    let id: String
-    @Environment(\.tema) private var tema
-
-    var body: some View {
-        if let sessao = estado.sessoes[id], let nucleo = estado.nucleo {
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    IconeDoTipo(tipo: sessao.kind)
-                    Text(sessao.title).font(.metis(13.5, .medium)).foregroundStyle(tema.cor("tx"))
-                    Text(Formato.caminhoCurto(sessao.cwd)).font(.metisMono(11)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
-                    Spacer()
-                    Text(EstadoSessao.rotulo(sessao.status)).font(.metis(12)).foregroundStyle(tema.cor(EstadoSessao.token(sessao.status)))
-                }
-                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
-                TerminalPTY(runtime: nucleo.runtime, sessao: sessao, tema: estado.tema)
-                    .id("\(sessao.id)-\(nucleo.runtime.token)")
-                    .padding(10)
-                    .background(tema.cor("term"))
-            }
-        } else {
-            Pagina {
-                Cabecalho(titulo: "Terminal fechado", texto: "A sessão \(id) não está mais aberta no núcleo.")
-                Button("Voltar ao Início") { estado.tela = .inicio }.buttonStyle(BotaoMetis(papel: .normal))
             }
         }
     }
