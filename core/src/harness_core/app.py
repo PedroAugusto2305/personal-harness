@@ -2882,6 +2882,31 @@ def create_app(
         if hub.browser is None or not hub.browser.resolve(request_id, body.ok, body.resultado, body.erro):
             raise HTTPException(status_code=404, detail="pedido do navegador não encontrado (expirou?)")
 
+    def native_alive() -> bool:
+        """F2: a MÊTIS nativa que se apresentou (POST /sistema/janela) ainda está aberta."""
+        pid = int(window_state["nativa"]["pid"] or 0)
+        if pid <= 0:
+            return False
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+
+    @app.get("/navegador/dono", dependencies=[Depends(require_token)])
+    def browser_owner() -> dict:
+        """F2: qual app atende os comandos navegador_* (e o `metis web`) com as duas MÊTIS abertas.
+
+        A ponte (browser_bridge) segue mandando o pedido a todas as janelas; cada app pergunta aqui
+        antes de agir e só o dono age. O outro recusa na hora, e a recusa não ganha de quem age.
+        A regra: a nativa atende quando o ajuste `navegador_app` é "nativa" e ela está aberta;
+        senão, a atual. Assim, fechar a nativa devolve o navegador dos agentes à atual sozinho."""
+        wanted = str(manager.prefs.get().get("navegador_app") or "atual")
+        alive = native_alive()
+        return {"dono": "nativa" if wanted == "nativa" and alive else "atual", "ajuste": wanted, "nativa_aberta": alive}
+
     @app.post("/navegador/historico", dependencies=[Depends(require_token)], status_code=204)
     def browser_visit(body: HistoryVisit) -> None:
         browser_history.visit(body.url, body.titulo)

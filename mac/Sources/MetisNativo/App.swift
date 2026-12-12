@@ -9,7 +9,8 @@ import SwiftUI
 /// `--mudar-tamanho 900x560` (muda o tamanho 3 s depois de abrir, como quem arrasta a borda),
 /// `--capa <arquivo.json>` (mostra a capa da atualização com esse estado, para conferir a tela),
 /// `--sem-abertura` (não dispara o gatilho `abertura` da versão pronta; com `--foto`, também não),
-/// `--acao reiniciar|perfil:<id>` (depois de ligar, reinicia o núcleo ou troca de perfil, sem confirmar).
+/// `--acao reiniciar|perfil:<id>` (depois de ligar, reinicia o núcleo ou troca de perfil, sem confirmar),
+/// `--web <endereço>` (abre o painel do navegador com uma aba nesse endereço; `--design` liga o modo de design nela).
 struct Pedido {
     var tela = "inicio"
     var projeto: String?
@@ -26,6 +27,10 @@ struct Pedido {
     var altura: CGFloat = 820
     var mudarPara: CGSize?
     var buscar: String?
+    /// F2: abre o painel do navegador com uma aba nesse endereço (`--web <url>`).
+    var web: String?
+    /// Com `--web`, liga o modo de design na aba (`--design`).
+    var design = false
 
     static func daLinhaDeComando(_ argumentos: [String] = CommandLine.arguments) -> Pedido {
         var pedido = Pedido()
@@ -43,6 +48,8 @@ struct Pedido {
                 let partes = (proximo() ?? "").split(separator: "x").compactMap { Double($0) }
                 if partes.count == 2 { pedido.largura = partes[0]; pedido.altura = partes[1] }
             case "--buscar": pedido.buscar = proximo()
+            case "--web": pedido.web = proximo()
+            case "--design": pedido.design = true
             case "--projeto": pedido.projeto = proximo()
             case "--capa": pedido.capa = proximo()
             case "--sem-abertura": pedido.semAbertura = true

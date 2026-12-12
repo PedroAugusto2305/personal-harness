@@ -28,6 +28,7 @@ struct Menus: Commands {
             Button(estado.barraRecolhida ? "Abrir a barra lateral" : "Recolher a barra lateral") { estado.barraRecolhida.toggle() }
                 .keyboardShortcut("s", modifiers: [.command, .control])
         }
+        NavegadorMenu(estado: estado)
         CommandMenu("Núcleo") {
             Text(estado.conexao == .noAr ? "Núcleo v\(estado.versaoNucleo ?? "?") no ar" : estado.conexao.rotulo)
             Button("Reiniciar o núcleo") { estado.reiniciarNucleo() }

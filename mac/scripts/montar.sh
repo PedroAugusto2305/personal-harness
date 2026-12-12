@@ -36,6 +36,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/MetisNativo"
 cp -R "$AQUI/Recursos/Fontes" "$APP/Contents/Resources/Fontes"
 cp "$AQUI/Recursos/MetisNativa.icns" "$APP/Contents/Resources/MetisNativa.icns"
+# F2: o script das páginas do navegador embutido é o mesmo da casca Tauri (um arquivo só nos dois apps).
+cp "$AQUI/../app/src-tauri/src/browser.js" "$APP/Contents/Resources/navegador.js"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

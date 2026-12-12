@@ -30,7 +30,7 @@ struct Raiz: View {
             BarraLateralView(estado: estado)
             ZStack {
                 estado.tema.cor("side")
-                detalhe
+                ComNavegador(estado: estado) { detalhe }
             }
         }
         .ignoresSafeArea()

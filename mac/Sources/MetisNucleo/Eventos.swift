@@ -27,6 +27,12 @@ public enum Evento: Sendable, Equatable {
     case aprovacao(id: String, aviso: TextoDoAviso?)
     case perfis
     case temas
+    /// F2: um agente pede o navegador pela central (`browser.command`).
+    case navegadorComando(ComandoNavegador)
+    /// F2: o `metis web <endereço>` de um terminal (`open-web`).
+    case abrirWeb(url: String, cwd: String?)
+    /// F2: os perfis do navegador mudaram (`navegador.perfis`).
+    case navegadorPerfis
     case outro(String)
 
     private struct Envelope: Decodable { var type: String }
@@ -98,6 +104,13 @@ public enum Evento: Sendable, Equatable {
             return .perfis
         case "temas-app":
             return .temas
+        case "browser.command":
+            return ler(ComandoNavegador.self).map { .navegadorComando($0) }
+        case "open-web":
+            struct E: Decodable { var url: String?; var cwd: String? }
+            return ler(E.self).map { .abrirWeb(url: $0.url ?? "", cwd: $0.cwd) }
+        case "navegador.perfis":
+            return .navegadorPerfis
         default:
             return .outro(tipo)
         }

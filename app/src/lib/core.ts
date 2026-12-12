@@ -1673,6 +1673,11 @@ export class CoreClient {
     return this.request("DELETE", `/navegador/perfis/${encodeURIComponent(id)}`);
   }
 
+  /** F2: qual MÊTIS atende os comandos navegador_* dos agentes (a atual ou a nativa). */
+  browserOwner(): Promise<{ dono: "atual" | "nativa"; ajuste: "atual" | "nativa"; nativa_aberta: boolean }> {
+    return this.request("GET", "/navegador/dono");
+  }
+
   cookieSources(): Promise<{ fontes: CookieSource[] }> {
     return this.request("GET", "/navegador/importar");
   }

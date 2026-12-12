@@ -190,6 +190,8 @@ public struct Ajustes: Codable, Sendable, Equatable {
     public var avisos: Avisos?
     public var tema: String?
     public var atualizar_ocioso_min: Int?
+    /// F2: quem atende o navegador dos agentes (`atual` ou `nativa`).
+    public var navegador_app: String?
 }
 
 /// Um tema feito por prompt ou importado (`GET /temas-app`).
