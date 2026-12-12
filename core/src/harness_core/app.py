@@ -89,7 +89,7 @@ from .routines import DAYS, Routine, RoutineError, RoutineStore, decide, next_sl
 from .routines import PREFIX as ROUTINE_PREFIX, RoutineFlows
 from .guardiao_cliente import GuardiaoCliente, GuardiaoIndisponivel, PtyRemota
 from .sessions import CommandError as LaunchError
-from .sessions import ExecutableNotFound, SessionManager, UnknownKind
+from .sessions import CLIENTES, ExecutableNotFound, SessionManager, UnknownKind
 from .statusline import render_statusline
 from .voice import AudioFormatError, Transcriber
 
@@ -5565,7 +5565,9 @@ def create_app(
     # --- WebSockets --------------------------------------------------------
 
     @app.websocket("/sessions/{session_id}/pty")
-    async def pty_socket(websocket: WebSocket, session_id: str, token: str | None = None) -> None:
+    async def pty_socket(
+        websocket: WebSocket, session_id: str, token: str | None = None, cliente: str = "janela", tomar: bool = False
+    ) -> None:
         if not valid(token):
             await websocket.close(code=4401)
             return
@@ -5574,6 +5576,24 @@ def create_app(
             await websocket.close(code=4404)
             return
         await websocket.accept()
+        viewer = id(websocket)
+        # F2: a sessão fica aberta num app só (a MÊTIS atual, "janela", ou a nativa). Quem chega
+        # sem `tomar` e encontra a sessão no outro app ouve {"type":"ocupada"} e fecha com 4409;
+        # com `tomar`, o outro ouve {"type":"levada"} e fecha com 4409 (nenhum dos dois religa
+        # sozinho: esperam o evento `session.dono` dizer que a sessão ficou livre).
+        cliente = cliente if cliente in CLIENTES else "janela"
+        levada: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+
+        def expulsar(para: str) -> None:
+            if not levada.done():
+                levada.set_result(para)
+
+        dono = manager.entrar(session.id, viewer, cliente, tomar, expulsar)
+        if dono is not None:
+            with suppress(RuntimeError, WebSocketDisconnect):
+                await websocket.send_text(json.dumps({"type": "ocupada", "dono": dono}))
+                await websocket.close(code=4409)
+            return
         backlog, queue = session.pty.subscribe()
 
         async def pump_out() -> None:
@@ -5586,7 +5606,10 @@ def create_app(
                     return
                 await websocket.send_bytes(chunk)
 
-        viewer = id(websocket)
+        async def kicked() -> None:
+            para = await levada
+            await websocket.send_text(json.dumps({"type": "levada", "para": para}))
+            await websocket.close(code=4409)
 
         async def pump_in() -> None:
             while True:
@@ -5612,7 +5635,7 @@ def create_app(
                 except (ValueError, TypeError, KeyError, AttributeError):
                     continue
 
-        tasks = [asyncio.create_task(pump_out()), asyncio.create_task(pump_in())]
+        tasks = [asyncio.create_task(pump_out()), asyncio.create_task(pump_in()), asyncio.create_task(kicked())]
         try:
             done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in pending:
@@ -5623,6 +5646,7 @@ def create_app(
         finally:
             session.pty.unsubscribe(queue)
             manager.note_menu(session.id, viewer, None)
+            manager.sair(session.id, viewer)
             with suppress(RuntimeError, WebSocketDisconnect):  # o cliente já fechou: nada a fechar
                 await websocket.close()
 

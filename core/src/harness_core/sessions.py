@@ -93,6 +93,14 @@ DELIVER_AFTER_MENU = 15.0
 #: A5: depois de religar ao guardião, as mensagens esperam este tempo pela janela religar e dizer
 #: se há um menu na tela do agente (ela manda o menu de novo ao religar o terminal).
 REATTACH_MENU_WAIT = 4.0
+#: F2 (MÊTIS nativa): os apps que abrem o terminal de uma sessão. Cada sessão fica aberta num só
+#: por vez (o `dono`): dois apps na mesma sessão brigariam pelo tamanho do PTY.
+CLIENTES = ("janela", "nativa")
+#: Quanto o dono segura a sessão depois de o último terminal dele se desligar: uma queda curta da
+#: ligação (o Mac acordando) não passa a sessão para o outro app.
+DONO_FOLGA = 3.0
+#: Depois de o núcleo reiniciar (A5), quanto o dono guardado espera o app dele religar.
+DONO_RELIGAR = 20.0
 #: Pausa entre a colagem e o Enter (as CLIs fecham a colagem antes de aceitar o Enter); cresce um
 #: pouco com o tamanho, depois de a colagem inteira já ter saído para o terminal.
 ENTER_GAP = 0.15
@@ -222,6 +230,13 @@ class Session:
     #: seguinte entregar o que este não chegou a entregar) e o token da central de MCP da sessão.
     fila: list[dict] = field(default_factory=list)
     mcp_token: str | None = None
+    #: F2: o app em que o terminal está aberto agora ("janela" ou "nativa"; None: em nenhum), os
+    #: terminais ligados (conexão → app) com o que fecha cada um, e até quando o dono segura a
+    #: sessão sem nenhum terminal ligado.
+    dono: str | None = None
+    vistas: dict[int, str] = field(default_factory=dict)
+    expulsar: dict[int, Callable[[str], None]] = field(default_factory=dict)
+    dono_ate: float = 0.0
 
     @property
     def menu_aberto(self) -> bool:
@@ -248,6 +263,7 @@ class Session:
             "modelo": self.modelo,
             "esforco": self.esforco,
             "reaberta": self.reaberta,
+            "dono": self.dono,
         }
 
 
@@ -516,7 +532,7 @@ class SessionManager:
     #: O que vai na `meta` de cada sessão (o resto vem do próprio terminal: pasta, tamanho, pid).
     META_FIELDS = ("kind", "title", "created_at", "account", "tag", "agent", "status", "statusline", "exit_code",
                    "atencao", "status_desde", "conversa", "modelo", "esforco", "permissao", "pronta", "reaberta",
-                   "mcp_token")  # fmt: skip
+                   "mcp_token", "dono")  # fmt: skip
 
     def meta(self, session: Session) -> dict:
         return {name: getattr(session, name) for name in self.META_FIELDS}
@@ -555,6 +571,11 @@ class SessionManager:
             session.status_desde = float(meta.get("status_desde") or session.created_at)
             session.pronta = bool(meta.get("pronta"))
             session.hibernando = pty.paused
+            # F2: o app que tinha o terminal aberto segura a sessão até religar (ou desistir).
+            if meta.get("dono") in CLIENTES:
+                session.dono = meta["dono"]
+                session.dono_ate = time.monotonic() + DONO_RELIGAR
+                self._conferir_dono_depois(session_id, DONO_RELIGAR)
             # O menu que a janela via morreu com o núcleo anterior: até ela religar e contar de novo,
             # a entrega segura como se um menu tivesse acabado de mudar.
             session.menu_mudou = time.monotonic() + REATTACH_MENU_WAIT
@@ -733,6 +754,68 @@ class SessionManager:
         elif session.menus.get(viewer) != open_:
             session.menus[viewer] = open_
             session.menu_mudou = time.monotonic()
+
+    # --- F2: um app por sessão ---------------------------------------------------------------
+
+    def entrar(self, session_id: str, viewer: int, cliente: str, tomar: bool, expulsar: Callable[[str], None]) -> str | None:
+        """Um terminal de `cliente` quer se ligar à sessão. Devolve None se pode, ou o app que está
+        com ela. Com `tomar` (o Pedro abriu a sessão neste app), os terminais do outro app são
+        fechados (eles mostram "aberta na outra MÊTIS") e a sessão passa para este."""
+        session = self.sessions.get(session_id)
+        if session is None:
+            return None
+        outros = [v for v, c in session.vistas.items() if c != cliente]
+        segura = session.dono not in (None, cliente) and (outros or time.monotonic() < session.dono_ate)
+        if segura and not tomar:
+            return session.dono
+        for v in outros:
+            session.vistas.pop(v, None)
+            session.menus.pop(v, None)
+            fechar = session.expulsar.pop(v, None)
+            if fechar is not None:
+                try:
+                    fechar(cliente)
+                except Exception:  # noqa: BLE001 - a conexão do outro já pode ter caído
+                    pass
+        session.vistas[viewer] = cliente
+        session.expulsar[viewer] = expulsar
+        session.dono_ate = 0.0
+        self._mudar_dono(session, cliente)
+        return None
+
+    def sair(self, session_id: str, viewer: int) -> None:
+        """O terminal se desligou. Sem nenhum outro do dono, a sessão fica com ele por `DONO_FOLGA` e
+        depois fica livre (o outro app religa sozinho ao ver o evento)."""
+        session = self.sessions.get(session_id)
+        if session is None:
+            return
+        session.vistas.pop(viewer, None)
+        session.expulsar.pop(viewer, None)
+        if session.dono is not None and session.dono not in session.vistas.values():
+            session.dono_ate = time.monotonic() + DONO_FOLGA
+            self._conferir_dono_depois(session_id, DONO_FOLGA)
+
+    def _conferir_dono_depois(self, session_id: str, segundos: float) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return  # sem laço (adoção fora dele): a folga vence sozinha no próximo `entrar`
+        loop.call_later(segundos + 0.05, self._conferir_dono, session_id)
+
+    def _conferir_dono(self, session_id: str) -> None:
+        session = self.sessions.get(session_id)
+        if session is None or session.dono is None or session.dono in session.vistas.values():
+            return
+        if time.monotonic() < session.dono_ate:
+            return
+        self._mudar_dono(session, None)
+
+    def _mudar_dono(self, session: Session, dono: str | None) -> None:
+        if session.dono == dono:
+            return
+        session.dono = dono
+        self._sync(session)
+        self.events.publish({"type": "session.dono", "id": session.id, "dono": dono})
 
     def tail_lines(self, session_id: str, count: int = 8) -> list[str]:
         """O fim do terminal sem cores nem comandos de tela (aproximado: a TUI redesenha a tela)."""

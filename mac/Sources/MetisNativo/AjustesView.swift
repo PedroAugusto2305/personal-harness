@@ -139,6 +139,7 @@ struct AparenciaAjustes: View {
             }
             Text("As fontes são as da casa: Geist na interface, Geist Mono nos números e Bricolage Grotesque nos títulos.")
                 .font(.metis(12)).foregroundStyle(tema.cor("fnt")).padding(.top, 16)
+            TemaDoTerminalAjustes(estado: estado).padding(.top, 28)
         }
     }
 
@@ -233,5 +234,107 @@ struct SobreAjustes: View {
         guard let nova = info.nova else { return "Nenhuma: você está na última." }
         if info.preparando == true { return "\(nova) sendo preparada em segundo plano" }
         return "\(nova) pronta · entra sozinha quando ninguém estiver trabalhando"
+    }
+}
+
+/// O tema do terminal, por cima das cores do tema da MÊTIS: os temas do Ghostty (os que vêm com a
+/// MÊTIS, o do seu config e os instalados). Mora no núcleo (`tema_terminal`): vale para os dois apps.
+struct TemaDoTerminalAjustes: View {
+    @Bindable var estado: EstadoApp
+    @Environment(\.tema) private var tema
+    @State private var info: InfoGhostty?
+    @State private var busca = ""
+    @State private var erro: String?
+    @State private var gravando = false
+
+    var body: some View {
+        let atual = estado.ajustes?.tema_terminal?.nome
+        let t = estado.terminais!
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Terminal").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx"))
+            Text("O tema do terminal vale para os terminais das duas MÊTIS. Sem tema próprio, o terminal usa as cores do tema da MÊTIS.")
+                .font(.metis(12.5)).foregroundStyle(tema.cor("mut"))
+            HStack(spacing: 10) {
+                Text("Letra").font(.metis(12.5)).foregroundStyle(tema.cor("tx"))
+                Stepper(value: Binding(get: { Double(t.aparencia.tamanho) }, set: { t.mudarLetra(CGFloat($0)) }), in: 9...24, step: 1) {
+                    Text("\(Int(t.aparencia.tamanho)) pt").font(.metisMono(12)).foregroundStyle(tema.cor("mut"))
+                }
+                Text("⌘+ e ⌘- também mudam (só neste app)").font(.metis(11.5)).foregroundStyle(tema.cor("fnt"))
+            }
+            HStack(spacing: 8) {
+                Button("Cores do tema da MÊTIS") { gravar(nil) }
+                    .buttonStyle(BotaoMetis(papel: atual == nil ? .primario : .normal))
+                    .disabled(gravando || estado.nucleo == nil)
+                TextField("Buscar entre os temas do Ghostty", text: $busca)
+                    .textFieldStyle(.plain).font(.metis(12.5))
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(tema.cor("bg"), in: RoundedRectangle(cornerRadius: 8))
+                    .frame(maxWidth: 320)
+                if gravando { ProgressView().controlSize(.small) }
+            }
+            if let atual { Text("Em uso: \(atual)").font(.metis(12)).foregroundStyle(tema.cor("acc")) }
+            if let config = info?.config {
+                Text("Config do Ghostty: \(Formato.caminhoCurto(config.arquivo))" + (config.tema.map { " · tema \($0)" } ?? ""))
+                    .font(.metisMono(11)).foregroundStyle(tema.cor("fnt"))
+            }
+            if let erro { Text(erro).font(.metis(12)).foregroundStyle(tema.cor("err")) }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(filtrados) { item in
+                        Button { gravar(item.nome) } label: {
+                            HStack {
+                                Text(item.nome).font(.metis(12.5)).foregroundStyle(tema.cor("tx"))
+                                Spacer()
+                                Text(rotulo(item.origem)).font(.metis(11)).foregroundStyle(tema.cor("fnt"))
+                                if atual == item.nome { Image(systemName: "checkmark").foregroundStyle(tema.cor("acc")) }
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(atual == item.nome ? tema.cor("elev") : .clear, in: RoundedRectangle(cornerRadius: 6))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(gravando)
+                    }
+                }
+            }
+            .frame(height: 260)
+            .background(tema.cor("bg").opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        }
+        .task(id: estado.nucleo == nil) {
+            guard let nucleo = estado.nucleo, info == nil else { return }
+            do { info = try await nucleo.ghostty() } catch { erro = "Não deu para ler os temas do Ghostty: \(error.localizedDescription)" }
+        }
+    }
+
+    private var filtrados: [InfoGhostty.Item] {
+        let lista = info?.temas ?? []
+        let b = busca.trimmingCharacters(in: .whitespaces).lowercased()
+        return b.isEmpty ? lista : lista.filter { $0.nome.lowercased().contains(b) }
+    }
+
+    private func rotulo(_ origem: String) -> String {
+        switch origem {
+        case "metis": "da MÊTIS"
+        case "usuario": "do seu config"
+        case "app": "do Ghostty"
+        default: origem
+        }
+    }
+
+    private func gravar(_ nome: String?) {
+        guard let nucleo = estado.nucleo else { return }
+        gravando = true
+        erro = nil
+        Task {
+            defer { gravando = false }
+            do {
+                var escolhido: TemaDoTerminal?
+                if let nome { escolhido = try await nucleo.temaDoGhostty(nome) }
+                try await nucleo.gravarTemaDoTerminal(escolhido)
+                await estado.lerAjustes()
+            } catch {
+                erro = "Não deu para trocar o tema do terminal: \(error.localizedDescription)"
+            }
+        }
     }
 }

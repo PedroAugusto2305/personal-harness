@@ -359,6 +359,29 @@ export default function App() {
     }
     sync.theme = theme;
   }, [theme, coreTheme, harness.client]);
+  // F2 (MÊTIS nativa): o tema do terminal também mora no núcleo (o ajuste `tema_terminal`), do mesmo
+  // jeito que o tema da janela: trocado do outro lado, esta janela segue; trocado aqui, o núcleo fica sabendo.
+  const coreTermTheme = harness.prefs?.tema_terminal;
+  const termThemeSync = useRef<{ core?: string; mine?: string }>({});
+  useEffect(() => {
+    if (!harness.client || coreTermTheme === undefined) return; // núcleo de antes da F2: só a tela
+    const sync = termThemeSync.current;
+    const core = JSON.stringify(coreTermTheme ?? null);
+    const mine = JSON.stringify(termTheme ?? null);
+    if (core !== sync.core) {
+      sync.core = core;
+      if (sync.mine !== undefined || coreTermTheme) {
+        sync.mine = core;
+        if (core !== mine) setTermTheme(coreTermTheme ?? null);
+        return;
+      }
+    }
+    if (mine !== sync.mine && mine !== core) {
+      sync.core = mine;
+      void harness.client.savePrefs({ tema_terminal: termTheme ?? null }).catch(() => undefined);
+    }
+    sync.mine = mine;
+  }, [termTheme, coreTermTheme, harness.client]);
   useEffect(() => {
     applyAppearance(appearance, inTauri());
     saveAppearance(appearance);

@@ -28,6 +28,42 @@ struct Menus: Commands {
             Button(estado.barraRecolhida ? "Abrir a barra lateral" : "Recolher a barra lateral") { estado.barraRecolhida.toggle() }
                 .keyboardShortcut("s", modifiers: [.command, .control])
         }
+        CommandMenu("Terminais") {
+            let t = estado.terminais!
+            let aqui = estado.tela == .terminais && estado.nucleo != nil
+            Button("Terminais") { estado.tela = .terminais }.keyboardShortcut("t", modifiers: .command)
+            Button(t.flutuanteAberto ? "Esconder o terminal flutuante" : "Terminal flutuante") { t.alternarFlutuante() }
+                .keyboardShortcut("`", modifiers: .control)
+                .disabled(estado.nucleo == nil)
+            Divider()
+            Button("Salto rápido: abas e ações") { t.paleta = t.paleta == .tudo ? nil : .tudo }.keyboardShortcut("k", modifiers: .command).disabled(!aqui)
+            Button("Pular para: recentes, worktrees e telas") {
+                estado.tela = .terminais
+                t.paleta = t.paleta == .pular ? nil : .pular
+            }
+            .keyboardShortcut("j", modifiers: .command).disabled(estado.nucleo == nil)
+            Button("Retomar uma conversa…") { estado.tela = .terminais; t.historicoAberto = true }.disabled(estado.nucleo == nil)
+            Divider()
+            Button("Novo Claude aqui") { t.criar("claude") }.disabled(!aqui)
+            Button("Novo Codex aqui") { t.criar("codex") }.disabled(!aqui)
+            Button("Novo terminal aqui") { t.criar("shell") }.disabled(!aqui)
+            Divider()
+            Button("Buscar no terminal") { if let id = t.focada { t.hospedes[id]?.buscar() } }
+                .keyboardShortcut("f", modifiers: .command).disabled(!aqui || t.focada == nil)
+            Divider()
+            Button("Dividir à direita") { t.dividir(.direita) }.keyboardShortcut("d", modifiers: .command).disabled(!aqui)
+            Button("Dividir para baixo") { t.dividir(.baixo) }.keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!aqui)
+            Button("Tirar o painel da divisão") { t.tirarPainel() }.keyboardShortcut("w", modifiers: [.command, .shift]).disabled(!aqui)
+            Button("Juntar tudo num painel") { t.juntarTudo() }.disabled(!aqui)
+            Divider()
+            Button("Painel à esquerda") { t.moverFoco(.esquerda) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(!aqui)
+            Button("Painel à direita") { t.moverFoco(.direita) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(!aqui)
+            Button("Painel de cima") { t.moverFoco(.cima) }.keyboardShortcut(.upArrow, modifiers: [.command, .option]).disabled(!aqui)
+            Button("Painel de baixo") { t.moverFoco(.baixo) }.keyboardShortcut(.downArrow, modifiers: [.command, .option]).disabled(!aqui)
+            Divider()
+            Button("Letra maior") { t.mudarLetra(t.aparencia.tamanho + 1) }.keyboardShortcut("+", modifiers: .command)
+            Button("Letra menor") { t.mudarLetra(t.aparencia.tamanho - 1) }.keyboardShortcut("-", modifiers: .command)
+        }
         CommandMenu("Núcleo") {
             Text(estado.conexao == .noAr ? "Núcleo v\(estado.versaoNucleo ?? "?") no ar" : estado.conexao.rotulo)
             Button("Reiniciar o núcleo") { estado.reiniciarNucleo() }

@@ -66,6 +66,7 @@ public struct LimitesDaConta: Codable, Sendable, Equatable {
 /// Contas de uma CLI (`Accounts[provider]`): a em uso e a lista (a base só usa a em uso).
 public struct ContasDaCLI: Codable, Sendable, Equatable {
     public var active: String
+    public var accounts: [ContaDaCLI]?
 }
 
 /// Um perfil no registro (`MetisProfile`).
@@ -190,6 +191,10 @@ public struct Ajustes: Codable, Sendable, Equatable {
     public var avisos: Avisos?
     public var tema: String?
     public var atualizar_ocioso_min: Int?
+    /// F2: o tema do terminal (o do Ghostty), o mesmo da MÊTIS atual; nil: as cores do tema da janela.
+    public var tema_terminal: TemaDoTerminal?
+    /// Minutos parado até o agente hibernar (0: nunca).
+    public var hibernar_min: Int?
 }
 
 /// Um tema feito por prompt ou importado (`GET /temas-app`).
@@ -205,6 +210,13 @@ public struct TextoDoAviso: Codable, Sendable, Equatable {
     public var titulo: String
     public var subtitulo: String?
     public var texto: String?
+}
+
+/// Contas de uma CLI com a lista (`Accounts[provider]`): para retomar a conversa na conta dela.
+public struct ContaDaCLI: Codable, Sendable, Equatable, Identifiable {
+    public var id: String
+    public var name: String
+    public var dir: String?
 }
 
 /// Uma aprovação pendente (`Approval`): só o que o aviso usa.

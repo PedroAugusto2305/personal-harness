@@ -4,6 +4,18 @@ O app novo da MÊTIS, que nasce ao lado da MÊTIS atual (Tauri + React) e fala c
 
 Hoje (F1) é a **base**: janela com moldura e menus nativos, a barra lateral (as telas, a Equipe com as sprites, os Projetos com as cores da barra, o uso dos planos, o perfil e a versão), o Início com os terminais vivos, o terminal **SwiftTerm** da F0, os Ajustes (Núcleo e perfis, Aparência, Este app, Recursos, Sobre) e a tela de carregamento da troca de versão. As telas de uso que ainda não vieram mostram de que fase são e abrem a MÊTIS atual.
 
+Na F2 (tarefa 22e36179) chegou a tela de **Terminais** (⌘T), descrita abaixo.
+
+## Terminais (F2)
+
+- **Tela** (`TerminaisTela.swift`, estado em `TerminaisEstado.swift`): à esquerda os projetos como cartões de worktree (mudanças ●, commits para subir ↑ e para puxar ↓, as sessões dentro, Claude, Codex e Terminal na worktree escolhida, filtro por texto e os chips Esperando, Trabalhando e Mudanças, "Fora dos projetos"); à direita a barra de abas (as da worktree primeiro, as outras apagadas depois) e os painéis da divisão. Arrastar uma aba para um painel a põe nele ou divide para o lado em que caiu.
+- **Divisão** (`MetisNucleo/Divisao.swift`): a mesma árvore do `app/src/lib/layout.ts`, com o mesmo JSON (`{root, focus}`), uma por worktree, guardada em `UserDefaults` (`terminais.divisoes`). ⌘D e ⌘⇧D dividem, ⌘⇧W tira o painel, ⌘⌥setas movem o foco, dois cliques na divisória voltam ao meio.
+- **Atalhos** (menu Terminais): ⌘K salto rápido (abas e ações), ⌘J pular para (recentes, worktrees e telas), ⌃\` terminal flutuante, ⌘F busca no terminal, ⌘+ e ⌘- letra. Na tela de Terminais, ⌘1 a ⌘9 vão para as abas (como na MÊTIS atual); fora dela, para as telas.
+- **Retomar uma conversa** (o relógio da coluna, ou ⌘K): as conversas do Claude e do Codex no disco (`GET /historico`), com "só aqui"; abre com `--resume` na pasta e na conta delas.
+- **Terminal** (`TerminalPTY.swift`): um `HospedeDoTerminal` por sessão aberta guarda a view do SwiftTerm e o WebSocket, então trocar de aba ou de divisão não refaz a ligação. Segura o backlog até a view ter tamanho (lição da F0), limpa a tela e recebe o histórico de novo ao religar (com espera crescente até 5 s), cola por `paste`, abre links http(s), aceita arquivo arrastado (vira o caminho citado). **Metal ligado por padrão** (`METIS_METAL=0` desliga). Hibernado acorda ao focar. Até 12 terminais fora da tela ficam ligados; acima disso, os menos usados soltam a ligação.
+- **Uma sessão num app só:** a nativa abre o WebSocket com `?cliente=nativa&tomar=1` quando mostra a sessão; a MÊTIS atual recebe `{"type":"levada"}` e mostra o véu "Aberto na MÊTIS nativa" com **Trazer para cá**. Quem chega sem `tomar` com o outro app dono recebe `{"type":"ocupada","dono":…}`; ninguém religa sozinho depois do fechamento 4409, e sim quando o evento `session.dono` diz que o outro largou (3 s depois da última vista dele; 20 s depois de reiniciar o núcleo). A nativa larga ao fechar a sessão, no **Devolver à MÊTIS atual** do menu da sessão, ao sair ou quando solta a ligação pelo limite de 12.
+- **Tema do terminal:** Ajustes → Aparência → Terminal escolhe um tema do Ghostty (os da MÊTIS, o do seu config e os instalados) ou as cores do tema da MÊTIS; mora no núcleo (`tema_terminal`) e vale para os dois apps. Fonte Geist Mono.
+
 ## Como a base fala com o núcleo (F1)
 
 - **Achar e subir:** lê o perfil ativo (`~/.harness/perfis.json`, ou `HARNESS_HOME`, que trava o perfil), procura o núcleo no ar (`runtime.json`, pid vivo, `GET /sessions` 200) e, sem ele, sobe `uv run --project <core> harness-core` com porta, token e perfil, em grupo de processos próprio e com o registro em `<pasta>/nucleo.log`, como a casca Tauri. O núcleo vem, nessa ordem, de `HARNESS_CORE_DIR`, da cópia instalada (`~/.harness/versoes/<versao-instalada>/core`), da pasta gravada no `Info.plist` ao montar (`MetisNucleoPasta`) ou do repositório (rodando pelo `swift run`). Aberto pelo Finder, adota o PATH do shell de login antes.
@@ -51,8 +63,8 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 
 | Opção | Efeito |
 |---|---|
-| `--tela <tela>` | Abre direto nela: `inicio`, `projetos`, `kanban`, `agentes` (e as outras da barra), `nucleo`, `aparencia`, `app`, `recursos` (ou `sistema`), `sobre`, `terminal`, `projeto` |
-| `--sessao <id>` / `--projeto <id>` | Com `--tela terminal` ou `--tela projeto`, qual abrir |
+| `--tela <tela>` | Abre direto nela: `inicio`, `projetos`, `kanban`, `agentes` (e as outras da barra), `nucleo`, `aparencia`, `app`, `recursos` (ou `sistema`), `sobre`, `terminal`, `projeto` (as duas últimas abrem a tela de Terminais) |
+| `--sessao <id>` / `--projeto <id>` | Com `--tela terminal` ou `--tela projeto`, qual sessão ou projeto mostrar nos Terminais. **Abrir uma sessão do núcleo em uso a tira da MÊTIS atual** (regra do dono): para conferir tela, use um núcleo isolado |
 | `--capa <arquivo.json>` | Mostra a tela da troca de versão com esse estado (o JSON do `aplicar.json`) |
 | `--acao reiniciar` / `--acao perfil:<id>` | Depois de ligar, reinicia o núcleo ou troca de perfil, sem confirmar. **Age no núcleo em que ligou** |
 | `--sem-abertura` | Não dispara o gatilho da abertura (com `--foto`, também não) |
@@ -61,10 +73,12 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `--foto <arquivo.png> [--espera 4]` | Tira a foto da própria janela depois de N segundos e fecha. **Não precisa da permissão de Gravação de Tela** (o app captura as próprias janelas) |
 | `--tamanho 1280x820` | Tamanho da janela |
 | `--reproduzir <arquivo.bin>` | Passa um fluxo gravado pelo terminal com janela e mede tempo, engasgo e CPU (critério 2) |
-| `METIS_METAL=1` | Desenho do terminal por Metal (mais rápido; recomendado para a F2) |
+| `METIS_METAL=0` | Desenho do terminal sem Metal (o padrão, desde a F2, é com Metal) |
 | `METIS_DEPURAR=1` | Registra os bytes que chegam do PTY e as janelas na hora da foto |
 
 Exemplo: `"build/MÊTIS nativa.app/Contents/MacOS/MetisNativo" --tela sistema --foto /tmp/recursos.png`
+
+A foto só sai com a tela do Mac acesa e destravada: com ela apagada ou travada, o app não ganha janela e diz "sem janela para fotografar".
 
 ## Provas do terminal (`prova/`)
 
@@ -93,4 +107,4 @@ python3 prova/medir.py --nome swift -- "build/MÊTIS nativa.app/Contents/MacOS/M
 
 ## O que ainda não existe (fica para a F2 em diante)
 
-Barra de entrada, véu da caixa do Claude, detecção de menu (que segura a mensagem da barra), abas e divisão, navegador embutido (F2); Início e Entrada completos, Kanban, Projetos, Conectores, os outros Ajustes (F3); Agentes, Estudo, Brain, Quadros e Automações (F4). Na base, ficam para depois: criar, renomear e apagar perfis, o sino, o Voltar para a versão anterior e o tempo do Entrar sozinha (seguem na MÊTIS atual). Lista completa nas fases do plano e na tabela 9.1.
+Barra de entrada, véu da caixa do Claude, detecção de menu (que segura a mensagem da barra), barra de status, conversa como ilha web, navegador embutido (F2); Início e Entrada completos, Kanban, Projetos, Conectores, os outros Ajustes (F3); Agentes, Estudo, Brain, Quadros e Automações (F4). Na base, ficam para depois: criar, renomear e apagar perfis, o sino, o Voltar para a versão anterior e o tempo do Entrar sozinha (seguem na MÊTIS atual). Lista completa nas fases do plano e na tabela 9.1.

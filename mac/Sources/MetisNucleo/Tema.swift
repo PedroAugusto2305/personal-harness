@@ -101,6 +101,22 @@ public enum Formato {
         return texto.replacingOccurrences(of: ".", with: ",")
     }
 
+    /// `ago` do format.ts: "agora", "há 5 min", "há 3 h", "ontem", "há 4 dias", "12/11" (segundos desde 1970).
+    public static func ha(_ segundos: Double, agora: Date = Date()) -> String {
+        let minutos = Int((agora.timeIntervalSince1970 - segundos) / 60)
+        if minutos < 1 { return "agora" }
+        if minutos < 60 { return "há \(minutos) min" }
+        let horas = minutos / 60
+        if horas < 24 { return "há \(horas) h" }
+        let dias = horas / 24
+        if dias == 1 { return "ontem" }
+        if dias < 7 { return "há \(dias) dias" }
+        let data = Date(timeIntervalSince1970: segundos)
+        let cal = Calendar.current
+        let dm = String(format: "%02d/%02d", cal.component(.day, from: data), cal.component(.month, from: data))
+        return cal.component(.year, from: data) == cal.component(.year, from: agora) ? dm : "\(dm)/\(cal.component(.year, from: data))"
+    }
+
     public static func caminhoCurto(_ caminho: String) -> String {
         let casa = FileManager.default.homeDirectoryForCurrentUser.path
         return caminho.hasPrefix(casa) ? "~" + caminho.dropFirst(casa.count) : caminho

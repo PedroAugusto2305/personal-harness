@@ -50,6 +50,8 @@ export interface Session {
   /** A2: voltou depois de o núcleo reiniciar ("conversa", "nova", "shell") ou voltou sem o turno
    *  que estava no meio ("interrompida"); null quando nasceu neste núcleo. */
   reaberta?: "conversa" | "nova" | "shell" | "interrompida" | null;
+  /** F2: o app em que o terminal está aberto agora ("janela" é este; "nativa" é a MÊTIS nativa). */
+  dono?: "janela" | "nativa" | null;
 }
 
 /** v1.7.0: o tipo de um anexo, pela extensão (o núcleo e a barra usam os mesmos nomes). */
@@ -315,6 +317,7 @@ export type CoreEvent =
   | { type: "prefs"; prefs: Prefs }
   | { type: "comandos" }
   | { type: "session.hibernate"; id: string; hibernando: boolean }
+  | { type: "session.dono"; id: string; dono: "janela" | "nativa" | null }
   | { type: "atualizacao"; nova: string; versao: string }
   | { type: "preparo"; preparo: Preparo }
   | { type: "lancamento"; lancamento: Lancamento }
@@ -1331,6 +1334,8 @@ export interface Prefs {
   projetos_agentes?: Partial<Record<ProjetoPapel, string>>;
   /** F1: o tema escolhido, para a MÊTIS nativa mostrar o mesmo ("" = ainda não gravado). */
   tema?: string;
+  /** F2: o tema do terminal (o do Ghostty), também para a MÊTIS nativa; null = as cores do tema da janela. */
+  tema_terminal?: TerminalTheme | null;
 }
 
 export interface HistoryItem {

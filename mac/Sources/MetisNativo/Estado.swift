@@ -6,6 +6,9 @@ import SwiftUI
 enum Tela: Hashable {
     case inicio, projetos, kanban, quadros, artefatos, brain, agentes, estudo, automacoes, conectores
     case ajustes(SecaoAjustes)
+    /// F2: a tela de Terminais (cartões de worktree, abas e divisão). `.terminal` e `.projeto` são
+    /// pedidos para ela: viram `.terminais` com a aba ou a worktree escolhida.
+    case terminais
     case terminal(String)
     case projeto(String)
 
@@ -25,6 +28,7 @@ enum Tela: Hashable {
     var rotulo: String {
         switch self {
         case .ajustes: "Ajustes"
+        case .terminais: "Terminais"
         case .terminal: "Terminal"
         case .projeto: "Projeto"
         default: Tela.navegacao.first { $0.tela == self }?.rotulo ?? ""
@@ -34,6 +38,7 @@ enum Tela: Hashable {
     /// Em que fase do plano (docs/MIGRACAO-SWIFT.md, seção 6) a tela chega ao app nativo.
     var fase: String {
         switch self {
+        case .terminais, .terminal, .projeto: "F2"
         case .inicio, .projetos, .kanban, .artefatos, .conectores: "F3"
         default: "F4"
         }
@@ -105,7 +110,17 @@ final class EstadoApp {
     var temas: [TemaDoNucleo] = []
 
     // Tela
-    var tela: Tela = .inicio
+    var tela: Tela = .inicio {
+        didSet {
+            switch tela {
+            case .terminal(let id): tela = .terminais; terminais.selecionar(id)
+            case .projeto(let id): tela = .terminais; terminais.abrirProjeto(id)
+            default: break
+            }
+        }
+    }
+    /// F2: a tela de Terminais (as worktrees, as abas, a divisão e os terminais abertos aqui).
+    @ObservationIgnored private(set) var terminais: TerminaisEstado!
     var tema: Tema = .dracula
     var temaNome = "dracula"
     var barraRecolhida = UserDefaults.standard.bool(forKey: "barra.recolhida") {
@@ -145,7 +160,14 @@ final class EstadoApp {
 
     init(pedido: Pedido) {
         self.pedido = pedido
-        if let tela = pedido.telaInicial { self.tela = tela }
+        terminais = TerminaisEstado(app: self)
+        // No init o `didSet` da tela não roda: o pedido de aba ou de projeto vai direto aos Terminais.
+        switch pedido.telaInicial {
+        case .terminal(let id)?: tela = .terminais; terminais.selecionar(id)
+        case .projeto(let id)?: tela = .terminais; terminais.abrirProjeto(id)
+        case let outra?: tela = outra
+        case nil: break
+        }
     }
 
     var executavel: String { Bundle.main.executablePath ?? CommandLine.arguments[0] }
@@ -234,11 +256,15 @@ final class EstadoApp {
             self.uso = uso
             self.contas = contas
             versaoNucleo = versao
+            terminais.comecarLeitura()
+            terminais.sessoesMudaram()
             Task { await aoLigar() }
         case .sessaoCriada(let sessao):
             sessoes[sessao.id] = sessao
+            terminais.sessoesMudaram()
         case .sessaoFechada(let id):
             sessoes[id] = nil
+            terminais.sessoesMudaram()
         case .sessaoEstado(let id, let status, let desde, let atencao):
             sessoes[id]?.status = status
             if let desde { sessoes[id]?.status_desde = desde }
@@ -247,9 +273,14 @@ final class EstadoApp {
             sessoes[id]?.title = titulo
         case .sessaoHibernada(let id, let hibernando):
             sessoes[id]?.hibernando = hibernando
+        case .sessaoDono(let id, let dono):
+            sessoes[id]?.dono = dono
+            terminais.donoMudou(id, dono)
         case .gancho(let id, let nome, let mensagem, let aviso):
             avisarGancho(sessao: id, nome: nome, mensagem: mensagem, aviso: aviso)
-        case .projetos(let lista): projetos = lista
+        case .projetos(let lista):
+            projetos = lista
+            Task { await terminais.lerWorktrees() }
         case .agentes(let lista): agentes = lista
         case .barra(let estado): barra = estado
         case .ajustes(let novos): aplicarAjustes(novos)
@@ -316,10 +347,18 @@ final class EstadoApp {
         escolherTema(pedido.tema ?? doNucleo ?? UserDefaults.standard.string(forKey: "tema"))
     }
 
+    /// Relê os ajustes do núcleo (depois de gravar um; o evento `prefs` também chega).
+    func lerAjustes() async {
+        guard let nucleo, let novos = try? await nucleo.ajustes() else { return }
+        aplicarAjustes(novos)
+    }
+
     private func aplicarAjustes(_ novos: Ajustes) {
         let mudouTema = novos.tema != ajustes?.tema
+        let mudouTerminal = novos.tema_terminal != ajustes?.tema_terminal
         ajustes = novos
         if mudouTema && pedido.tema == nil { escolherTema(novos.tema) }
+        if mudouTerminal { terminais.repintar() }
     }
 
     /// `dracula`, `grafite`, `claro` ou `tema:<id>` (o nome da tela React; aceita o id sem o prefixo).
@@ -335,6 +374,7 @@ final class EstadoApp {
             tema = Tema.escolher(id, pasta: perfil.pasta)
         }
         temaNome = Tema.daCasa.contains { $0.id == tema.id } ? tema.id : "tema:\(tema.id)"
+        terminais?.repintar()
     }
 
     var opcoesDeTema: [(nome: String, rotulo: String)] {
