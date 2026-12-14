@@ -177,13 +177,17 @@ final class EstadoApp {
         navegador.estado = self
     }
 
-    /// A worktree da tela em que você está (a do terminal aberto, ou a pasta do projeto): o painel do
-    /// navegador mostra as abas dela. Vazio: todas.
+    /// A worktree da tela em que você está: o painel do navegador mostra as abas dela. Vazio: todas.
+    /// Na tela de Terminais (F2, para onde `.terminal` e `.projeto` vão), é a worktree da aba em foco
+    /// ou, sem aba, a worktree aberta na coluna; a raiz sai pela mesma regra dos comandos dos agentes
+    /// (`Worktree.raiz(de:)`), para a aba que um agente abre aparecer no painel da worktree dele.
     var raizDoContexto: String {
         switch tela {
-        case .terminal(let id): sessoes[id].map { Worktree.raiz(de: $0.cwd) } ?? ""
-        case .projeto(let id): projetos.first { $0.id == id }.map { Worktree.raiz(de: $0.path) } ?? ""
-        default: ""
+        case .terminais:
+            return Worktree.raizDosTerminais(cwdDaAba: terminais.focada.flatMap { sessoes[$0]?.cwd }, lugar: terminais.lugar)
+        case .terminal(let id): return sessoes[id].map { Worktree.raiz(de: $0.cwd) } ?? ""
+        case .projeto(let id): return projetos.first { $0.id == id }.map { Worktree.raiz(de: $0.path) } ?? ""
+        default: return ""
         }
     }
 

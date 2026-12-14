@@ -354,6 +354,18 @@ extension Worktree {
     }
 }
 
+extension Worktree {
+    /// Lote 947ff489 (junção dos terminais com o navegador): a raiz das abas do painel do navegador
+    /// na tela de Terminais. É a worktree da aba em foco (`cwdDaAba`) ou, sem aba, a worktree aberta
+    /// na coluna (`lugar`, o caminho que a tela de Terminais guarda; vazio fora dos projetos), pela
+    /// mesma regra dos comandos dos agentes: a aba que um agente abre aparece no painel da worktree dele.
+    public static func raizDosTerminais(cwdDaAba: String?, lugar: String,
+                                        existe: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> String {
+        if let cwd = cwdDaAba, !cwd.isEmpty { return raiz(de: cwd, existe: existe) }
+        return raiz(de: lugar, existe: existe)
+    }
+}
+
 // MARK: - Rotas do navegador
 
 extension Nucleo {
