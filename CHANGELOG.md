@@ -2,6 +2,12 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.21.1 · pasta sem git abre como projeto na MÊTIS, com a pasta principal e sem worktrees
+
+Lançada pelo `metis lancar`, com os commits desde a v1.21.0.
+
+- **Correções:** pasta sem git abre como projeto na MÊTIS, com a pasta principal e sem worktrees.
+
 ## v1.21.0 · os terminais e o navegador embutido na MÊTIS nativa (F2)
 
 A 1.21.0 junta as duas tarefas da etapa 5 da migração para Swift, feitas em paralelo no lote 947ff489, cada uma na sua worktree, num lançamento só. A MÊTIS atual segue igual, menos o véu de quando um terminal está aberto na nativa.
