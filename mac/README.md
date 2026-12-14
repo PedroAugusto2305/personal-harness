@@ -4,7 +4,7 @@ O app novo da MÊTIS, que nasce ao lado da MÊTIS atual (Tauri + React) e fala c
 
 Hoje (F1) é a **base**: janela com moldura e menus nativos, a barra lateral (as telas, a Equipe com as sprites, os Projetos com as cores da barra, o uso dos planos, o perfil e a versão), o Início com os terminais vivos, o terminal **SwiftTerm** da F0, os Ajustes (Núcleo e perfis, Aparência, Este app, Recursos, Sobre) e a tela de carregamento da troca de versão. As telas de uso que ainda não vieram mostram de que fase são e abrem a MÊTIS atual.
 
-Na F2 (tarefa 22e36179) chegou a tela de **Terminais** (⌘T), descrita abaixo.
+Na F2 chegaram a tela de **Terminais** (⌘T, tarefa 22e36179) e o **navegador embutido** (⌘⌥B, tarefa a32f0a40), descritos abaixo.
 
 ## Terminais (F2)
 

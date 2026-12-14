@@ -2,6 +2,37 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.21.0 · os terminais e o navegador embutido na MÊTIS nativa (F2)
+
+A 1.21.0 junta as duas tarefas da etapa 5 da migração para Swift, feitas em paralelo no lote 947ff489, cada uma na sua worktree, num lançamento só. A MÊTIS atual segue igual, menos o véu de quando um terminal está aberto na nativa.
+
+### Terminais na MÊTIS nativa (F2)
+
+Tarefa do kanban (22e36179; F2 em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md), seção 6): a tela de Terminais chega ao app em Swift ([`mac/`](mac/README.md)), com o SwiftTerm ligado ao terminal de verdade do núcleo.
+
+- **Tela de Terminais (⌘T):** os projetos como cartões de worktree (mudanças, commits à frente e atrás, as sessões dentro, filtro e os chips Esperando, Trabalhando e Mudanças), as abas e a divisão da tela, a mesma árvore da MÊTIS atual, guardada por worktree. ⌘D e ⌘⇧D dividem, ⌘⇧W tira o painel, ⌘⌥setas movem o foco, ⌘1 a ⌘9 vão para as abas.
+- **Terminal flutuante** (⌃\`), **salto rápido** (⌘K para abas e ações, ⌘J para recentes, worktrees e telas), **busca** (⌘F), hibernação e **Retomar uma conversa** do Claude ou do Codex no disco, na pasta e na conta dela.
+- **Terminal SwiftTerm** ligado ao PTY: o histórico volta ao abrir e ao religar, a ligação se refaz sozinha quando cai (com o núcleo reiniciando, o guardião segura os agentes), colar, links e arquivo arrastado, desenho por Metal.
+- **Um terminal num app só:** com as duas MÊTIS abertas, cada terminal fica aberto num app por vez, porque os dois brigariam pelo tamanho do terminal. A MÊTIS atual mostra "Aberto na MÊTIS nativa" com **Trazer para cá**, e a nativa tem **Devolver à MÊTIS atual**. Uma queda curta da ligação (3 s, ou 20 s depois de reiniciar o núcleo) não passa o terminal para o outro app.
+- **Tema do terminal no núcleo:** o tema do Ghostty escolhido numa MÊTIS vale para as duas (na nativa, Ajustes → Aparência → Terminal).
+- **Falta**, na tarefa seguinte da F2: a barra de entrada, a barra de status e a conversa. E a conferência com o Claude Code e o Codex reais.
+- **Testes:** `core/tests/test_f2_dono.py` e `mac/Tests/MetisNucleoTests/TerminaisTests.swift`.
+
+### Navegador embutido na MÊTIS nativa (F2)
+
+Tarefa do kanban (a32f0a40; F2 em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md), seções 2.1 e 6): o navegador embutido entra no app em Swift como um painel do layout, não mais uma janela por cima da tela.
+
+- **Painel ao lado de qualquer tela (⌘⌥B)**, com divisória arrastável e as abas da worktree em que você está. Menus, seletores e diálogos da página abrem por cima dela.
+- **O mesmo da MÊTIS atual:** abas, voltar e avançar, endereço com busca, aparelhos emulados, zoom da página (⌘⌥= ⌘⌥- ⌘⌥0), perfis com cofre próprio e importação do Chrome (Ajustes → Navegador), aba anônima, inspetor, downloads em `~/Downloads` sem sobrescrever e o **modo de design**, que manda o elemento escolhido para um agente da worktree. O script das páginas é o mesmo arquivo da MÊTIS atual.
+- **Quem atende os agentes:** com as duas abertas, os comandos `navegador_*` e o `metis web` vão para a nativa só quando Ajustes → Navegador → Navegador dos agentes diz "nativa" e ela está aberta (`GET /navegador/dono`, ajuste `navegador_app`). Fechar a nativa devolve o navegador à atual sem mexer no ajuste. O padrão é a atual até a troca (F5).
+- **Cofres por app:** os logins feitos na MÊTIS atual não passam para a nativa. Importe do Chrome ou entre de novo.
+- **Testes:** `core/tests/test_f2_navegador_dono.py` e `mac/Tests/MetisNucleoTests/NavegadorTests.swift`.
+
+### Na junção dos terminais com o navegador (integração do lote)
+
+- **O painel do navegador acha a worktree na tela de Terminais:** a tela de Terminais recebe os pedidos de abrir um terminal ou um projeto, e o painel do navegador procurava a worktree só nesses pedidos. Com as duas, ele mostrava as abas de todas as worktrees. Agora vale a worktree da aba em foco ou, sem aba, a aberta na coluna, pela mesma regra dos comandos dos agentes.
+- **Testes:** `mac/Tests/MetisNucleoTests/JuncaoLote947ff489Tests.swift`.
+
 ## v1.20.3 · as duas MÊTIS sobem o núcleo sozinhas, mesmo abertas de dentro de um terminal
 
 Correções da F1 (tarefa 76269278), achadas na prova da v1.20.2, quando a MÊTIS ficou uma noite sem núcleo.
