@@ -29,6 +29,8 @@ HIBERNATE_MINUTES = (0, 15, 30, 60)
 #: A4: minutos sem atividade até a versão pronta entrar sozinha (0 = só na abertura e no Atualizar agora).
 IDLE_UPDATE_MINUTES = (0, 5, 10, 15, 30)
 AGENT_VIEWS = ("conversa", "terminal")
+#: F2: qual MÊTIS atende os comandos navegador_* dos agentes quando as duas estão abertas.
+BROWSER_APPS = ("atual", "nativa")
 RECIPE_MAX = 4000
 NOTEBOOK_ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 AGENT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
@@ -79,6 +81,9 @@ DEFAULTS: dict[str, Any] = {
     # F2 (MÊTIS nativa): o tema do terminal (o do Ghostty, importado ou lido de um arquivo), como a
     # tela React guarda: {"nome", "cores"} com as chaves do xterm.js. None: as cores do tema da janela.
     "tema_terminal": None,
+    # F2 (MÊTIS nativa): quem atende os comandos navegador_* dos agentes. "nativa" só vale com a
+    # MÊTIS nativa aberta; fechada, a atual atende (GET /navegador/dono decide pelos dois apps).
+    "navegador_app": "atual",
 }
 
 
@@ -132,6 +137,8 @@ class Prefs:
                 if key == "atualizar_ocioso_min":
                     if isinstance(value, bool) or not isinstance(value, int) or value not in IDLE_UPDATE_MINUTES:
                         raise PrefsError("a versão nova entra sozinha depois de 5, 10, 15 ou 30 minutos sem atividade, ou 0 (só ao abrir)")
+                if key == "navegador_app" and value not in BROWSER_APPS:
+                    raise PrefsError(f"o navegador dos agentes fica na MÊTIS {' ou na '.join(BROWSER_APPS)}")
                 if key == "vista_agente" and value not in AGENT_VIEWS:
                     raise PrefsError(f"o agente abre em {' ou '.join(AGENT_VIEWS)}")
                 if key == "editor_externo":

@@ -28,6 +28,7 @@ struct AjustesView: View {
                 case .nucleo: NucleoAjustes(estado: estado)
                 case .aparencia: AparenciaAjustes(estado: estado)
                 case .app: AppAjustes(estado: estado)
+                case .navegador: NavegadorAjustes(estado: estado)
                 case .sobre: SobreAjustes(estado: estado)
                 case .recursos:
                     if let nucleo = estado.nucleo {

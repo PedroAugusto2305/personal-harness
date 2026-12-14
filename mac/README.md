@@ -29,6 +29,15 @@ Na F2 (tarefa 22e36179) chegou a tela de **Terminais** (⌘T), descrita abaixo.
 - **Avisos do Mac e ⌥Espaço** ficam atrás de Ajustes → Este app, desligados: até a troca (F5) eles são da MÊTIS atual, e as duas ligadas avisariam em dobro. Ligados, os avisos saem pela Central de Notificações com o nome deste app, só com a janela sem foco, respeitando os ajustes de avisos do núcleo; o clique abre a sessão. `MetisNativo --aviso '<json>'` mostra um aviso e sai, sem janela (o `--aviso` da MÊTIS atual).
 - **Preparação em segundo plano (A3):** com a MÊTIS nativa instalada (`~/Applications` ou `/Applications`), o `instalar.sh --preparar` monta também `<cópia>/.pronta/MÊTIS nativa.app` (release, compilação guardada em `~/.harness/build/swift`); a falha dela não segura a versão. A instalação troca a nativa instalada pela da versão.
 
+## Navegador embutido (F2)
+
+- **Onde fica:** um painel à direita de qualquer tela (⌘⌥B, ou o menu Navegador), com divisória arrastável. Mostra as abas da worktree da tela em que você está (a do terminal aberto, ou a pasta do projeto); fora delas, todas. É uma view normal do layout (`WKWebView` do AppKit), então menus, seletores e folhas abrem por cima da página.
+- **O que faz** (o mesmo da MÊTIS atual): abas, voltar e avançar, endereço com busca, aparelhos emulados (tamanho e user agent, encolhidos com o zoom da página quando não cabem), zoom da página (⌘⌥= ⌘⌥- ⌘⌥0), perfis com cofre próprio (`WKWebsiteDataStore(forIdentifier:)`, o mesmo identificador de 32 hex do núcleo), aba anônima, inspetor, `target=_blank` em aba nova, diálogos da página como folha, downloads em `~/Downloads` sem sobrescrever (o WebKit grava numa pasta temporária e o arquivo passa para Downloads fora da thread principal: o pedido de licença da pasta, na primeira vez, não congela a janela), histórico no núcleo e o **modo de design**, que abre uma caixa com o elemento (HTML, estilo, seletor, arquivo) para mandar a um agente da worktree, no lugar da barra de entrada, que chega na etapa 6.
+- **O script das páginas** é o `app/src-tauri/src/browser.js`, o mesmo arquivo da casca Tauri: o `montar.sh` copia para `Contents/Resources/navegador.js`, e o `swift run` lê do repositório. A página fala com o app por `metis://pick|key|design-off`, que a aba cancela e lê; os atalhos apertados dentro da página voltam para o menu do app.
+- **Comandos dos agentes** (`navegador_*` e `metis web`): o núcleo manda o pedido a todas as janelas (o `browser_bridge.py` não mudou) e **cada app pergunta ao núcleo quem atende** (`GET /navegador/dono`). A regra: a nativa atende quando o ajuste `navegador_app` é `nativa` (Ajustes → Navegador → Navegador dos agentes, vale para as duas) e ela está aberta; senão, a atual. Quem não é o dono recusa na hora, e a ponte só fica com a recusa se todas recusarem. Fechar a nativa devolve o navegador à atual sem mexer no ajuste. A porta do `handleBrowserCommand` do `App.tsx` está em `Navegador/ComandosDoAgente.swift`.
+- **Cofres por app:** o WebKit guarda cookies por app (identificador do pacote), então os logins feitos na MÊTIS atual não aparecem na nativa. Importe do Chrome (Ajustes → Navegador) ou entre de novo.
+- **Prova sem o Pedro:** `--web <endereço>` abre o painel com uma aba nesse endereço; `--design` liga o modo de design nela; `METIS_DOWNLOADS=<pasta>` troca a pasta dos downloads; `METIS_DEPURAR=1` registra o elemento escolhido.
+
 ## Formato
 
 - **Pacote SwiftPM puro, sem projeto do Xcode.** Tudo é texto (`Package.swift` e as pastas `Sources/`), então o lote da coluna Auto integra por merge sem o conflito clássico do `.pbxproj`.
@@ -69,6 +78,7 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `--acao reiniciar` / `--acao perfil:<id>` | Depois de ligar, reinicia o núcleo ou troca de perfil, sem confirmar. **Age no núcleo em que ligou** |
 | `--sem-abertura` | Não dispara o gatilho da abertura (com `--foto`, também não) |
 | `--aviso '<json>'` | Mostra um aviso do Mac (`titulo`, `texto`, `subtitulo`, `som`, `alvo`, `grupo`) e sai |
+| `--web <endereço>` / `--design` | Abre o painel do navegador com uma aba nesse endereço; `--design` liga o modo de design nela |
 | `--tema <id>` | `dracula`, `grafite`, `claro` ou o id de um tema de `~/.harness/temas` |
 | `--foto <arquivo.png> [--espera 4]` | Tira a foto da própria janela depois de N segundos e fecha. **Não precisa da permissão de Gravação de Tela** (o app captura as próprias janelas) |
 | `--tamanho 1280x820` | Tamanho da janela |
@@ -107,4 +117,4 @@ python3 prova/medir.py --nome swift -- "build/MÊTIS nativa.app/Contents/MacOS/M
 
 ## O que ainda não existe (fica para a F2 em diante)
 
-Barra de entrada, véu da caixa do Claude, detecção de menu (que segura a mensagem da barra), barra de status, conversa como ilha web, navegador embutido (F2); Início e Entrada completos, Kanban, Projetos, Conectores, os outros Ajustes (F3); Agentes, Estudo, Brain, Quadros e Automações (F4). Na base, ficam para depois: criar, renomear e apagar perfis, o sino, o Voltar para a versão anterior e o tempo do Entrar sozinha (seguem na MÊTIS atual). Lista completa nas fases do plano e na tabela 9.1.
+Barra de entrada, véu da caixa do Claude, detecção de menu (que segura a mensagem da barra), barra de status, conversa como ilha web (F2); Início e Entrada completos, Kanban, Projetos, Conectores, os outros Ajustes (F3); Agentes, Estudo, Brain, Quadros e Automações (F4). Na base, ficam para depois: criar, renomear e apagar perfis, o sino, o Voltar para a versão anterior e o tempo do Entrar sozinha (seguem na MÊTIS atual). Lista completa nas fases do plano e na tabela 9.1.

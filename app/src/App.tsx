@@ -196,6 +196,17 @@ function dropTargetAt(x: number, y: number): string | null {
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
+
+/** F2: a MÊTIS nativa está aberta e é a dona do navegador dos agentes (GET /navegador/dono). */
+async function nativeOwnsBrowser(client: { browserOwner: () => Promise<{ dono: string }> } | null | undefined): Promise<boolean> {
+  if (!client) return false;
+  try {
+    return (await client.browserOwner()).dono === "nativa";
+  } catch {
+    return false; // núcleo de antes da F2: a MÊTIS atual atende, como sempre
+  }
+}
+
 export default function App() {
   const harness = useHarness();
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
@@ -1840,18 +1851,27 @@ export default function App() {
   };
   harness.browserHandler.current = (command) => {
     const client = browserLive.current.client;
-    void handleBrowserCommand(command)
+    // F2: com a MÊTIS nativa aberta e dona do navegador (Ajustes → Este app dela), ela atende e esta
+    // recusa na hora (a recusa não ganha da resposta dela). Núcleo sem a rota: atende, como antes.
+    void nativeOwnsBrowser(client)
+      .then((native) => {
+        if (native) throw new Error("o navegador dos agentes está na MÊTIS nativa (Ajustes → Este app dela)");
+        return handleBrowserCommand(command);
+      })
       .then((result) => client?.browserAnswer(command.id, true, result))
       .catch((cause) => client?.browserAnswer(command.id, false, null, cause instanceof Error ? cause.message : String(cause)))
       .catch(() => undefined);
   };
 
-  // `metis web <endereço>` num terminal (de você ou de um agente) abre a aba aqui.
+  // `metis web <endereço>` num terminal (de você ou de um agente) abre a aba aqui (ou na MÊTIS nativa, se ela for a dona do navegador).
   useEffect(() => {
     const request = harness.webRequest;
     if (!request) return;
-    const { openWeb: open, placeFor: place } = browserLive.current;
-    open(request.url || undefined, { root: request.cwd ? place(request.cwd)?.worktree.path : undefined });
+    void nativeOwnsBrowser(browserLive.current.client).then((native) => {
+      if (native) return;
+      const { openWeb: open, placeFor: place } = browserLive.current;
+      open(request.url || undefined, { root: request.cwd ? place(request.cwd)?.worktree.path : undefined });
+    });
   }, [harness.webRequest]);
 
   const handlePick = async (label: string, data: string) => {

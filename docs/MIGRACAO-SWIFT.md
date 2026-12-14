@@ -108,7 +108,7 @@ Legenda: ✅ nativo direto (framework da Apple) · 📦 biblioteca Swift madura 
 | Seletor de pasta | `NSOpenPanel` / `.fileImporter` | ✅ | |
 | Menu Editar, colar, menu de contexto | Menus do AppKit/SwiftUI (`.commands`, `.contextMenu`) | ✅ | Some a classe inteira de problemas de colar do WebKit |
 | Zoom da janela | Escala por fonte dinâmica dos tokens | ✅ | |
-| Navegador embutido (abas, foto, cookies por perfil, user agent, zoom, downloads, modo de design) | `WKWebView` (ou `WebView`/`WebPage` do WebKit para SwiftUI, novo no macOS 26), `WKWebsiteDataStore(forIdentifier:)` por perfil, `WKScriptMessageHandler` no lugar do `metis://`, `takeSnapshot`, `WKDownloadDelegate` | ✅ | **Ganho grande:** deixa de ser uma janela por cima da tela; vira uma view normal no layout, e o problema do menu que abre por baixo acaba |
+| Navegador embutido (abas, foto, cookies por perfil, user agent, zoom, downloads, modo de design) | `WKWebView` (ou `WebView`/`WebPage` do WebKit para SwiftUI, novo no macOS 26), `WKWebsiteDataStore(forIdentifier:)` por perfil, `takeSnapshot`, `WKDownloadDelegate`. Feito na F2 com o `WKWebView` do AppKit e o mesmo `browser.js` da casca Tauri, que segue falando por `metis://` (a aba cancela a navegação e lê o pedido): um `WKScriptMessageHandler` exporia uma porta a toda página e obrigaria a manter dois scripts | ✅ | **Ganho grande:** deixa de ser uma janela por cima da tela; vira uma view normal no layout, e o problema do menu que abre por baixo acaba |
 | Ponte do navegador para os agentes (`navegador_*` do MCP) | `evaluateJavaScript`, `callAsyncJavaScript` | ✅ | O núcleo continua dono do protocolo (`browser_bridge.py`); o app só executa |
 | Captura rápida, ⌘K | SwiftUI + `NSPanel` | ✅ | |
 | Instalação e atualização | `xcodebuild` no lugar de `cargo` + `npm`, dentro da atualização sem mão da seção 10 | ✅ | Remove Rust da instalação; Node só enquanto houver ilha web |
@@ -377,7 +377,7 @@ A lista de funções de cada tela está em [`INTERFACE.md`](INTERFACE.md) (seç�
 |---|---|---|---|
 | Base (janela, núcleo, perfis, barra lateral, tema, avisos, menus) | F1 | pronta | v1.20.0. Criar, renomear e apagar perfis ficam com Ajustes (F3); avisos atrás de Ajustes → Este app até a troca ([`mac/README.md`](../mac/README.md)) |
 | Terminais (abas, divisão, layouts, flutuante, histórico, barra de entrada, barra de status) | F2 | em andamento | Tarefa 22e36179 (2026-12-12): tela de Terminais com cartões de worktree, abas, divisão (a mesma árvore e o mesmo JSON do `layout.ts`, por worktree), terminal flutuante (⌃\`), ⌘K e ⌘J, hibernação, Retomar uma conversa, tema do terminal pelo Ghostty e SwiftTerm ligado ao PTY com o backlog e a religação; a sessão fica aberta num app só (regra do dono, abaixo). Faltam a barra de entrada, a barra de status e a conversa como ilha web (tarefa seguinte da F2) e a conferência com Claude Code e Codex reais |
-| Navegador embutido (e comandos `navegador_*`) | F2 | falta | |
+| Navegador embutido (e comandos `navegador_*`) | F2 | pronta | Painel ao lado da tela (⌘⌥B), abas por worktree, perfis e importação do Chrome em Ajustes → Navegador. Com as duas abertas, quem atende os agentes é decidido pelo núcleo (`GET /navegador/dono`, ajuste `navegador_app`, padrão a atual até a F5). Os cofres de cookies são de cada app: logins da MÊTIS atual não passam para a nativa ([`mac/README.md`](../mac/README.md)) |
 | Início e Entrada | F3 | falta | |
 | Kanban (cartão aberto, lote, coluna Auto) e ⌘K | F3 | falta | |
 | Projetos e roadmap | F3 | falta | |

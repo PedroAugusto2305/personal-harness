@@ -64,6 +64,7 @@ struct Menus: Commands {
             Button("Letra maior") { t.mudarLetra(t.aparencia.tamanho + 1) }.keyboardShortcut("+", modifiers: .command)
             Button("Letra menor") { t.mudarLetra(t.aparencia.tamanho - 1) }.keyboardShortcut("-", modifiers: .command)
         }
+        NavegadorMenu(estado: estado)
         CommandMenu("Núcleo") {
             Text(estado.conexao == .noAr ? "Núcleo v\(estado.versaoNucleo ?? "?") no ar" : estado.conexao.rotulo)
             Button("Reiniciar o núcleo") { estado.reiniciarNucleo() }

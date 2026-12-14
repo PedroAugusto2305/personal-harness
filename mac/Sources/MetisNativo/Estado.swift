@@ -46,13 +46,14 @@ enum Tela: Hashable {
 }
 
 enum SecaoAjustes: String, CaseIterable, Hashable {
-    case nucleo, aparencia, app, recursos, sobre
+    case nucleo, aparencia, app, navegador, recursos, sobre
 
     var rotulo: String {
         switch self {
         case .nucleo: "Núcleo e perfis"
         case .aparencia: "Aparência"
         case .app: "Este app"
+        case .navegador: "Navegador"
         case .recursos: "Recursos"
         case .sobre: "Sobre"
         }
@@ -63,6 +64,7 @@ enum SecaoAjustes: String, CaseIterable, Hashable {
         case .nucleo: "server.rack"
         case .aparencia: "paintpalette"
         case .app: "macwindow"
+        case .navegador: "globe"
         case .recursos: "cpu"
         case .sobre: "info.circle"
         }
@@ -147,10 +149,14 @@ final class EstadoApp {
         }
     }
 
+    /// F2: o navegador embutido (abas, perfis, comandos dos agentes).
+    let navegador = Navegador()
+
     private var eventos: ConexaoEventos?
     private var laco: Task<Void, Never>?
     private let freio = Atualizacao.Freio(intervalo: 20)
     private var abriu = false
+    private var abriuWeb = false
     private var acaoFeita = false
     /// Já ligou alguma vez nesta abertura (daí em diante, só sobe núcleo depois de três falhas).
     private var jaLigou = false
@@ -167,6 +173,17 @@ final class EstadoApp {
         case .projeto(let id)?: tela = .terminais; terminais.abrirProjeto(id)
         case let outra?: tela = outra
         case nil: break
+        }
+        navegador.estado = self
+    }
+
+    /// A worktree da tela em que você está (a do terminal aberto, ou a pasta do projeto): o painel do
+    /// navegador mostra as abas dela. Vazio: todas.
+    var raizDoContexto: String {
+        switch tela {
+        case .terminal(let id): sessoes[id].map { Worktree.raiz(de: $0.cwd) } ?? ""
+        case .projeto(let id): projetos.first { $0.id == id }.map { Worktree.raiz(de: $0.path) } ?? ""
+        default: ""
         }
     }
 
@@ -299,6 +316,12 @@ final class EstadoApp {
             Task { perfis = try? await nucleo?.perfis() }
         case .temas:
             Task { await carregarTema() }
+        case .navegadorComando(let comando):
+            navegador.receber(comando)
+        case .abrirWeb(let url, let cwd):
+            Task { await navegador.abrirWeb(url: url, cwd: cwd) }
+        case .navegadorPerfis:
+            Task { await navegador.carregarPerfis() }
         case .outro: break
         }
     }
@@ -316,6 +339,14 @@ final class EstadoApp {
         if entendeNativa { try? await nucleo.apresentarJanela(pid: pid, executavel: executavel) }
         if let b = await barra { self.barra = b }
         self.perfis = await perfis
+        await navegador.carregarPerfis()
+        await navegador.lerDono()
+        if let web = pedido.web, !abriuWeb {
+            abriuWeb = true
+            let aba = navegador.abrir(web, raiz: raizDoContexto)
+            navegador.aberto = true
+            if pedido.design { aba.ligarDesign(true) }
+        }
         await carregarTema()
         if let e = estado, aplicar == nil || aplicar?.estado != "aplicando" {
             aplicar = e

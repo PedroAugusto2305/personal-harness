@@ -195,6 +195,8 @@ public struct Ajustes: Codable, Sendable, Equatable {
     public var tema_terminal: TemaDoTerminal?
     /// Minutos parado até o agente hibernar (0: nunca).
     public var hibernar_min: Int?
+    /// F2: quem atende o navegador dos agentes (`atual` ou `nativa`).
+    public var navegador_app: String?
 }
 
 /// Um tema feito por prompt ou importado (`GET /temas-app`).
