@@ -110,3 +110,25 @@ def test_routes(settings, accounts, tmp_path, monkeypatch):
         assert sug["pasta_padrao"] == str(settings.projects) and isinstance(sug["repositorios"], list)
         assert sug["pasta_worktrees"] == str(settings.worktrees)
         assert client.get("/projects/sugestoes").status_code == 401
+
+
+def test_folder_without_git_opens_as_project(settings, accounts, tmp_path):
+    """v1.21.1: pasta sem git abre como projeto, com uma pasta principal só e sem worktrees."""
+    folder = tmp_path / "solta" / "site-antigo"
+    folder.mkdir(parents=True)
+    (folder / "index.html").write_text("oi")
+    app = create_app(settings, accounts=accounts, poll_codex=False, poll_ports=False, run_scheduler=False)
+    with TestClient(app) as client:
+        added = client.post("/projects", json={"path": str(folder)}, headers=AUTH)
+        assert added.status_code == 201
+        project = added.json()
+        assert project["name"] == "site-antigo" and project["path"] == str(folder.resolve())
+        again = client.post("/projects", json={"path": str(folder)}, headers=AUTH).json()
+        assert again["id"] == project["id"]  # não duplica
+        trees = client.get(f"/projects/{project['id']}/worktrees", headers=AUTH).json()
+        assert trees == [{"path": project["path"], "head": None, "branch": None, "detached": False, "locked": False, "prunable": False,
+                          "bare": False, "main": True, "git": False, "changes": 0, "ahead": 0, "behind": 0, "missing": False}]  # fmt: skip
+        nova = client.post(f"/projects/{project['id']}/worktrees", json={"name": "x"}, headers=AUTH)
+        assert nova.status_code == 400 and "não tem git" in nova.json()["detail"]
+        missing = client.post("/projects", json={"path": str(tmp_path / "nao-existe")}, headers=AUTH)
+        assert missing.status_code == 400 and "não encontrada" in missing.json()["detail"]

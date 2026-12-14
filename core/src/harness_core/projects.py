@@ -1,4 +1,4 @@
-"""Projetos: repositórios git cadastrados no Harness. A lista começa vazia."""
+"""Projetos: pastas cadastradas no Harness, com git ou sem (v1.21.1). A lista começa vazia."""
 
 from __future__ import annotations
 
@@ -41,6 +41,26 @@ def repo_root(path: str | Path) -> Path:
     if common.returncode == 0 and common.stdout.strip().endswith("/.git"):
         return Path(common.stdout.strip()).parent
     return Path(out.stdout.strip())
+
+
+def is_repo(path: str | Path) -> bool:
+    try:
+        repo_root(path)
+    except (ProjectError, OSError, subprocess.SubprocessError):
+        return False
+    return True
+
+
+def project_root(path: str | Path) -> Path:
+    """A raiz do projeto: o repositório principal, se a pasta tem git; senão a própria pasta
+    (v1.21.1). Pasta sem git abre igual, só não tem worktrees nem revisão de git."""
+    folder = Path(path).expanduser()
+    if not folder.is_dir():
+        raise ProjectError(f"pasta não encontrada: {folder}")
+    try:
+        return repo_root(folder)
+    except ProjectError:
+        return folder.resolve()
 
 
 class ProjectStore:
@@ -98,7 +118,7 @@ class ProjectStore:
         raise ProjectError(f"projeto desconhecido: {project_id}")
 
     def add(self, path: str, name: str | None = None) -> Project:
-        root = repo_root(path)
+        root = project_root(path)
         items = self._load(to_save=True)
         for item in items:
             if Path(item["path"]) == root:

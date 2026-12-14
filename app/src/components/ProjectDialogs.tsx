@@ -130,7 +130,7 @@ export function AddProjectDialog({ client, onClose, onAddPath, onAdded, onError,
             </span>
             <span className="pd-primary-text">
               <span className="pd-primary-title">{busy === "abrindo" ? "Abrindo…" : "Abrir pasta"}</span>
-              <span className="small">Um repositório git que já está no Mac</span>
+              <span className="small">Uma pasta que já está no Mac, com git ou sem</span>
             </span>
             <span className="pd-kbd">↵</span>
           </button>

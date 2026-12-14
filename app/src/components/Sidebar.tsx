@@ -539,7 +539,7 @@ export function Sidebar(props: Props) {
         )}
         {projects.length === 0 && (
           <div className="tree-empty">
-            <p className="tree-hint small">Adicione um repositório git para ver as worktrees e abrir agentes nelas.</p>
+            <p className="tree-hint small">Adicione uma pasta, com git ou sem, para abrir agentes nela.</p>
             <button type="button" className="btn primary" onClick={props.onOpenAddProject}>
               Adicionar projeto
             </button>

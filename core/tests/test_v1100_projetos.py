@@ -328,7 +328,8 @@ def test_route_create_project_with_an_existing_folder(core, repo, vault, tmp_pat
     plain = tmp_path / "pasta-sem-git"
     plain.mkdir()
     loose = client.post("/projetos", json={"nome": "Sem Git", "codigo": "pasta", "pasta": str(plain)}, headers=AUTH)
-    assert loose.status_code == 201 and loose.json()["repositorio"] is None
+    assert loose.status_code == 201  # v1.21.1: pasta sem git também vira projeto da barra lateral
+    assert loose.json()["repositorio"]["path"] == str(plain.resolve())
     assert Path(vault.project("Sem Git").meta["diretorio"]).expanduser() == plain.resolve()
 
 

@@ -78,9 +78,12 @@ def test_projects_start_empty_and_resolve_to_the_main_repo(settings, repo):
     project = store.add(str(repo / "src"))  # subpasta vale pelo repositório inteiro
     assert project.path == str(repo) and project.name == "meu-repo"
     assert store.add(str(repo)).id == project.id  # sem duplicar
+    loose = store.add(str(repo.parent))  # v1.21.1: pasta sem git vira projeto ela mesma
+    assert loose.path == str(repo.parent.resolve()) and loose.id != project.id
     with pytest.raises(ProjectError):
-        store.add(str(repo.parent))  # não é repositório
+        store.add(str(repo.parent / "nao-existe"))
     store.remove(project.id)
+    store.remove(loose.id)
     assert store.list() == []
 
 

@@ -83,7 +83,7 @@ from .keychain import service_for as keychain_service
 from .browser_bridge import BrowserAnswer, BrowserBridge, BrowserHistory, BrowserProfiles, HistoryVisit, ImportBody, ProfileBody, ProfileError
 from .slack import MANIFEST, SlackError
 from .model_usage import ModelUsage
-from .projects import ProjectError, ProjectStore, clone_repo, create_repo, find_repos
+from .projects import ProjectError, ProjectStore, clone_repo, create_repo, find_repos, is_repo
 from .relay import install_cli_shim, install_relay, write_core_env
 from .routines import DAYS, Routine, RoutineError, RoutineStore, decide, next_slot, slot_on
 from .routines import PREFIX as ROUTINE_PREFIX, RoutineFlows
@@ -2434,6 +2434,10 @@ def create_app(
     @app.get("/projects/{project_id}/worktrees", dependencies=[Depends(require_token)])
     async def project_worktrees(project_id: str) -> list[dict]:
         repo = project_path(project_id)
+        if not await asyncio.to_thread(is_repo, repo):
+            # v1.21.1: pasta sem git é um projeto com uma pasta principal só, sem branch.
+            folder = {"path": repo, "head": None, "branch": None, "detached": False, "locked": False, "prunable": False, "bare": False}
+            return [{**folder, "main": True, "git": False, "changes": 0, "ahead": 0, "behind": 0, "missing": not Path(repo).is_dir()}]
         try:
             items = await gitops.list_worktrees(repo)
         except gitops.GitError as exc:
@@ -2466,6 +2470,9 @@ def create_app(
 
     @app.post("/projects/{project_id}/worktrees", dependencies=[Depends(require_token)], status_code=201)
     async def new_worktree(project_id: str, body: NewWorktree) -> dict:
+        repo = project_path(project_id)
+        if not await asyncio.to_thread(is_repo, repo):
+            raise HTTPException(status_code=400, detail=f"{repo} não tem git, então não tem worktrees: abra os agentes na pasta principal (ou rode git init nela)")
         try:
             created = await gitops.create_worktree(project_path(project_id), settings.worktrees, body.name, body.base, body.copy_env, body.modo)
         except gitops.GitError as exc:
@@ -3427,6 +3434,8 @@ def create_app(
             try:
                 project = projects.add(cwd)
                 projects_changed()
+                if not is_repo(project.path):
+                    raise ProjectError(f"{project.path} não tem git (rode na pasta, ou git init nela)")
                 # O id do item no nome: rodar a mesma tarefa de novo não bate na pasta da vez anterior.
                 name = f"auto-{(slugify(item.texto)[:32].strip('-') or item.tarefa)}-{item.id[:4]}"
                 created = await gitops.create_worktree(project.path, settings.worktrees, name, None, True, "nova")
