@@ -44,6 +44,12 @@ struct Pedido {
     var web: String?
     /// Com `--web`, liga o modo de design na aba (`--design`).
     var design = false
+    /// Etapa 7b, o Kanban: `--modo projetos|agentes`, `--cartao <trecho>` (abre a tarefa) e `--dialogo rodar|lote|escolher|nova`.
+    var modo: String?
+    var cartao: String?
+    var dialogo: String?
+    /// `--paleta tudo|pular`: abre o ⌘K ou o ⌘J, com o texto de `--buscar`.
+    var paleta: String?
 
     static func daLinhaDeComando(_ argumentos: [String] = CommandLine.arguments) -> Pedido {
         var pedido = Pedido()
@@ -69,6 +75,10 @@ struct Pedido {
             case "--vista": pedido.vista = proximo().flatMap(VistaDoAgente.init(rawValue:))
             case "--web": pedido.web = proximo()
             case "--design": pedido.design = true
+            case "--modo": pedido.modo = proximo()
+            case "--cartao": pedido.cartao = proximo()
+            case "--dialogo": pedido.dialogo = proximo()
+            case "--paleta": pedido.paleta = proximo()
             case "--projeto": pedido.projeto = proximo()
             case "--capa": pedido.capa = proximo()
             case "--sem-abertura": pedido.semAbertura = true
@@ -150,6 +160,14 @@ final class Delegado: NSObject, NSApplicationDelegate {
             }
         }
         if let foto = pedido.foto {
+            // Atrás das outras janelas: o Stage Manager não encolhe a janela nesse nível e a foto não fica na
+            // frente de quem está usando o Mac (a captura pega a janela mesmo coberta).
+            DispatchQueue.main.async {
+                for janela in NSApp.windows where janela.isVisible {
+                    janela.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.normalWindow)) - 1)
+                    janela.collectionBehavior.formUnion([.stationary, .ignoresCycle])
+                }
+            }
             // O SwiftUI restaura a posição da última execução, que pode estar fora da tela
             // principal (outro monitor); a captura só pega o que aparece. Centraliza antes.
             DispatchQueue.main.asyncAfter(deadline: .now() + max(0.5, pedido.espera - 1)) {
@@ -161,6 +179,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + pedido.espera) {
                 Foto.tirar(para: URL(fileURLWithPath: foto))
+                // Com um diálogo aberto o AppKit recusa o encerramento: sai mesmo assim.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { exit(0) }
                 NSApp.terminate(nil)
             }
         }
@@ -191,7 +211,18 @@ enum Foto {
         if let simbolo = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") {
             let criar = unsafeBitCast(simbolo, to: CriarImagem.self)
             // .null = só os limites da janela; 1 << 3 = optionIncludingWindow; 1 << 0 = boundsIgnoreFraming.
-            imagem = criar(.null, 1 << 3, UInt32(janela.windowNumber), 1 << 0)?.takeRetainedValue()
+            let fotografar = { (j: NSWindow) in criar(.null, 1 << 3, UInt32(j.windowNumber), 1 << 0)?.takeRetainedValue() }
+            imagem = fotografar(janela)
+            // O diálogo (sheet) é outra janela: entra por cima, no lugar dele.
+            if let folha = janela.attachedSheet, let fundo = imagem, let frente = fotografar(folha),
+               let c = CGContext(data: nil, width: fundo.width, height: fundo.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                let escala = CGFloat(fundo.width) / janela.frame.width
+                c.draw(fundo, in: CGRect(x: 0, y: 0, width: fundo.width, height: fundo.height))
+                c.draw(frente, in: CGRect(x: (folha.frame.minX - janela.frame.minX) * escala, y: (folha.frame.minY - janela.frame.minY) * escala,
+                                          width: folha.frame.width * escala, height: folha.frame.height * escala))
+                imagem = c.makeImage()
+            }
         }
         if imagem == nil, let camada = vista.layer {
             let escala = janela.backingScaleFactor

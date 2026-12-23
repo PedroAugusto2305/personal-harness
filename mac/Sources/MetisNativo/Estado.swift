@@ -121,6 +121,8 @@ final class EstadoApp {
     private(set) var recado: String?
     @ObservationIgnored private var apagarRecado: Task<Void, Never>?
     let inicio = InicioEstado()
+    /// Etapa 7b: o Kanban (as tarefas, a coluna Auto, os lotes e o cartão aberto).
+    @ObservationIgnored private(set) var kanban: KanbanEstado!
 
     // Tela
     var tela: Tela = .inicio {
@@ -178,6 +180,7 @@ final class EstadoApp {
     init(pedido: Pedido) {
         self.pedido = pedido
         terminais = TerminaisEstado(app: self)
+        kanban = KanbanEstado(app: self)
         // No init o `didSet` da tela não roda: o pedido de aba ou de projeto vai direto aos Terminais.
         switch pedido.telaInicial {
         case .terminal(let id)?: tela = .terminais; terminais.selecionar(id)
@@ -334,6 +337,8 @@ final class EstadoApp {
             let id = aprovacao.id
             aprovacoes = aprovacoes.filter { $0.id != id } + [aprovacao]
             if let aviso { avisar(titulo: aviso.titulo, subtitulo: aviso.subtitulo, texto: aviso.texto ?? "", alvo: "aprovacao:\(id)", grupo: "aprovacao", tipo: "aprovacao") }
+        case .auto(let fila): kanban.fila = fila
+        case .lotes(let lotes): kanban.lotes = lotes
         case .perfis:
             Task { perfis = try? await nucleo?.perfis() }
         case .temas:
@@ -363,6 +368,7 @@ final class EstadoApp {
         if let lidas = try? await nucleo.aprovacoes() { aprovacoes = lidas }
         if let contas = try? await nucleo.conectores() { conectores = contas }
         if let eventos = try? await nucleo.eventosDosAgentes() { atividade = eventos }
+        await kanban.lerAuto(nucleo)
         self.perfis = await perfis
         await navegador.carregarPerfis()
         await navegador.lerDono()
@@ -378,6 +384,7 @@ final class EstadoApp {
             acompanharTroca()
         }
         terminais.atender(pedido)
+        if let paleta = pedido.paleta, !acaoFeita { terminais.paleta = paleta == "pular" ? .pular : .tudo }
         if let arquivo = pedido.eventos, !acaoFeita, let texto = try? String(contentsOfFile: arquivo, encoding: .utf8) {
             texto.split(separator: "\n").compactMap { Evento.ler(Data($0.utf8)) }.forEach(receber)
         }
@@ -430,6 +437,19 @@ final class EstadoApp {
             endereco.queryItems = [.init(name: "vault", value: URL(fileURLWithPath: cofre).lastPathComponent), .init(name: "file", value: titulo)]
             if let url = endereco.url { NSWorkspace.shared.open(url) }
         }
+    }
+
+    /// O terminal de uma sessão do Auto ou de um lote, se ela ainda está aberta.
+    func verTerminal(_ id: String) {
+        if sessoes[id] != nil { tela = .terminal(id) } else { avisarAqui("Essa sessão já foi fechada.") }
+    }
+
+    /// Um link clicado: `[[nota]]` abre no Brain; endereço, no navegador da MÊTIS (ou no do Mac, com `fora`).
+    func abrirLink(_ url: URL, fora: Bool = false) {
+        if let nota = Texto.nota(url) { return abrirNota(nota) }
+        guard !fora, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { NSWorkspace.shared.open(url); return }
+        navegador.abrir(url.absoluteString, raiz: raizDoContexto)
+        navegador.aberto = true
     }
 
     // MARK: - Tema

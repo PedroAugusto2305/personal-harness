@@ -6,6 +6,7 @@
 #   mac/scripts/isolado.sh                                   # abre o app para mexer; fecha tudo ao sair
 #   mac/scripts/isolado.sh --foto /tmp/a.png --espera 6      # o que vier depois vai para o app
 #   METIS_BANCADA_SPRITES=~/.harness/agentes mac/scripts/isolado.sh --tela inicio   # com as suas sprites
+#   METIS_BANCADA_KANBAN=1 mac/scripts/isolado.sh --tela kanban                     # com a coluna Auto cheia (de mentira)
 #   METIS_BANCADA_ANTES='curl …' mac/scripts/isolado.sh …    # roda depois de criar as sessões ($URL, $TOKEN, $S1)
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
@@ -47,6 +48,11 @@ export S1 S2 S3
 S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
 sleep 1.5
 ARGS=("$@"); [[ " $* " == *" --tela "* ]] || ARGS=(--tela terminal --sessao "$S1" "$@")
+if [[ "${METIS_BANCADA_KANBAN:-}" == 1 ]]; then python3 "$AQUI/scripts/isolado/semear.py" eventos "$TMP/kanban.jsonl" && ARGS+=(--eventos "$TMP/kanban.jsonl"); fi
 [[ -n "${METIS_BANCADA_ANTES:-}" ]] && (eval "$METIS_BANCADA_ANTES") &
-"${AMBIENTE[@]}" "CFFIXED_USER_HOME=$CASA" "METIS_DEPURAR=${METIS_DEPURAR:-0}" "$APP" "${ARGS[@]}" 2> "$TMP/app.log" || { echo "o app saiu com erro:"; tail -20 "$TMP/app.log"; }
+SAIU=0
+"${AMBIENTE[@]}" "CFFIXED_USER_HOME=$CASA" "METIS_DEPURAR=${METIS_DEPURAR:-0}" "$APP" "${ARGS[@]}" 2> "$TMP/app.log" || SAIU=$?
+# Os testes ao vivo (ao-vivo.sh) rodam no lugar do app: mostra o resultado deles e devolve o código.
+if [[ "${METIS_BANCADA_SAIDA:-}" == 1 ]]; then grep -E "✔|✘|↳|Test run|error" "$TMP/app.log" || true; exit "$SAIU"; fi
+[[ $SAIU == 0 ]] || { echo "o app saiu com erro:"; tail -20 "$TMP/app.log"; }
 grep -vE '^$' "$TMP/app.log" | grep -iE 'fatal|error|crash' | head -5 || true

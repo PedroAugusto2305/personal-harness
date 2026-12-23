@@ -15,6 +15,7 @@ struct Menus: Commands {
             Button("Ajustes…") { estado.tela = .ajustes(.nucleo) }.keyboardShortcut(",", modifiers: .command)
         }
         CommandGroup(replacing: .newItem) {
+            Button("Nova tarefa") { estado.kanban.comecarNova() }.keyboardShortcut("n", modifiers: .command).disabled(estado.nucleo == nil)
             Button("Captura rápida") { Captura.compartilhada.alternar() }
                 .keyboardShortcut(.space, modifiers: .option)
                 .disabled(estado.nucleo == nil)
@@ -38,9 +39,8 @@ struct Menus: Commands {
                 .keyboardShortcut("`", modifiers: .control)
                 .disabled(estado.nucleo == nil)
             Divider()
-            Button("Salto rápido: abas e ações") { t.paleta = t.paleta == .tudo ? nil : .tudo }.keyboardShortcut("k", modifiers: .command).disabled(!aqui)
+            Button("Salto rápido: abas, tarefas e ações") { t.paleta = t.paleta == .tudo ? nil : .tudo }.keyboardShortcut("k", modifiers: .command).disabled(estado.nucleo == nil)
             Button("Pular para: recentes, worktrees e telas") {
-                estado.tela = .terminais
                 t.paleta = t.paleta == .pular ? nil : .pular
             }
             .keyboardShortcut("j", modifiers: .command).disabled(estado.nucleo == nil)
@@ -50,7 +50,7 @@ struct Menus: Commands {
             Button("Novo Codex aqui") { t.criar("codex") }.disabled(!aqui)
             Divider()
             let agente = t.focada.flatMap { estado.sessoes[$0] }.map { $0.kind != "shell" } == true
-            Button("Buscar") { t.buscar() }.keyboardShortcut("f", modifiers: .command).disabled(!aqui || t.focada == nil)
+            Button("Buscar") { if estado.tela == .kanban { estado.kanban.buscando = true } else { t.buscar() } }.keyboardShortcut("f", modifiers: .command).disabled(estado.tela != .kanban && (!aqui || t.focada == nil))
             Button("Alternar conversa e terminal") { t.alternarVista() }.keyboardShortcut("t", modifiers: [.command, .shift]).disabled(!aqui || !agente)
             Button("Ditar") { if let id = t.focada { t.barra(id).alternarDitado() } }.keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!aqui || !agente)
             Divider()

@@ -30,13 +30,18 @@ final class InicioEstado {
 
     func lerProjetos(_ nucleo: Nucleo?) async {
         guard let nucleo else { return }
-        if let lidos = try? await nucleo.quadroDeProjetos() { projetos = lidos }
+        await lerQuadro(nucleo)
         guard let lido = try? await nucleo.grafoDoBrain(), lido != dados else { return }
         dados = lido
         notas = lido.nodes.count
         // A simulação do grafo sai da fila principal: com o Brain inteiro, são centenas de milhares de contas.
         let quadro = Self.quadro
         grafo = await Task.detached { GrafoDeProjetos.montar(lido, largura: quadro.width, altura: quadro.height) }.value
+    }
+
+    /// Só a lista (o Kanban usa a mesma, sem o grafo).
+    func lerQuadro(_ nucleo: Nucleo) async {
+        if let lidos = try? await nucleo.quadroDeProjetos(), lidos != projetos { projetos = lidos }
     }
 
     func lerPrecedentes(_ nucleo: Nucleo?) async {

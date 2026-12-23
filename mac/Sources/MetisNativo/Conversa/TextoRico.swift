@@ -236,7 +236,7 @@ final class AcoesDaConversa {
     func abrir(_ alvo: Any, fora: Bool = false) {
         guard let url = alvo as? URL ?? (alvo as? String).flatMap({ URL(string: $0) }) else { return }
         if let caminho = CaminhoCitado.caminho(url) { return abrirArquivo(CaminhoDaConversa.resolver(caminho, pasta: pasta)) }
-        if ["http", "https"].contains(url.scheme?.lowercased() ?? "") { return abrirLink(url, fora) }
+        if ["http", "https", "metis-nota"].contains(url.scheme?.lowercased() ?? "") { return abrirLink(url, fora) }
         if CaminhoDaConversa.local(url.absoluteString) {
             let semMarca = url.absoluteString.split(separator: "#").first.map(String.init) ?? ""
             abrirArquivo(CaminhoDaConversa.resolver(semMarca, pasta: pasta))
