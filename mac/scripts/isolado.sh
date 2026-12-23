@@ -5,6 +5,7 @@
 #
 #   mac/scripts/isolado.sh                                   # abre o app para mexer; fecha tudo ao sair
 #   mac/scripts/isolado.sh --foto /tmp/a.png --espera 6      # o que vier depois vai para o app
+#   METIS_BANCADA_SPRITES=~/.harness/agentes mac/scripts/isolado.sh --tela inicio   # com as suas sprites
 #   METIS_BANCADA_ANTES='curl …' mac/scripts/isolado.sh …    # roda depois de criar as sessões ($URL, $TOKEN, $S1)
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
@@ -20,7 +21,7 @@ export URL="http://127.0.0.1:$PORTA"
 mkdir -p "$CASA/.harness" "$TMP/Brain/01-PROJETOS/Loja" "$TMP/worktrees" "$TMP/projetos/loja/Sources" "$TMP/projetos/vazia" "$TMP/perfis" "$TMP/bin"
 cp "$AQUI/scripts/isolado/claude" "$AQUI/scripts/isolado/conversa.jsonl" "$TMP/bin/"
 printf 'import Foundation\n\nstruct Barra {\n    var texto = ""\n}\n' > "$TMP/projetos/loja/Sources/Barra.swift"
-printf -- '---\ntipo: projeto\nstatus: ativo\n---\n# Loja\n' > "$TMP/Brain/01-PROJETOS/Loja/Loja.md"
+python3 "$AQUI/scripts/isolado/semear.py" cofre "$TMP/Brain"
 printf -- '---\ntipo: decisao\nprojeto: Loja\n---\n# Entrega pelo núcleo\n' > "$TMP/Brain/01-PROJETOS/Loja/Entrega da mensagem é do núcleo.md"
 (cd "$TMP/projetos/loja" && git init -q -b main && git add . && git -c user.name=bancada -c user.email=bancada@exemplo commit -qm inicial)
 
@@ -40,9 +41,10 @@ trap fim EXIT
 for _ in $(seq 160); do curl -fsS -m 1 "$URL/health" >/dev/null 2>&1 && break; sleep 0.25; done
 pedir() { curl -fsS -m 10 -X "$1" -H "X-Harness-Token: $TOKEN" -H 'Content-Type: application/json' "$URL$2" ${3:+-d "$3"}; }
 for p in loja vazia; do pedir POST /projects "{\"path\":\"$TMP/projetos/$p\"}" >/dev/null || echo "aviso: projeto $p não entrou"; done
-criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
+python3 "$AQUI/scripts/isolado/semear.py" nucleo || echo "aviso: agentes e rotinas não entraram"
+criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"${4:+,\"agent\":\"$4\"}}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
 export S1 S2 S3
-S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
+S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
 sleep 1.5
 ARGS=("$@"); [[ " $* " == *" --tela "* ]] || ARGS=(--tela terminal --sessao "$S1" "$@")
 [[ -n "${METIS_BANCADA_ANTES:-}" ]] && (eval "$METIS_BANCADA_ANTES") &

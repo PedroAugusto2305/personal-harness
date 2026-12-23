@@ -86,8 +86,8 @@ main                    intocada; é a MÊTIS que o Pedro usa
 | Etapa | O que entra | Situação |
 |---|---|---|
 | 6 | Conversa, barra de entrada, barra de status | **pronta** em `nativa/conversa` |
-| 7a | Início e Entrada | a seguir |
-| 7b | Kanban, cartão aberto, coluna Auto, lote e ⌘K | falta |
+| 7a | Início e Entrada | **pronta** em `nativa/inicio` |
+| 7b | Kanban, cartão aberto, coluna Auto, lote e ⌘K | a seguir |
 | 7c | Projetos, Git e Artefatos | falta |
 | 7d | Conectores e Ajustes | falta |
 | 8 | Corte: a MÊTIS atual passa a receber só correção | decisão do Pedro |

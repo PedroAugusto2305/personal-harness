@@ -28,7 +28,14 @@ public enum Evento: Sendable, Equatable {
     case contas(Contas)
     case aplicar(Aplicar)
     case atualizacao(nova: String, versao: String)
-    case aprovacao(id: String, aviso: TextoDoAviso?)
+    case aprovacao(Aprovacao, aviso: TextoDoAviso?)
+    /// Etapa 7a: a aprovação foi decidida (aqui ou na outra janela).
+    case aprovacaoDecidida(String)
+    case conectores([ContaDeConector])
+    /// Etapa 7a: uma linha nova da atividade dos agentes (`activity.event`).
+    case atividade(EventoDeAgente)
+    /// Etapa 7a: algo mudou no núcleo e quem mostra relê (o tique do `useHarness`).
+    case mudou(Assunto)
     case perfis
     case temas
     /// F2: um agente pede o navegador pela central (`browser.command`).
@@ -38,6 +45,9 @@ public enum Evento: Sendable, Equatable {
     /// F2: os perfis do navegador mudaram (`navegador.perfis`).
     case navegadorPerfis
     case outro(String)
+
+    /// O que mudou, para cada tela reler só o que usa.
+    public enum Assunto: Sendable, Hashable { case brain, rotinas, precedentes }
 
     private struct Envelope: Decodable { var type: String }
 
@@ -109,7 +119,19 @@ public enum Evento: Sendable, Equatable {
             return ler(E.self).map { .atualizacao(nova: $0.nova, versao: $0.versao) }
         case "approval":
             struct E: Decodable { var approval: Aprovacao; var aviso: TextoDoAviso? }
-            return ler(E.self).map { .aprovacao(id: $0.approval.id, aviso: $0.aviso) }
+            return ler(E.self).map { .aprovacao($0.approval, aviso: $0.aviso) }
+        case "approval.done":
+            struct E: Decodable { var id: String }
+            return ler(E.self).map { .aprovacaoDecidida($0.id) }
+        case "connectors":
+            struct E: Decodable { var accounts: [ContaDeConector] }
+            return ler(E.self).map { .conectores($0.accounts) }
+        case "activity.event":
+            struct E: Decodable { var item: EventoDeAgente }
+            return ler(E.self).map { .atividade($0.item) }
+        case "brain.changed", "kanban.tarefa": return .mudou(.brain)
+        case "routines", "routine.run", "study": return .mudou(.rotinas)
+        case "suggestions": return .mudou(.precedentes)
         case "perfis":
             return .perfis
         case "temas-app":

@@ -111,6 +111,17 @@ final class EstadoApp {
     var ajustes: Ajustes?
     var temas: [TemaDoNucleo] = []
 
+    // Etapa 7a: o que pede o Pedro (a Entrada), a atividade dos agentes e o que mudou no núcleo.
+    var aprovacoes: [Aprovacao] = []
+    var conectores: [ContaDeConector] = []
+    var atividade: [EventoDeAgente] = []
+    /// Sobe quando o assunto muda no núcleo: quem mostra relê com `.task(id:)`.
+    private(set) var mudancas: [Evento.Assunto: Int] = [:]
+    /// Um aviso curto no pé da janela, que some sozinho.
+    private(set) var recado: String?
+    @ObservationIgnored private var apagarRecado: Task<Void, Never>?
+    let inicio = InicioEstado()
+
     // Tela
     var tela: Tela = .inicio {
         didSet {
@@ -315,7 +326,13 @@ final class EstadoApp {
             avisar(titulo: "MÊTIS \(nova) pronta", subtitulo: "Atualização da MÊTIS",
                    texto: "Você usa a v\(versao). Entra sozinha quando ninguém estiver trabalhando, ou ao abrir a MÊTIS.",
                    alvo: "versao:", grupo: "versao", tipo: nil)
-        case .aprovacao(let id, let aviso):
+        case .aprovacaoDecidida(let id): aprovacoes.removeAll { $0.id == id }
+        case .conectores(let contas): conectores = contas
+        case .atividade(let evento): atividade = Array(([evento] + atividade.filter { $0.id != evento.id }).prefix(300))
+        case .mudou(let assunto): mudancas[assunto, default: 0] += 1
+        case .aprovacao(let aprovacao, let aviso):
+            let id = aprovacao.id
+            aprovacoes = aprovacoes.filter { $0.id != id } + [aprovacao]
             if let aviso { avisar(titulo: aviso.titulo, subtitulo: aviso.subtitulo, texto: aviso.texto ?? "", alvo: "aprovacao:\(id)", grupo: "aprovacao", tipo: "aprovacao") }
         case .perfis:
             Task { perfis = try? await nucleo?.perfis() }
@@ -343,6 +360,9 @@ final class EstadoApp {
         entendeNativa = estado?.clientes?.contains("nativa") == true
         if entendeNativa { try? await nucleo.apresentarJanela(pid: pid, executavel: executavel) }
         if let b = await barra { self.barra = b }
+        if let lidas = try? await nucleo.aprovacoes() { aprovacoes = lidas }
+        if let contas = try? await nucleo.conectores() { conectores = contas }
+        if let eventos = try? await nucleo.eventosDosAgentes() { atividade = eventos }
         self.perfis = await perfis
         await navegador.carregarPerfis()
         await navegador.lerDono()
@@ -358,6 +378,9 @@ final class EstadoApp {
             acompanharTroca()
         }
         terminais.atender(pedido)
+        if let arquivo = pedido.eventos, !acaoFeita, let texto = try? String(contentsOfFile: arquivo, encoding: .utf8) {
+            texto.split(separator: "\n").compactMap { Evento.ler(Data($0.utf8)) }.forEach(receber)
+        }
         if let acao = pedido.acao, !acaoFeita {
             acaoFeita = true
             if acao == "reiniciar" { reiniciarNucleo() }
@@ -370,6 +393,42 @@ final class EstadoApp {
                 aplicar = estado
                 acompanharTroca()
             }
+        }
+    }
+
+    // MARK: - Recados e aprovações
+
+    func avisarAqui(_ texto: String) {
+        recado = texto
+        apagarRecado?.cancel()
+        apagarRecado = Task {
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { recado = nil }
+        }
+    }
+
+    /// Um pedido ao núcleo a partir de um botão: o erro vira recado.
+    func pedir(_ acao: @escaping @MainActor (Nucleo) async throws -> Void) {
+        guard let nucleo else { return avisarAqui("O núcleo está fora do ar.") }
+        Task {
+            do { try await acao(nucleo) } catch { avisarAqui(error.localizedDescription) }
+        }
+    }
+
+    func decidir(_ aprovacao: Aprovacao, aprovar: Bool) {
+        pedir { nucleo in
+            try await nucleo.decidir(aprovacao.id, aprovar: aprovar)
+            self.aprovacoes.removeAll { $0.id == aprovacao.id }
+        }
+    }
+
+    /// Abre uma nota do Brain pelo título. A tela do Brain chega na etapa 9: até lá, no Obsidian.
+    func abrirNota(_ titulo: String) {
+        pedir { nucleo in
+            let cofre = try await nucleo.pastaDoBrain()
+            var endereco = URLComponents(string: "obsidian://open")!
+            endereco.queryItems = [.init(name: "vault", value: URL(fileURLWithPath: cofre).lastPathComponent), .init(name: "file", value: titulo)]
+            if let url = endereco.url { NSWorkspace.shared.open(url) }
         }
     }
 

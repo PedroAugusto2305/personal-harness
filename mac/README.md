@@ -26,6 +26,10 @@ Tudo nativo, sem ilha da tela React. A regra mora em `MetisNucleo` (`Conversa`, 
 - **Menu do agente:** com um menu aberto no terminal, a mensagem espera e o terminal aparece na frente da conversa, com **Voltar à conversa**. A leitura (`TelaDoAgente`) conta da última linha escrita, e não do pé da tela.
 - **Barra de status:** janelas de 5 horas e 7 dias, contexto, custo da sessão e o núcleo.
 
+### Início e Entrada (etapa 7a)
+
+`Inicio/`, com a regra em `MetisNucleo/Inicio.swift` e o mapa dos projetos em `GrafoDeProjetos.swift` (a física do d3-force, sem dependência). As telas relêem por assunto: o evento do núcleo sobe `EstadoApp.mudancas[.brain]` (ou `.rotinas`, `.precedentes`) e quem mostra usa `.task(id: Chave(estado, .brain))`.
+
 ### Bancada isolada
 
 `mac/scripts/isolado.sh` sobe um núcleo próprio numa pasta temporária, com projetos de mentira e um `claude` falso (`scripts/isolado/claude`) que grava transcript de verdade, e abre o app nele. **É o jeito de conferir tela sem tocar no núcleo de uso.** Rode uma por vez.
@@ -35,7 +39,7 @@ mac/scripts/montar.sh debug
 mac/scripts/isolado.sh --foto /tmp/conversa.png --espera 7 --mandar "menu"
 ```
 
-As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs.
+`METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs.
 
 ## Como a base fala com o núcleo (F1)
 
@@ -105,6 +109,8 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `--buscar <texto>` | Abre a busca (⌘F) com o texto |
 | `--mandar <texto>` | Escreve na barra e envia; pode repetir, uma a cada 2 s. **Fala com o agente da sessão:** só na bancada |
 | `--escrever <texto>` / `--anexar <arquivo>` | Põe na barra sem enviar (abre as sugestões do `/` e do `@`) |
+| `--rolar fim` | Abre a tela rolada até embaixo |
+| `--eventos <arquivo>` | Entrega ao app eventos do núcleo em JSON, um por linha (para ver o que a bancada não provoca, como uma aprovação) |
 | `--tema <id>` | `dracula`, `grafite`, `claro` ou o id de um tema de `~/.harness/temas` |
 | `--foto <arquivo.png> [--espera 4]` | Tira a foto da própria janela depois de N segundos e fecha. **Não precisa da permissão de Gravação de Tela** (o app captura as próprias janelas) |
 | `--tamanho 1280x820` | Tamanho da janela |
