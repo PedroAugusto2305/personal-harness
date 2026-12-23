@@ -16,6 +16,27 @@ Na F2 chegaram a tela de **Terminais** (⌘T, tarefa 22e36179) e o **navegador e
 - **Uma sessão num app só:** a nativa abre o WebSocket com `?cliente=nativa&tomar=1` quando mostra a sessão; a MÊTIS atual recebe `{"type":"levada"}` e mostra o véu "Aberto na MÊTIS nativa" com **Trazer para cá**. Quem chega sem `tomar` com o outro app dono recebe `{"type":"ocupada","dono":…}`; ninguém religa sozinho depois do fechamento 4409, e sim quando o evento `session.dono` diz que o outro largou (3 s depois da última vista dele; 20 s depois de reiniciar o núcleo). A nativa larga ao fechar a sessão, no **Devolver à MÊTIS atual** do menu da sessão, ao sair ou quando solta a ligação pelo limite de 12.
 - **Tema do terminal:** Ajustes → Aparência → Terminal escolhe um tema do Ghostty (os da MÊTIS, o do seu config e os instalados) ou as cores do tema da MÊTIS; mora no núcleo (`tema_terminal`) e vale para os dois apps. Fonte Geist Mono.
 
+## Conversa, barra de entrada e barra de status (etapa 6)
+
+Tudo nativo, sem ilha da tela React. A regra mora em `MetisNucleo` (`Conversa`, `Markdown`, `RealceDeCodigo`, `TelaDoAgente`, `Barra`, `Artefatos`), com teste; a tela, em `Conversa/`, `Barra/` e `BarraDeStatus.swift`.
+
+- **Conversa** (`Conversa/`): lê `GET /sessions/{id}/conversa` a cada 0,9 s com o agente trabalhando e 2,5 s parado. Markdown por `AttributedString`, texto selecionável em `NSTextView`, código pintado, tabelas, ferramentas agrupadas, diff, plano, imagens e anexos com zoom e Quick Look, cartão do artefato publicado, busca (⌘F). ⌘⇧T alterna conversa e terminal, por sessão.
+- **Mermaid:** um `WKWebView` escondido desenha e devolve PDF vetorial; o que aparece é imagem nativa. Desliga depois de 60 s sem uso (`Recursos/mermaid.min.js`).
+- **Barra** (`Barra/`): rascunho por sessão, `/` comandos, `@` notas do Brain, anexos por botão, colagem ou arrastar, ditado (⌘⇧M), modelo e força. Quem entrega a mensagem é o núcleo.
+- **Menu do agente:** com um menu aberto no terminal, a mensagem espera e o terminal aparece na frente da conversa, com **Voltar à conversa**. A leitura (`TelaDoAgente`) conta da última linha escrita, e não do pé da tela.
+- **Barra de status:** janelas de 5 horas e 7 dias, contexto, custo da sessão e o núcleo.
+
+### Bancada isolada
+
+`mac/scripts/isolado.sh` sobe um núcleo próprio numa pasta temporária, com projetos de mentira e um `claude` falso (`scripts/isolado/claude`) que grava transcript de verdade, e abre o app nele. **É o jeito de conferir tela sem tocar no núcleo de uso.** Rode uma por vez.
+
+```sh
+mac/scripts/montar.sh debug
+mac/scripts/isolado.sh --foto /tmp/conversa.png --espera 7 --mandar "menu"
+```
+
+As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs.
+
 ## Como a base fala com o núcleo (F1)
 
 - **Achar e subir:** lê o perfil ativo (`~/.harness/perfis.json`, ou `HARNESS_HOME`, que trava o perfil), procura o núcleo no ar (`runtime.json`, pid vivo, `GET /sessions` 200) e, sem ele, sobe `uv run --project <core> harness-core` com porta, token e perfil, em grupo de processos próprio e com o registro em `<pasta>/nucleo.log`, como a casca Tauri. O núcleo vem, nessa ordem, de `HARNESS_CORE_DIR`, da cópia instalada (`~/.harness/versoes/<versao-instalada>/core`), da pasta gravada no `Info.plist` ao montar (`MetisNucleoPasta`) ou do repositório (rodando pelo `swift run`). Aberto pelo Finder, adota o PATH do shell de login antes.
@@ -80,6 +101,10 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `--sem-abertura` | Não dispara o gatilho da abertura (com `--foto`, também não) |
 | `--aviso '<json>'` | Mostra um aviso do Mac (`titulo`, `texto`, `subtitulo`, `som`, `alvo`, `grupo`) e sai |
 | `--web <endereço>` / `--design` | Abre o painel do navegador com uma aba nesse endereço; `--design` liga o modo de design nela |
+| `--vista conversa` / `--vista terminal` | O que o painel do agente mostra |
+| `--buscar <texto>` | Abre a busca (⌘F) com o texto |
+| `--mandar <texto>` | Escreve na barra e envia; pode repetir, uma a cada 2 s. **Fala com o agente da sessão:** só na bancada |
+| `--escrever <texto>` / `--anexar <arquivo>` | Põe na barra sem enviar (abre as sugestões do `/` e do `@`) |
 | `--tema <id>` | `dracula`, `grafite`, `claro` ou o id de um tema de `~/.harness/temas` |
 | `--foto <arquivo.png> [--espera 4]` | Tira a foto da própria janela depois de N segundos e fecha. **Não precisa da permissão de Gravação de Tela** (o app captura as próprias janelas) |
 | `--tamanho 1280x820` | Tamanho da janela |
@@ -118,4 +143,4 @@ python3 prova/medir.py --nome swift -- "build/MÊTIS nativa.app/Contents/MacOS/M
 
 ## O que ainda não existe (fica para a F2 em diante)
 
-Barra de entrada, véu da caixa do Claude, detecção de menu (que segura a mensagem da barra), barra de status, conversa como ilha web (F2); Início e Entrada completos, Kanban, Projetos, Conectores, os outros Ajustes (F3); Agentes, Estudo, Brain, Quadros e Automações (F4). Na base, ficam para depois: criar, renomear e apagar perfis, o sino, o Voltar para a versão anterior e o tempo do Entrar sozinha (seguem na MÊTIS atual). Lista completa nas fases do plano e na tabela 9.1.
+Início e Entrada completos, Kanban, Projetos, Conectores, os outros Ajustes (F3); Agentes, Estudo, Brain, Quadros e Automações (F4). Na base, ficam para depois: criar, renomear e apagar perfis, o sino, o Voltar para a versão anterior e o tempo do Entrar sozinha (seguem na MÊTIS atual). Lista completa nas fases do plano e na tabela 9.1.

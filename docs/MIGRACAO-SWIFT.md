@@ -361,6 +361,8 @@ Já respondidas em 2026-12-09: a estratégia (duas MÊTIS em paralelo, seção 4
 
 ---
 
+> **2026-12-23.** O Pedro pediu a nativa "100% em Swift", em branches separadas. A pergunta 4 fica respondida como "não": sem ilha web para conversa, código e nota. As perguntas 2, 3 e 5 seguem abertas. Ver [`ANALISE-NATIVA.md`](ANALISE-NATIVA.md).
+
 ## 9. Registro de paridade (atualizações durante o paralelo)
 
 É aqui que a MÊTIS atual e a nova se encontram. Duas tabelas: a das telas, que diz o que o app novo já cobre, e a das atualizações, que diz o que entrou na MÊTIS atual depois da `v1.15.0` e ainda falta no Swift.
@@ -376,7 +378,7 @@ A lista de funções de cada tela está em [`INTERFACE.md`](INTERFACE.md) (seç�
 | Tela | Fase | Situação no Swift | Observação |
 |---|---|---|---|
 | Base (janela, núcleo, perfis, barra lateral, tema, avisos, menus) | F1 | pronta | v1.20.0. Criar, renomear e apagar perfis ficam com Ajustes (F3); avisos atrás de Ajustes → Este app até a troca ([`mac/README.md`](../mac/README.md)) |
-| Terminais (abas, divisão, layouts, flutuante, histórico, barra de entrada, barra de status) | F2 | em andamento | Tarefa 22e36179 (2026-12-12): tela de Terminais com cartões de worktree, abas, divisão (a mesma árvore e o mesmo JSON do `layout.ts`, por worktree), terminal flutuante (⌃\`), ⌘K e ⌘J, hibernação, Retomar uma conversa, tema do terminal pelo Ghostty e SwiftTerm ligado ao PTY com o backlog e a religação; a sessão fica aberta num app só (regra do dono, abaixo). Faltam a barra de entrada, a barra de status e a conversa como ilha web (tarefa seguinte da F2) e a conferência com Claude Code e Codex reais |
+| Terminais (abas, divisão, layouts, flutuante, histórico, barra de entrada, barra de status) | F2 | em andamento | Tarefa 22e36179 (2026-12-12): tela de Terminais com cartões de worktree, abas, divisão (a mesma árvore e o mesmo JSON do `layout.ts`, por worktree), terminal flutuante (⌃\`), ⌘K e ⌘J, hibernação, Retomar uma conversa, tema do terminal pelo Ghostty e SwiftTerm ligado ao PTY com o backlog e a religação; a sessão fica aberta num app só (regra do dono, abaixo). Etapa 6 (2026-12-23, `nativa/conversa`): a barra de entrada, a barra de status e a **conversa nativa em Swift**, sem ilha web. Falta a conferência com Claude Code e Codex reais, o ditado e a troca de modelo |
 | Navegador embutido (e comandos `navegador_*`) | F2 | pronta | Painel ao lado da tela (⌘⌥B), abas por worktree, perfis e importação do Chrome em Ajustes → Navegador. Com as duas abertas, quem atende os agentes é decidido pelo núcleo (`GET /navegador/dono`, ajuste `navegador_app`, padrão a atual até a F5). Os cofres de cookies são de cada app: logins da MÊTIS atual não passam para a nativa ([`mac/README.md`](../mac/README.md)) |
 | Início e Entrada | F3 | falta | |
 | Kanban (cartão aberto, lote, coluna Auto) e ⌘K | F3 | falta | |
