@@ -521,9 +521,7 @@ final class TerminaisEstado {
 
     /// Link da conversa ou do terminal: numa aba do navegador embutido; `fora`, no navegador do Mac.
     func abrirLink(_ url: URL, fora: Bool) {
-        if fora { NSWorkspace.shared.open(url); return }
-        app.navegador.abrir(url.absoluteString, raiz: app.raizDoContexto)
-        app.navegador.aberto = true
+        app.abrirLink(url, fora: fora)
     }
 
     func renomear(_ id: String, _ titulo: String) {

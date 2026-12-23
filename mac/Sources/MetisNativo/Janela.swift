@@ -16,6 +16,7 @@ struct Raiz: View {
             }
         }
         .environment(\.tema, estado.tema)
+        .environment(\.openURL, OpenURLAction { url in estado.abrirLink(url, fora: NSEvent.modifierFlags.contains(.shift)); return .handled })
         .preferredColorScheme(estado.tema.claro ? .light : .dark)
         .task {
             if let arquivo = estado.pedido.capa, let dados = try? Data(contentsOf: URL(fileURLWithPath: arquivo)) {
@@ -41,6 +42,16 @@ struct Raiz: View {
                 }
             }
         }
+        // ⌘K e ⌘J em qualquer tela; o clique fora fecha.
+        .overlay(alignment: .top) {
+            if let modo = estado.terminais.paleta {
+                ZStack(alignment: .top) {
+                    Color.black.opacity(0.18).contentShape(Rectangle()).onTapGesture { estado.terminais.paleta = nil }
+                    Paleta(estado: estado, modo: modo).padding(.top, 84)
+                }
+                .ignoresSafeArea()
+            }
+        }
         .overlay(alignment: .bottom) { faixa }
         // Um pedido de aprovação segue você por qualquer tela (no Início ele já está na Entrada).
         // Em cima, para não tapar a barra de entrada.
@@ -58,6 +69,7 @@ struct Raiz: View {
             case .terminais, .terminal, .projeto: TerminaisTela(estado: estado)
             case .ajustes(let secao): AjustesView(estado: estado, secao: secao)
             case .inicio: InicioTela(estado: estado)
+            case .kanban: KanbanTela(estado: estado)
             default: TelaPorVir(estado: estado, tela: estado.tela)
             }
         }

@@ -19,6 +19,8 @@ public struct Agente: Codable, Sendable, Identifiable, Hashable {
     /// Os estados com pose pintada própria (v1.12.0) e a pasta em que ele abre.
     public var poses: [String]?
     public var folder: String?
+    /// O modelo do agente (vazio: o padrão da CLI).
+    public var model: String?
 
     public init(id: String, name: String, color: String? = nil, sprite: Bool? = nil) {
         self.id = id

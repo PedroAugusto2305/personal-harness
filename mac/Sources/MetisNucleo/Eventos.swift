@@ -36,6 +36,9 @@ public enum Evento: Sendable, Equatable {
     case atividade(EventoDeAgente)
     /// Etapa 7a: algo mudou no núcleo e quem mostra relê (o tique do `useHarness`).
     case mudou(Assunto)
+    /// Etapa 7b: a fila da coluna Auto e os lotes do Kanban, inteiros a cada mudança.
+    case auto(FilaDoAuto)
+    case lotes([Lote])
     case perfis
     case temas
     /// F2: um agente pede o navegador pela central (`browser.command`).
@@ -132,6 +135,10 @@ public enum Evento: Sendable, Equatable {
         case "brain.changed", "kanban.tarefa": return .mudou(.brain)
         case "routines", "routine.run", "study": return .mudou(.rotinas)
         case "suggestions": return .mudou(.precedentes)
+        case "kanban.auto": return ler(FilaDoAuto.self).map { .auto($0) }
+        case "kanban.lotes":
+            struct E: Decodable { var lotes: [Lote] }
+            return ler(E.self).map { .lotes($0.lotes) }
         case "perfis":
             return .perfis
         case "temas-app":

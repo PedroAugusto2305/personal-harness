@@ -11,7 +11,7 @@ struct QuadroDeProjetos: View {
         let vivas = estado.sessoesVivas.filter { $0.kind != "shell" }
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                LinkDeSecao(titulo: "Projetos") { estado.tela = .kanban }
+                LinkDeSecao(titulo: "Projetos") { estado.kanban.abrir(modo: .projetos) }
                 Text("arraste para mudar o estágio no Brain").font(.metis(12)).foregroundStyle(tema.cor("fnt"))
             }
             HStack(alignment: .top, spacing: 10) {
@@ -28,7 +28,7 @@ struct QuadroDeProjetos: View {
                                 .draggable(p.name) { Text(p.name).font(.metis(12.5, .medium)).padding(10).background(tema.cor("elev"), in: RoundedRectangle(cornerRadius: 9)) }
                         }
                         if coluna.projetos.count > 6 {
-                            Button("+\(coluna.projetos.count - 6) no kanban") { estado.tela = .kanban }.buttonStyle(.plain).font(.metis(12)).foregroundStyle(tema.cor("acct")).padding(.horizontal, 4)
+                            Button("+\(coluna.projetos.count - 6) no kanban") { estado.kanban.abrir(modo: .projetos) }.buttonStyle(.plain).font(.metis(12)).foregroundStyle(tema.cor("acct")).padding(.horizontal, 4)
                         }
                     }
                     .padding(9).frame(maxWidth: .infinity, minHeight: 90, alignment: .topLeading)
@@ -52,7 +52,7 @@ private struct CartaoDeProjeto: View {
 
     var body: some View {
         let agentes = sessoes.compactMap { s in estado.agentes.first { $0.id == s.agent } }
-        Button { estado.tela = .kanban } label: {
+        Button { estado.kanban.abrir(projeto: projeto.name) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(projeto.name).font(.metis(13, .medium)).foregroundStyle(tema.cor("tx")).lineLimit(1)
                 Text(Texto.plural(projeto.abertas, "ação", "ações") + (projeto.proxima.map { " · \($0)" } ?? "")).font(.metis(11.5)).foregroundStyle(tema.cor("mut")).lineLimit(1)

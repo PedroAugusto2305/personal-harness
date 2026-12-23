@@ -31,13 +31,7 @@ struct TerminaisTela: View {
                 if t.flutuanteAberto, let f = t.flutuante { PainelFlutuante(estado: estado, sessao: f) }
             }
         }
-        .overlay(alignment: .top) {
-            if let modo = t.paleta {
-                PaletaDosTerminais(estado: estado, modo: modo).padding(.top, 70)
-            } else if t.historicoAberto {
-                PainelDoHistorico(estado: estado).padding(.top, 70)
-            }
-        }
+        .overlay(alignment: .top) { if t.historicoAberto, t.paleta == nil { PainelDoHistorico(estado: estado).padding(.top, 70) } }
         .overlay(alignment: .bottom) {
             if let aviso = t.aviso {
                 HStack(spacing: 10) {

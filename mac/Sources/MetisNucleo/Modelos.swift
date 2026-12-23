@@ -86,9 +86,15 @@ public struct NovaSessao: Codable, Sendable {
     public var tag: String?
     public var account: String?
     public var resume: String?
+    /// Etapa 7b: o agente da casa, o modelo, a força e a permissão só desta sessão (o Executar agora do Kanban).
+    public var agent: String?
+    public var model: String?
+    public var effort: String?
+    public var permissao: String?
 
     public init(kind: String, cwd: String?, cols: Int = 120, rows: Int = 32, title: String? = nil,
-                tag: String? = nil, account: String? = nil, resume: String? = nil) {
+                tag: String? = nil, account: String? = nil, resume: String? = nil,
+                agent: String? = nil, model: String? = nil, effort: String? = nil, permissao: String? = nil) {
         self.kind = kind
         self.cwd = cwd
         self.cols = cols
@@ -97,5 +103,9 @@ public struct NovaSessao: Codable, Sendable {
         self.tag = tag
         self.account = account
         self.resume = resume
+        self.agent = agent
+        self.model = model
+        self.effort = effort
+        self.permissao = permissao
     }
 }

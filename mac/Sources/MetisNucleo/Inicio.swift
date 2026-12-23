@@ -127,11 +127,9 @@ public struct ProjetoDoQuadro: Codable, Sendable, Equatable, Identifiable {
 
     public var abertas: Int { ["pendente", "em-andamento", "em-teste"].reduce(0) { $0 + (tasks[$1] ?? 0) } }
 
-    /// A primeira ação aberta, sem os `[[links]]` e o Markdown.
+    /// A primeira ação aberta, sem os `[[links]]`, o Markdown e os rótulos.
     public var proxima: String? {
-        next.first.map {
-            $0.replacing(/\[\[([^\]|]+)\|?([^\]]*)\]\]/) { m in m.2.isEmpty ? m.1 : m.2 }.replacing(/[*_`]/, with: "")
-        }
+        next.first.map { Texto.limpo($0).replacing(/(^|\s)#[\p{L}\d_\/-]*\p{L}[\p{L}\d_\/-]*/, with: "").trimmingCharacters(in: .whitespaces) }
     }
 
     public static let estagios: [(chave: String, rotulo: String)] = [
@@ -355,6 +353,30 @@ public enum Entrada {
 // MARK: - Texto
 
 public enum Texto {
+    /// Sem os `[[links]]` do Obsidian (fica o texto deles) e sem as marcas do Markdown.
+    public static func limpo(_ texto: String) -> String {
+        texto.replacing(/\[\[([^\]|]+)\|?([^\]]*)\]\]/) { m in m.2.isEmpty ? m.1 : m.2 }.replacing(/[*_`]/, with: "")
+    }
+
+    /// Os `[[links]]` do Obsidian viram links do Markdown com o esquema `metis-nota:`, que o app abre no Brain.
+    public static func comNotas(_ texto: String) -> String {
+        texto.replacing(/\[\[([^\]|]+)\|?([^\]]*)\]\]/) { m in
+            let nome = String(m.1).trimmingCharacters(in: .whitespaces)
+            return "[\(m.2.isEmpty ? m.1 : m.2)](metis-nota:\(nome.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))"
+        }
+    }
+
+    /// O título da nota de um link `metis-nota:` (nil: é outro link).
+    public static func nota(_ url: URL) -> String? {
+        url.scheme == "metis-nota" ? url.absoluteString.dropFirst("metis-nota:".count).removingPercentEncoding : nil
+    }
+
+    /// Texto de uma linha com negrito, código e links (o título de um cartão, uma linha da atividade).
+    public static func emLinha(_ texto: String) -> AttributedString {
+        let opcoes = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
+        return (try? AttributedString(markdown: comNotas(texto), options: opcoes)) ?? AttributedString(texto)
+    }
+
     /// Numa linha só, sem Markdown (do link fica o texto), cortado com reticências.
     public static func corrido(_ texto: String, _ limite: Int) -> String {
         let uma = texto.replacing(/!?\[([^\]\n]+)\]\([^)\s]+\)/) { $0.1 }.replacing(/\s+/, with: " ").replacing(/[*_`#>]/, with: "").trimmingCharacters(in: .whitespaces)
