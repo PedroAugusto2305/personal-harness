@@ -85,7 +85,7 @@ struct BarraLateralView: View {
         let ativos = lista.filter { $0.sessao != nil }
         let descansando = lista.filter { $0.sessao == nil }
         return VStack(alignment: .leading, spacing: 2) {
-            TituloDeSecao(texto: recolhida ? "·" : "Equipe · \(estado.agentes.count)") { estado.tela = .agentes }
+            TituloDeSecao(texto: "Equipe · \(estado.agentes.count)", recolhida: recolhida) { estado.tela = .agentes }
             ForEach(ativos, id: \.agente.id) { item in
                 let sessao = item.sessao!
                 let sub = sessao.status == "waiting" ? "pede você" : sessao.status == "working" ? sessao.title : "parado"
@@ -148,7 +148,7 @@ struct BarraLateralView: View {
 
     private var projetos: some View {
         VStack(alignment: .leading, spacing: 1) {
-            TituloDeSecao(texto: recolhida ? "·" : "Projetos") { estado.tela = .projetos }
+            TituloDeSecao(texto: "Projetos", recolhida: recolhida) { estado.tela = .projetos }
             ForEach(Array(estado.projetos.enumerated()), id: \.element.id) { indice, projeto in
                 let ligado = estado.tela == .terminais && estado.terminais.lugarAtual?.projeto.id == projeto.id
                 let n = sessoesEm(projeto)
@@ -259,9 +259,18 @@ struct ItemDaBarra: View {
 struct TituloDeSecao: View {
     @Environment(\.tema) private var tema
     let texto: String
+    var recolhida = false
     let acao: () -> Void
 
     var body: some View {
+        if recolhida {
+            Rectangle().fill(tema.hair).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 8)
+        } else {
+            titulo
+        }
+    }
+
+    private var titulo: some View {
         Button(action: acao) {
             Text(texto.uppercased()).font(.metis(10.5, .semibold)).tracking(0.8).foregroundStyle(tema.cor("fnt"))
                 .frame(maxWidth: .infinity, alignment: .leading)

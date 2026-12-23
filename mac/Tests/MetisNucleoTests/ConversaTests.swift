@@ -146,3 +146,25 @@ import Testing
         #expect(RealceDeCodigo.pedacos("x", lingua: "nada") == [.init(.normal, "x")])
     }
 }
+
+@Suite struct ArtefatosTests {
+    @Test func linkEmMarkdownDaOTituloESemRepetir() {
+        let texto = "Publiquei [Mapa do funil](https://claude.ai/code/artifact/abc-123_x). De novo: https://claude.ai/code/artifact/abc-123_x e https://claude.site/artifacts/outro99"
+        let a = ArtefatoCitado.achar(texto)
+        #expect(a.map(\.id) == ["abc-123_x", "outro99"])
+        #expect(a[0].titulo == "Mapa do funil" && a[1].titulo == nil)
+        #expect(ArtefatoCitado.achar("sem link de claude.ai aqui").isEmpty)
+    }
+
+    @Test func oTituloQueEhOProprioLinkNaoConta() {
+        #expect(ArtefatoCitado.achar("[https://claude.ai/artifact/abcdef](https://claude.ai/artifact/abcdef)").first?.titulo == nil)
+        #expect(ArtefatoCitado.achar("](https://claude.ai/artifact/abcdef").first?.titulo == nil)
+    }
+
+    @Test func aRespostaDaFerramentaTrazOTituloNoJSON() {
+        let a = ArtefatoCitado.publicados(#"{"title":"Relatório \"A\"","url":"https://claude.ai/code/artifact/zzz999"}"#)
+        #expect(a == [ArtefatoCitado(id: "zzz999", url: "https://claude.ai/code/artifact/zzz999", titulo: "Relatório \"A\"")])
+        #expect(ArtefatoCitado.publica("Artifact") && ArtefatoCitado.publica("mcp__x__artifact_publish"))
+        #expect(!ArtefatoCitado.publica("ArtifactComments") && !ArtefatoCitado.publica("Bash") && !ArtefatoCitado.publica(nil))
+    }
+}

@@ -86,16 +86,23 @@ struct MensagemDoAgente: View {
         VStack(alignment: .leading, spacing: 5) {
             MarkdownView(texto: item.texto ?? "", chave: "\(fonte)|\(item.id)|\(item.v)")
             if let imagens = item.imagens, !imagens.isEmpty { FaixaDeImagens(imagens: imagens, versao: item.v, fonte: fonte, nucleo: nucleo, altura: 220) }
-            HStack(spacing: 8) {
-                BotaoCopiar(texto: item.texto ?? "")
-                Text(hora(item.hora)).font(.metis(11)).foregroundStyle(tema.cor("fnt"))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Copiar e a hora aparecem no canto com o mouse em cima, sem abrir um vão entre as mensagens.
+        .overlay(alignment: .topTrailing) {
+            if sobre {
+                HStack(spacing: 6) {
+                    Text(hora(item.hora)).font(.metis(11)).foregroundStyle(tema.cor("fnt"))
+                    BotaoCopiar(texto: item.texto ?? "")
+                }
+                .padding(.leading, 10).padding(.trailing, 4).padding(.vertical, 2)
+                .background(tema.cor("elev"), in: RoundedRectangle(cornerRadius: 8))
+                .offset(y: -6)
             }
-            .padding(.leading, -7).frame(height: 18)
-            .opacity(sobre ? 1 : 0)
         }
         .contentShape(Rectangle())
         .onHover { sobre = $0 }
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
     }
 }
 

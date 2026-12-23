@@ -47,4 +47,4 @@ sleep 1.5
 ARGS=("$@"); [[ " $* " == *" --tela "* ]] || ARGS=(--tela terminal --sessao "$S1" "$@")
 [[ -n "${METIS_BANCADA_ANTES:-}" ]] && (eval "$METIS_BANCADA_ANTES") &
 "${AMBIENTE[@]}" "CFFIXED_USER_HOME=$CASA" "METIS_DEPURAR=${METIS_DEPURAR:-0}" "$APP" "${ARGS[@]}" 2> "$TMP/app.log" || { echo "o app saiu com erro:"; tail -20 "$TMP/app.log"; }
-grep -vE '^$' "$TMP/app.log" | grep -iE 'fatal|error|crash' | head -5 || true; [[ "${METIS_DEPURAR:-0}" == 1 ]] && grep DBG "$TMP/app.log" | head -${METIS_DBG_LINHAS:-30} || true
+grep -vE '^$' "$TMP/app.log" | grep -iE 'fatal|error|crash' | head -5 || true

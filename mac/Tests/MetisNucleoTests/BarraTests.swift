@@ -82,6 +82,12 @@ import Testing
         #expect(t.menu(tipo: "claude", caixaVista: false))
     }
 
+    /// Sessão nova num painel alto: o menu está em cima e o resto da tela está em branco.
+    @Test func menuNoAltoDeUmaTelaVaziaTambemSegura() {
+        let t = ler(["Do you trust this folder?", "❯ 1. Yes", "  2. No", "Enter to confirm · Esc to cancel"] + Array(repeating: "", count: 40))
+        #expect(t.segura(tipo: "claude") && t.menu(tipo: "claude", caixaVista: false))
+    }
+
     @Test func aOpcaoDeEscreverNaoSegura() {
         let t = ler(["  1. Azul", "❯ 2. Type something.", "Enter to select · Esc to cancel"])
         #expect(t.textoLivre && !t.segura(tipo: "claude"))

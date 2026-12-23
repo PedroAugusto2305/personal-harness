@@ -40,7 +40,12 @@ public struct TelaDoAgente: Sendable, Equatable {
         tipo == "claude" ? !caixa && (opcao || caixaVista) : opcao && dica
     }
 
-    public static func ler(_ linhas: [Linha]) -> TelaDoAgente {
+    /// O menu mora no fim do que está escrito, e não no fim da tela: numa sessão nova num painel alto, a
+    /// CLI desenha em cima e o resto das linhas fica em branco (o React olhava as 24 últimas da tela e
+    /// não via esse menu).
+    public static func ler(_ todas: [Linha]) -> TelaDoAgente {
+        let escritas = todas.lastIndex { !$0.texto.allSatisfy(\.isWhitespace) }.map { $0 + 1 } ?? 0
+        let linhas = Array(todas.prefix(escritas))
         var tela = TelaDoAgente()
         tela.caixa = temCaixaVazia(linhas)
         var ponteiro = ""

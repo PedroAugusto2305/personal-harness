@@ -73,6 +73,9 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
         aplicar(aparencia)
         // Metal por padrão (F0: 8 MB em 0,14 s contra 1,08 s do xterm.js); METIS_METAL=0 desliga.
         if ProcessInfo.processInfo.environment["METIS_METAL"] != "0" { try? vista.setUseMetal(true) }
+        // Coberta por outra janela, a view não gasta desenho. Na foto da bancada a janela costuma nascer
+        // coberta (o Mac em uso), e o terminal sairia em branco.
+        if CommandLine.arguments.contains("--foto") { vista.suspendsRenderingWhenNotVisible = false }
     }
 
     // MARK: - Ligação
@@ -235,7 +238,7 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
         if let ultima = linhas.lastIndex(where: { $0.texto.contains("❯") }),
            let foto = vista.terminalContentSnapshot(region: .viewport), ultima < foto.rows.count {
             let celulas = foto.rows[ultima].cells
-            linhas[ultima].forte = celulas.map { $0.attribute.style.contains(.dim) || $0.text.isEmpty ? " " : $0.text }.joined()
+            linhas[ultima].forte = celulas.map { $0.attribute.style.contains(.dim) || $0.text.isEmpty || $0.text == "\u{0}" ? " " : $0.text }.joined()
         }
         let tela = TelaDoAgente.ler(linhas)
         if tela.caixa { caixaVista = true }
