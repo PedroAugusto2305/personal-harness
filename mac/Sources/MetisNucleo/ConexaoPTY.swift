@@ -73,6 +73,9 @@ public final class ConexaoPTY: NSObject, @unchecked Sendable, URLSessionWebSocke
     /// Colagem (um caminho arrastado, um texto): o núcleo cola como colagem de verdade, sem Enter.
     public func colar(_ texto: String) { mandar(["type": "paste", "text": texto]) }
 
+    /// Um menu do agente está na tela: o núcleo segura as mensagens até ele fechar.
+    public func menu(aberto: Bool) { mandar(["type": "menu", "open": aberto]) }
+
     private func mandar(_ mensagem: [String: Any]) {
         guard let dados = try? JSONSerialization.data(withJSONObject: mensagem),
               let texto = String(data: dados, encoding: .utf8) else { return }

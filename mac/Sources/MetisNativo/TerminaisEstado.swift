@@ -43,9 +43,20 @@ final class TerminaisEstado {
     var aparencia: AparenciaDoTerminal
 
     @ObservationIgnored private(set) var hospedes: [String: HospedeDoTerminal] = [:]
+    /// Etapa 6: a conversa e a barra de entrada de cada agente, guardadas enquanto a sessão existe.
+    @ObservationIgnored private var conversas: [String: ConversaDaSessao] = [:]
+    @ObservationIgnored private var barras: [String: BarraDoAgente] = [:]
+    /// Conversa ou terminal, escolhido à mão em cada sessão; sem escolha, vale o padrão deste Mac.
+    private(set) var vistas: [String: VistaDoAgente] = [:]
+    /// O menu do agente que você mandou voltar para a conversa (some quando ele fecha).
+    private(set) var menuDispensado: Set<String> = []
+    var vistaPadrao = VistaDoAgente(rawValue: UserDefaults.standard.string(forKey: "terminais.vista") ?? "") ?? .conversa {
+        didSet { UserDefaults.standard.set(vistaPadrao.rawValue, forKey: "terminais.vista") }
+    }
     @ObservationIgnored private var lendo: Task<Void, Never>?
     @ObservationIgnored private var abaPedida: String?
     @ObservationIgnored private var projetoPedido: String?
+    @ObservationIgnored private var atendeu = false
 
     /// Quantos terminais ficam ligados aqui fora da tela antes de o mais antigo voltar à MÊTIS atual.
     static let maximoAbertos = 12
@@ -117,8 +128,13 @@ final class TerminaisEstado {
             h.ultimaVez = Date()
             return h
         }
-        let h = HospedeDoTerminal(sessao: id, runtimeAtual: { [weak app] in app?.nucleo?.runtime }, aparencia: aparencia)
-        h.vista.aoSoltarArquivos = { [weak h] caminhos in h?.colar(Caminhos.citar(caminhos) + " ") }
+        let h = HospedeDoTerminal(sessao: id, tipo: app.sessoes[id]?.kind ?? "shell", runtimeAtual: { [weak app] in app?.nucleo?.runtime }, aparencia: aparencia)
+        h.vista.aoSoltarArquivos = { [weak self, weak h] caminhos in
+            guard let self, let h else { return }
+            // No agente, o arquivo vira anexo da barra; no shell, o caminho colado.
+            if h.tipo == "shell" { h.colar(Caminhos.citar(caminhos) + " ") } else { barra(id).anexar(caminhos) }
+        }
+        h.aoAbrirLink = { [weak self] url in self?.abrirLink(url, fora: false) }
         hospedes[id] = h
         h.ligar(tomar: true)
         soltarAntigos(mantendo: id)
@@ -160,6 +176,8 @@ final class TerminaisEstado {
     func sessoesMudaram() {
         guard app.conexao == .noAr, app.ocupado == nil else { return }
         for id in hospedes.keys where app.sessoes[id] == nil { devolver(id) }
+        conversas = conversas.filter { app.sessoes[$0.key] != nil }
+        barras = barras.filter { app.sessoes[$0.key] != nil }
         let existe: (String) -> Bool = { [app] id in app.sessoes[id] != nil && app.sessoes[id]?.tag != "float" }
         var novas = divisoes
         var mudou = false
@@ -272,14 +290,14 @@ final class TerminaisEstado {
     /// Clique do mouse na janela: se caiu num terminal daqui, o painel dele vira o painel em foco
     /// (o SwiftTerm fica com o clique, e o SwiftUI não o vê).
     func clique(_ evento: NSEvent) {
-        for (id, h) in hospedes where h.vista.window === evento.window && h.vista.window != nil {
+        for (id, h) in hospedes where h.vista.window === evento.window && h.vista.window != nil && !h.vista.isHidden {
             let ponto = h.vista.convert(evento.locationInWindow, from: nil)
             if h.vista.bounds.contains(ponto) { return focouTerminal(id) }
         }
     }
 
-    /// O clique no terminal pôs o foco nele: o painel dele vira o painel em foco.
-    private func focouTerminal(_ id: String) {
+    /// O clique no terminal (ou na conversa, ou na barra) pôs o foco nele: o painel dele vira o painel em foco.
+    func focouTerminal(_ id: String) {
         if flutuante?.id == id {
             if !flutuanteFocado { flutuanteFocado = true }
             return
@@ -293,7 +311,10 @@ final class TerminaisEstado {
 
     func focarDepois(_ id: String) {
         DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated { self?.hospedes[id]?.focar() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.mostraConversa(id) { self.barras[id]?.focar() } else { self.hospedes[id]?.focar() }
+            }
         }
     }
 
@@ -423,16 +444,86 @@ final class TerminaisEstado {
         Task {
             do {
                 let nova = try await nucleo.reiniciarSessao(id, continuar: continuar)
-                guard nova.id != id else { return }
-                app.sessoes[nova.id] = nova
-                var novas = divisoes
-                for (l, d) in divisoes { novas[l] = Divisao(raiz: Divisao.trocarAba(d.raiz, de: id, para: nova.id), foco: d.foco) }
-                divisoes = novas
-                selecionar(nova.id)
+                trocarSessao(id, por: nova)
             } catch {
                 aviso = "Não deu para reiniciar: \(error.localizedDescription)"
             }
         }
+    }
+
+    /// Uma sessão nova toma o lugar de outra na tela (reiniciou, trocou o modelo): o painel, o rascunho
+    /// da barra e a vista escolhida passam para ela.
+    func trocarSessao(_ id: String, por nova: Sessao) {
+        app.sessoes[nova.id] = nova
+        guard nova.id != id else { return }
+        if let barra = barras.removeValue(forKey: id) {
+            barra.mudarPara(nova.id)
+            barras[nova.id] = barra
+        }
+        if let conversa = conversas.removeValue(forKey: id) {
+            conversa.esquecerEnviada()
+            conversas[nova.id] = conversa
+        }
+        vistas[nova.id] = vistas.removeValue(forKey: id)
+        var novas = divisoes
+        for (l, d) in divisoes { novas[l] = Divisao(raiz: Divisao.trocarAba(d.raiz, de: id, para: nova.id), foco: d.foco) }
+        divisoes = novas
+        selecionar(nova.id)
+    }
+
+    // MARK: - Conversa e barra (etapa 6)
+
+    func conversa(_ id: String) -> ConversaDaSessao {
+        if let c = conversas[id] { return c }
+        let c = ConversaDaSessao()
+        conversas[id] = c
+        return c
+    }
+
+    func barra(_ id: String) -> BarraDoAgente {
+        if let b = barras[id] { return b }
+        let b = BarraDoAgente(sessao: id, app: app)
+        barras[id] = b
+        return b
+    }
+
+    /// A conversa está na frente do terminal? Um menu do agente traz o terminal até ele fechar (ou até
+    /// você voltar à conversa).
+    func mostraConversa(_ id: String) -> Bool {
+        guard let s = app.sessoes[id], s.kind != "shell", (vistas[id] ?? vistaPadrao) == .conversa else { return false }
+        return hospedes[id]?.menuAberto != true || menuDispensado.contains(id)
+    }
+
+    /// O terminal está na frente só por causa do menu do agente.
+    func menuTrouxeOTerminal(_ id: String) -> Bool {
+        (vistas[id] ?? vistaPadrao) == .conversa && hospedes[id]?.menuAberto == true && !menuDispensado.contains(id)
+    }
+
+    func mostrar(_ vista: VistaDoAgente, em id: String) {
+        vistas[id] = vista
+        if vista == .conversa, hospedes[id]?.menuAberto == true { menuDispensado.insert(id) } else { menuDispensado.remove(id) }
+        focarDepois(id)
+    }
+
+    /// ⌘⇧T: alterna conversa e terminal no agente em foco.
+    func alternarVista() {
+        guard let id = focada, app.sessoes[id]?.kind != "shell" else { return }
+        mostrar(mostraConversa(id) ? .terminal : .conversa, em: id)
+    }
+
+    func menuFechou(_ id: String) { menuDispensado.remove(id) }
+
+    /// ⌘F: busca no que está à vista no painel em foco.
+    func buscar(_ pedido: String? = nil) {
+        guard let id = pedido ?? focada else { return }
+        if mostraConversa(id) { conversa(id).buscaAberta = true } else { hospedes[id]?.buscar() }
+    }
+
+    /// Link da conversa ou do terminal: numa aba do navegador embutido; `fora`, no navegador do Mac.
+    func abrirLink(_ url: URL, fora: Bool) {
+        if fora { NSWorkspace.shared.open(url); return }
+        app.navegador.abrir(url.absoluteString, raiz: app.raizDoContexto)
+        app.navegador.aberto = true
     }
 
     func renomear(_ id: String, _ titulo: String) {
@@ -465,6 +556,31 @@ final class TerminaisEstado {
         return nil
     }
 
+    /// O que a linha de comando pediu para o agente em foco (`Pedido`), uma vez, com a tela já montada.
+    func atender(_ pedido: Pedido) {
+        guard let id = pedido.sessao, !atendeu, pedido.vista != nil || pedido.buscar != nil || pedido.escrever != nil || !(pedido.mandar + pedido.anexar).isEmpty else { return }
+        atendeu = true
+        if let vista = pedido.vista { vistas[id] = vista }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            for texto in pedido.mandar {
+                barra(id).texto = texto
+                barra(id).enviar()
+                try? await Task.sleep(for: .seconds(2))
+            }
+            if !pedido.anexar.isEmpty { barra(id).anexar(pedido.anexar) }
+            if let texto = pedido.escrever {
+                barra(id).focar()
+                // Pelo campo, como quem digita: é o que abre as sugestões.
+                barra(id).campo?.insertText(texto, replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+            if let texto = pedido.buscar {
+                buscar(id)
+                if mostraConversa(id) { conversa(id).busca = texto } else { hospedes[id]?.busca?.texto = texto }
+            }
+        }
+    }
+
     // MARK: - Guardar
 
     private static func lerDivisoes() -> [String: Divisao] {
@@ -477,6 +593,9 @@ final class TerminaisEstado {
         if let dados = try? JSONEncoder().encode(divisoes) { UserDefaults.standard.set(dados, forKey: chave) }
     }
 }
+
+/// O que o painel de um agente mostra.
+enum VistaDoAgente: String { case conversa, terminal }
 
 extension Double {
     var nonZero: Double? { self == 0 ? nil : self }

@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 
 /// A tela de Terminais (F2), a mais usada da MÊTIS: à esquerda os projetos como cartões de worktree
 /// com as sessões dentro; à direita as abas e os painéis da divisão da worktree escolhida, com o
-/// terminal flutuante por cima. A barra de entrada, a conversa e o navegador são outras tarefas.
+/// terminal flutuante por cima. Etapa 6: o painel do agente mostra a conversa (o terminal fica atrás,
+/// ⌘⇧T) com a barra de entrada embaixo, e o pé da tela é a barra de status.
 struct TerminaisTela: View {
     let estado: EstadoApp
     @Environment(\.tema) private var tema
@@ -23,6 +24,7 @@ struct TerminaisTela: View {
             VStack(spacing: 0) {
                 BarraDeAbas(estado: estado)
                 AreaDePaineis(estado: estado)
+                BarraDeStatus(estado: estado)
             }
             .background(tema.cor("bg"))
             .overlay(alignment: .bottomTrailing) {
@@ -477,6 +479,9 @@ struct Painel: View {
     let tamanho: CGSize
     @Environment(\.tema) private var tema
     @State private var alvo: Lado??
+    /// O que o visor mostra por cima do painel (imagem, diagrama, arquivo).
+    @State private var visto: Visto?
+    @State private var acoes = AcoesDaConversa()
 
     private var t: TerminaisEstado { estado.terminais }
 
@@ -534,7 +539,6 @@ struct Painel: View {
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .background(tema.cor("bg"), in: Capsule())
                 .help(s.cwd)
-            if let m = s.modelo { Text(m).font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt")).lineLimit(1) }
             Spacer(minLength: 6)
             if s.hibernando == true {
                 Text("hibernando").font(.metis(11)).foregroundStyle(tema.cor("fnt"))
@@ -545,7 +549,8 @@ struct Painel: View {
                     Text(EstadoSessao.rotulo(s.status)).font(.metis(11)).foregroundStyle(tema.cor(EstadoSessao.token(s.status)))
                 }
             }
-            BotaoIcone(simbolo: "magnifyingglass", ajuda: "Buscar no terminal (⌘F)") { t.hospedes[s.id]?.buscar() }
+            if s.kind != "shell" { AlternaVista(conversa: t.mostraConversa(s.id)) { t.mostrar($0, em: s.id) } }
+            BotaoIcone(simbolo: "magnifyingglass", ajuda: t.mostraConversa(s.id) ? "Buscar na conversa (⌘F)" : "Buscar no terminal (⌘F)") { t.buscar(s.id) }
             Menu { MenuDaSessao(estado: estado, sessao: s) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 22)
             if dividida {
@@ -558,11 +563,82 @@ struct Painel: View {
 
     @ViewBuilder
     private func corpo(_ s: Sessao) -> some View {
+        let agente = s.kind != "shell"
+        let conversa = t.mostraConversa(s.id)
+        let barra = t.barra(s.id)
+        VStack(spacing: 0) {
+            area(s, conversa: conversa)
+                .overlay(alignment: .topTrailing) { busca(s, conversa: conversa).padding(12) }
+                .overlay(alignment: .bottom) {
+                    if agente, t.menuTrouxeOTerminal(s.id) {
+                        HStack(spacing: 10) {
+                            Text("O agente pede uma escolha aqui: ↑↓ e ⏎").font(.metis(12)).foregroundStyle(tema.cor("tx"))
+                            Button("Voltar à conversa") { t.mostrar(.conversa, em: s.id) }.buttonStyle(BotaoMetis(papel: .fantasma))
+                        }
+                        .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 5)
+                        .background(tema.cor("elev"), in: Capsule()).shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                        .padding(.bottom, 12)
+                    }
+                }
+            if agente, s.viva { BarraView(estado: estado, sessao: s, barra: barra, ver: { visto = $0 }, aoFocar: { t.focouTerminal(s.id) }).id(ObjectIdentifier(barra)) }
+        }
+        .overlay { if let visto { Visor(visto: visto) { self.visto = nil } } }
+        .onChange(of: aba) { visto = nil }
+        .onChange(of: t.hospedes[s.id]?.menuAberto) { _, aberto in
+            if aberto != true { t.menuFechou(s.id) }
+            if focado { t.focarDepois(s.id) }
+        }
+        .onAppear { ligarAcoes(s) }
+        .onChange(of: s.id) { ligarAcoes(s) }
+    }
+
+    private func ligarAcoes(_ s: Sessao) {
+        let t = self.t, id = s.id
+        acoes.pasta = s.cwd
+        acoes.abrirLink = { t.abrirLink($0, fora: $1) }
+        acoes.abrirArquivo = { visto = .arquivo(($0 as NSString).expandingTildeInPath) }
+        acoes.focarBarra = { t.barra(id).focar() }
+        acoes.digitar = { evento in
+            let barra = t.barra(id)
+            barra.focar()
+            barra.campo?.keyDown(with: evento)
+        }
+        acoes.buscar = { t.buscar(id) }
+        acoes.mostrarTerminal = { t.mostrar(.terminal, em: id) }
+        acoes.ver = { visto = $0 }
+    }
+
+    @ViewBuilder
+    private func busca(_ s: Sessao, conversa: Bool) -> some View {
+        if conversa {
+            let c = t.conversa(s.id)
+            if c.buscaAberta {
+                CaixaDeBusca(texto: Binding(get: { c.busca }, set: { c.busca = $0 }), atual: c.achados.isEmpty ? 0 : c.atual + 1, total: c.achados.count,
+                             andar: { c.andar($0) }, fechar: { c.fecharBusca(); t.barra(s.id).focar() })
+            }
+        } else if let h = t.hospedes[s.id], let b = h.busca {
+            @Bindable var b = b
+            CaixaDeBusca(texto: $b.texto, maiusculas: $b.maiusculas, regex: $b.regex, atual: b.atual, total: b.total, andar: { b.andar($0) }, fechar: { h.fecharBusca() })
+                .id(b.pedidos)
+        }
+    }
+
+    @ViewBuilder
+    private func area(_ s: Sessao, conversa: Bool) -> some View {
         let h = t.hospede(s.id)
         ZStack {
-            TerminalPTY(hospede: h)
+            TerminalPTY(hospede: h, escondido: conversa)
                 .padding(.leading, 10).padding(.trailing, 4).padding(.vertical, 6)
                 .background(Tema.ns(t.aparencia.fundo).swiftUI)
+            if conversa {
+                ConversaView(estado: estado, sessao: s, conversa: t.conversa(s.id), acoes: acoes)
+                    .id(ObjectIdentifier(t.conversa(s.id)))
+                    .dropDestination(for: URL.self) { urls, _ in
+                        let arquivos = urls.filter(\.isFileURL).map(\.path)
+                        t.barra(s.id).anexar(arquivos)
+                        return !arquivos.isEmpty
+                    }
+            }
             switch h.situacao {
             case .noOutroApp(let dono):
                 Veu(titulo: dono == "janela" ? "Aberto na MÊTIS atual" : "Aberto em outro app",
@@ -621,6 +697,29 @@ struct Painel: View {
     }
 }
 
+/// Conversa ou terminal, no cabeçalho do painel do agente (⌘⇧T).
+struct AlternaVista: View {
+    let conversa: Bool
+    let mudar: (VistaDoAgente) -> Void
+    @Environment(\.tema) private var tema
+
+    var body: some View {
+        HStack(spacing: 1) {
+            lado("bubble.left.and.text.bubble.right", "Conversa (⌘⇧T alterna)", conversa) { mudar(.conversa) }
+            lado("terminal", "Terminal (⌘⇧T alterna)", !conversa) { mudar(.terminal) }
+        }
+        .padding(2).background(tema.cor("bg"), in: Capsule())
+    }
+
+    private func lado(_ simbolo: String, _ ajuda: String, _ ligado: Bool, _ acao: @escaping () -> Void) -> some View {
+        Button(action: acao) {
+            Image(systemName: simbolo).font(.system(size: 11)).foregroundStyle(tema.cor(ligado ? "tx" : "fnt"))
+                .frame(width: 28, height: 18).background(ligado ? tema.cor("elev") : .clear, in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).help(ajuda)
+    }
+}
+
 /// O véu sobre o terminal (aberto no outro app).
 struct Veu<Acoes: View>: View {
     @Environment(\.tema) private var tema
@@ -662,8 +761,13 @@ struct PainelFlutuante: View {
             }
             .padding(.horizontal, 10).frame(height: 30)
             .background(tema.cor("elev"))
-            ZStack {
+            ZStack(alignment: .topTrailing) {
                 TerminalPTY(hospede: h).padding(8)
+                if let b = h.busca {
+                    @Bindable var b = b
+                    CaixaDeBusca(texto: $b.texto, maiusculas: $b.maiusculas, regex: $b.regex, atual: b.atual, total: b.total, andar: { b.andar($0) }, fechar: { h.fecharBusca() })
+                        .id(b.pedidos).padding(10)
+                }
                 if case .noOutroApp = h.situacao {
                     Veu(titulo: "Aberto na MÊTIS atual", texto: "O flutuante está aberto lá agora.") {
                         Button("Trazer para cá") { t.trazer(sessao.id) }.buttonStyle(BotaoMetis(papel: .primario))

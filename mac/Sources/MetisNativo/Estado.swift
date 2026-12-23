@@ -294,6 +294,7 @@ final class EstadoApp {
             sessoes[id]?.title = titulo
         case .sessaoHibernada(let id, let hibernando):
             sessoes[id]?.hibernando = hibernando
+        case .sessaoLinha(let id, let linha): sessoes[id]?.statusline = linha
         case .sessaoDono(let id, let dono):
             sessoes[id]?.dono = dono
             terminais.donoMudou(id, dono)
@@ -356,6 +357,7 @@ final class EstadoApp {
             aplicar = e
             acompanharTroca()
         }
+        terminais.atender(pedido)
         if let acao = pedido.acao, !acaoFeita {
             acaoFeita = true
             if acao == "reiniciar" { reiniciarNucleo() }

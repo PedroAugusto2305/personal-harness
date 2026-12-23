@@ -1,0 +1,113 @@
+import Foundation
+import Testing
+
+@testable import MetisNucleo
+
+@Suite struct BarraTests {
+    @Test func aMensagemLevaOTextoEOsCaminhosNoFim() {
+        #expect(RegrasDaBarra.mensagem(" olha isso ", anexos: ["/a/b.png", "/c d/e's.pdf"]) == "olha isso /a/b.png '/c d/e'\\''s.pdf'")
+        #expect(RegrasDaBarra.mensagem("", anexos: ["/a.png"]) == "/a.png")
+    }
+
+    @Test func oBalaoTiraSoOsCaminhosDasPontas() {
+        #expect(RegrasDaBarra.semCaminhos("olha '/c d/x.png' /a.png", ["/c d/x.png", "/a.png"]) == "olha")
+        #expect(RegrasDaBarra.semCaminhos("/a.png o que é?", ["/a.png"]) == "o que é?")
+        #expect(RegrasDaBarra.semCaminhos("mude /a.png para b", ["/a.png"]) == "mude /a.png para b")
+        #expect(RegrasDaBarra.semCaminhos("/a.png", ["/a.png"]).isEmpty)
+    }
+
+    @Test func oGatilhoDaSugestao() {
+        #expect(RegrasDaBarra.gatilho("/cle") == .comando("cle"))
+        #expect(RegrasDaBarra.gatilho("/") == .comando(""))
+        #expect(RegrasDaBarra.gatilho("oi /cle") == nil)
+        #expect(RegrasDaBarra.gatilho("veja @Personal") == .nota("Personal"))
+        #expect(RegrasDaBarra.gatilho("fulano@gmail") == nil)
+        #expect(RegrasDaBarra.gatilho("/a/b") == nil)
+        #expect(RegrasDaBarra.gatilho("") == nil)
+    }
+
+    @Test func oComandoIgualVemPrimeiro() {
+        let c = ["/clear-all", "/x-clear", "/clear"].map { ComandoDaBarra(nome: $0, descricao: "", origem: "") }
+        #expect(RegrasDaBarra.filtrar(c, "clear").map(\.nome) == ["/clear", "/clear-all", "/x-clear"])
+    }
+
+    @Test func tipoETamanho() {
+        #expect(RegrasDaBarra.tipo("Foto.HEIC") == "imagem" && RegrasDaBarra.tipo("a.xlsx") == "planilha" && RegrasDaBarra.tipo("semextensao") == "arquivo")
+        #expect(RegrasDaBarra.tamanho(12) == "12 B" && RegrasDaBarra.tamanho(1536) == "1,5 KB" && RegrasDaBarra.tamanho(50 * 1024 * 1024) == "50 MB")
+    }
+
+    @Test func modeloEForcaDaBarra() throws {
+        let json = #"{"cli":"claude","modelos":[{"id":"opus","nome":"Opus","descricao":"","esforcos":["low","high"],"esforco_padrao":"high","origem":"cli"},{"id":"haiku","nome":"Haiku","descricao":"","esforcos":[],"esforco_padrao":null,"origem":"cli"}],"esforcos":["low","medium"],"padrao":{"modelo":"opus","esforco":"high","do_agente":false},"atual":{"modelo":null,"esforco":null}}"#
+        let m = try JSONDecoder().decode(ModelosDaSessao.self, from: Data(json.utf8))
+        var s = Sessao(id: "s", title: "t", kind: "claude", status: "running", cwd: "/")
+        #expect(RegrasDaBarra.escolha(s, m) == ("Opus", "Alta"))
+        s.statusline = LinhaDeEstado(model: "Opus 4.9", effort: "low")
+        #expect(RegrasDaBarra.escolha(s, m) == ("Opus 4.9", "Baixa"))
+        s.modelo = "haiku"
+        s.esforco = "max"
+        #expect(RegrasDaBarra.escolha(s, m) == ("Haiku", "Máxima"))
+        #expect(m.forcas(nil) == ["low", "high"] && m.forcas("haiku") == ["low", "medium"])
+    }
+
+    @Test func wavDe16BitsMono() {
+        let d = WAV.montar([0, 1, -1, 2])
+        #expect(d.count == 52 && d.prefix(4) == Data("RIFF".utf8))
+        #expect([UInt8](d.suffix(8)) == [0, 0, 0xFF, 0x7F, 0x00, 0x80, 0xFF, 0x7F])
+        #expect([UInt8](d[24..<28]) == [0x80, 0x3E, 0, 0])
+    }
+
+    @Test func tokensEDolar() {
+        #expect(Formato.tokens(950) == "950" && Formato.tokens(12_340) == "12,3k" && Formato.tokens(1_200_000) == "1,2M" && Formato.tokens(nil) == "–")
+        #expect(Formato.dolar(3.456) == "US$ 3,46")
+    }
+}
+
+@Suite struct TelaDoAgenteTests {
+    private let traco = String(repeating: "─", count: 40)
+    private func ler(_ linhas: [String]) -> TelaDoAgente { TelaDoAgente.ler(linhas.map { .init($0) }) }
+
+    @Test func caixaVaziaDoClaude() {
+        #expect(ler(["oi", traco, "❯ ", traco, "  ? for shortcuts"]).caixa)
+        #expect(!ler(["oi", traco, "❯ escrevendo", traco]).caixa)
+        // A dica apagada dentro da caixa não é texto seu.
+        let dica = TelaDoAgente.ler([.init(traco), .init("❯ Try \"edit x\"", forte: "❯              "), .init(traco)])
+        #expect(dica.caixa)
+        #expect(ler([traco + " minha sessão ─", "❯", traco]).caixa)
+    }
+
+    @Test func menuDePermissaoSeguraAMensagem() {
+        let t = ler(["Do you want to proceed?", "❯ 1. Yes", "  2. No", "", "Esc to cancel · Tab to amend"])
+        #expect(t.opcao && t.dica && !t.textoLivre)
+        #expect(t.segura(tipo: "claude") && t.segura(tipo: "codex"))
+        #expect(t.menu(tipo: "claude", caixaVista: false))
+    }
+
+    /// Sessão nova num painel alto: o menu está em cima e o resto da tela está em branco.
+    @Test func menuNoAltoDeUmaTelaVaziaTambemSegura() {
+        let t = ler(["Do you trust this folder?", "❯ 1. Yes", "  2. No", "Enter to confirm · Esc to cancel"] + Array(repeating: "", count: 40))
+        #expect(t.segura(tipo: "claude") && t.menu(tipo: "claude", caixaVista: false))
+    }
+
+    @Test func aOpcaoDeEscreverNaoSegura() {
+        let t = ler(["  1. Azul", "❯ 2. Type something.", "Enter to select · Esc to cancel"])
+        #expect(t.textoLivre && !t.segura(tipo: "claude"))
+    }
+
+    @Test func listaDaRespostaNaoEhMenu() {
+        #expect(!ler(["1. Yes", "2. No", "escolha uma"]).opcao)
+        // Mensagem sua que começa com número, com o Codex trabalhando: tem opção, não tem dica.
+        let t = ler(["› 1. arrume o botão", "", "Working"])
+        #expect(t.opcao && !t.dica && !t.menu(tipo: "codex", caixaVista: false))
+        #expect(!ler(["❯ oi", "esc to interrupt"]).opcao)
+    }
+
+    @Test func menuSemNumeroEHooksDoCodex() {
+        #expect(ler(["❯ No, exit", "  Yes, I accept", "Enter to confirm · Esc to cancel"]).segura(tipo: "claude"))
+        #expect(ler(["Hooks need review", "Press t to trust all"]).segura(tipo: "codex"))
+    }
+
+    @Test func noClaudeACaixaQueSumiuTrocaPeloTerminal() {
+        #expect(ler(["alguma tela"]).menu(tipo: "claude", caixaVista: true))
+        #expect(!ler(["alguma tela"]).menu(tipo: "claude", caixaVista: false))
+    }
+}

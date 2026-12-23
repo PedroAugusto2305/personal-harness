@@ -61,6 +61,8 @@ public struct JanelaDeUso: Codable, Sendable, Equatable {
 public struct LimitesDaConta: Codable, Sendable, Equatable {
     public var five_hour: JanelaDeUso?
     public var seven_day: JanelaDeUso?
+    public var plan: String?
+    public var updated_at: Double?
 }
 
 /// Contas de uma CLI (`Accounts[provider]`): a em uso e a lista (a base só usa a em uso).
