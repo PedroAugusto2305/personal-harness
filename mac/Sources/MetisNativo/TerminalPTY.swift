@@ -24,7 +24,20 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
 
     let sessaoId: String
     @ObservationIgnored let vista: TerminalDaMetis
-    private(set) var situacao: Situacao = .ligando
+    private(set) var situacao: Situacao = .ligando { didSet { if situacao != oldValue { lerTelaDepois() } } }
+    /// Etapa 6: `claude`, `codex` ou `shell`. Só o terminal de agente tem a tela lida atrás de menus.
+    @ObservationIgnored let tipo: String
+    /// Um menu do agente segura as mensagens (a da barra e as que o núcleo manda).
+    private(set) var menuSegura = false
+    /// Há um menu do agente na tela, firme por um instante: com a conversa na frente, o terminal aparece.
+    private(set) var menuAberto = false
+    /// O mesmo, sem esperar ficar firme (as teclas da barra vazia).
+    @ObservationIgnored private(set) var menuNaTela = false
+    @ObservationIgnored private var caixaVista = false
+    @ObservationIgnored private var leituraMarcada = false
+    @ObservationIgnored private var firmar: DispatchWorkItem?
+    /// A busca no terminal (⌘F): a caixa é a da MÊTIS, quem procura é o SwiftTerm.
+    var busca: BuscaDoTerminal?
     /// Quando o terminal apareceu pela última vez (para soltar os mais antigos, `TerminaisEstado`).
     @ObservationIgnored var ultimaVez = Date()
 
@@ -43,8 +56,9 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
     /// Abrir link do terminal (⌘clique); o navegador embutido é outra tarefa, então vai para o Mac.
     @ObservationIgnored var aoAbrirLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
-    init(sessao: String, runtimeAtual: @escaping @MainActor () -> Runtime?, aparencia: AparenciaDoTerminal) {
+    init(sessao: String, tipo: String, runtimeAtual: @escaping @MainActor () -> Runtime?, aparencia: AparenciaDoTerminal) {
         sessaoId = sessao
+        self.tipo = tipo
         self.runtimeAtual = runtimeAtual
         // 5.000 linhas de histórico, como o xterm.js da tela React (o padrão do SwiftTerm é 500, e a
         // busca e a rolagem não alcançam o que saiu dele).
@@ -130,6 +144,7 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
         abriuUmaVez = true
         tentativas = 0
         situacao = .ligado
+        if menuSegura { conexao.menu(aberto: true) }
         if let tamanho { conexao.redimensionar(cols: tamanho.cols, rows: tamanho.rows) }
     }
 
@@ -172,6 +187,7 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
             return
         }
         vista.feed(byteArray: bytes[...])
+        lerTelaDepois()
     }
 
     private func tentarEntregar() {
@@ -183,12 +199,66 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
                 let tudo = self.esperando
                 self.esperando = []
                 self.vista.feed(byteArray: tudo[...])
+                self.lerTelaDepois()
             }
         }
     }
 
     /// Cola como colagem de verdade (um caminho arrastado): quem entrega é o núcleo.
     func colar(_ texto: String) { conexao?.colar(texto) }
+
+    /// Mensagem da barra: colagem e Enter, entregues pelo núcleo quando a CLI estiver pronta.
+    func submeter(_ texto: String) { conexao?.submeter(texto) }
+
+    /// Teclas cruas (as setas e o Esc da barra vazia).
+    func digitar(_ sequencia: String) { conexao?.entrada(sequencia) }
+
+    // MARK: - O menu do agente
+
+    /// Lê a tela depois que ela mudou, no máximo umas 15 vezes por segundo.
+    private func lerTelaDepois() {
+        guard tipo != "shell", !leituraMarcada else { return }
+        leituraMarcada = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.066) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.leituraMarcada = false
+                self?.lerTela()
+            }
+        }
+    }
+
+    private func lerTela() {
+        guard situacao == .ligado else { return notar(segura: false, menu: false) }
+        if vista.canScroll, vista.scrollPosition < 1 { return }  // rolado para cima: não é a tela de agora
+        var linhas = vista.visibleRowsText(0..<200).map { TelaDoAgente.Linha($0) }
+        // Só as linhas do ❯ precisam do estilo: a dica apagada dentro da caixa vazia não é texto seu.
+        if let ultima = linhas.lastIndex(where: { $0.texto.contains("❯") }),
+           let foto = vista.terminalContentSnapshot(region: .viewport), ultima < foto.rows.count {
+            let celulas = foto.rows[ultima].cells
+            linhas[ultima].forte = celulas.map { $0.attribute.style.contains(.dim) || $0.text.isEmpty ? " " : $0.text }.joined()
+        }
+        let tela = TelaDoAgente.ler(linhas)
+        if tela.caixa { caixaVista = true }
+        notar(segura: tela.segura(tipo: tipo), menu: tela.menu(tipo: tipo, caixaVista: caixaVista))
+    }
+
+    private func notar(segura: Bool, menu: Bool) {
+        if segura != menuSegura {
+            menuSegura = segura
+            conexao?.menu(aberto: segura)  // o núcleo segura na hora, sem esperar ficar firme
+        }
+        guard menu != menuNaTela else { return }
+        menuNaTela = menu
+        firmar?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.menuAberto != self.menuNaTela else { return }
+                self.menuAberto = self.menuNaTela
+            }
+        }
+        firmar = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + (menu ? 0.45 : 0.7), execute: item)
+    }
 
     // MARK: - Aparência e ações
 
@@ -210,11 +280,13 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
         vista.window?.makeFirstResponder(vista)
     }
 
-    /// ⌘F: a barra de busca do próprio SwiftTerm (texto, maiúsculas, palavra inteira e regex).
-    func buscar() {
-        let item = NSMenuItem()
-        item.tag = NSTextFinder.Action.showFindInterface.rawValue
-        vista.performTextFinderAction(item)
+    /// ⌘F: a caixa de busca da MÊTIS (texto, maiúsculas, expressão regular e quantos achou).
+    func buscar() { if busca == nil { busca = BuscaDoTerminal(vista: vista) } else { busca?.pedidos += 1 } }
+
+    func fecharBusca() {
+        busca?.limpar()
+        busca = nil
+        focar()
     }
 
     // MARK: - TerminalViewDelegate
@@ -246,6 +318,45 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
 
     func iTermContent(source: TerminalView, content: ArraySlice<UInt8>) {}
     func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
+}
+
+/// O que se procura num terminal e onde se está.
+@MainActor @Observable
+final class BuscaDoTerminal {
+    @ObservationIgnored private weak var vista: TerminalView?
+    var texto = "" { didSet { if texto != oldValue { procurar() } } }
+    var maiusculas = false { didSet { procurar() } }
+    var regex = false { didSet { procurar() } }
+    private(set) var atual = 0
+    private(set) var total = 0
+    /// Sobe a cada ⌘F com a caixa já aberta (o campo pega o foco de novo).
+    var pedidos = 0
+
+    init(vista: TerminalView) { self.vista = vista }
+
+    private var opcoes: SearchOptions { SearchOptions(caseSensitive: maiusculas, regex: regex, wholeWord: false) }
+
+    /// O texto mudou: começa do achado mais recente, que é o que se vê no pé do terminal.
+    private func procurar() {
+        vista?.clearSearch()
+        guard !texto.isEmpty else { atual = 0; total = 0; return }
+        vista?.findPrevious(texto, options: opcoes)
+        contar()
+    }
+
+    func andar(_ passo: Int) {
+        guard !texto.isEmpty else { return }
+        if passo > 0 { vista?.findNext(texto, options: opcoes) } else { vista?.findPrevious(texto, options: opcoes) }
+        contar()
+    }
+
+    private func contar() {
+        guard let resumo = vista?.searchMatchSummary(texto, options: opcoes) else { return }
+        atual = resumo.index
+        total = resumo.total
+    }
+
+    func limpar() { vista?.clearSearch() }
 }
 
 /// As cores e a letra do terminal: o tema do Ghostty guardado no núcleo (o mesmo da MÊTIS atual)
@@ -301,15 +412,19 @@ enum Caminhos {
 /// quando o painel muda (trocar de aba, dividir): o SwiftUI desfaz a caixa, o terminal continua.
 struct TerminalPTY: NSViewRepresentable {
     let hospede: HospedeDoTerminal
+    /// Atrás da conversa, o terminal continua ligado e do tamanho do painel, mas não gasta desenho.
+    var escondido = false
 
     func makeNSView(context: Context) -> CaixaDoTerminal {
         let caixa = CaixaDoTerminal()
         caixa.acolher(hospede.vista)
+        hospede.vista.isHidden = escondido
         return caixa
     }
 
     func updateNSView(_ caixa: CaixaDoTerminal, context: Context) {
         caixa.acolher(hospede.vista)
+        if hospede.vista.isHidden != escondido { hospede.vista.isHidden = escondido }
     }
 
     static func dismantleNSView(_ caixa: CaixaDoTerminal, coordinator: ()) {

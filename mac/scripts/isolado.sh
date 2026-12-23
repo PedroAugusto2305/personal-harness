@@ -1,0 +1,50 @@
+#!/bin/bash
+# Bancada da MÊTIS nativa: um núcleo isolado (outra pasta de dados, outra porta, outro HOME), com
+# projetos de exemplo e um `claude` de mentira, e o app aberto nele. Não toca no núcleo em uso, nas
+# contas das CLIs nem nas preferências do app instalado.
+#
+#   mac/scripts/isolado.sh                                   # abre o app para mexer; fecha tudo ao sair
+#   mac/scripts/isolado.sh --foto /tmp/a.png --espera 6      # o que vier depois vai para o app
+#   METIS_BANCADA_ANTES='curl …' mac/scripts/isolado.sh …    # roda depois de criar as sessões ($URL, $TOKEN, $S1)
+set -euo pipefail
+AQUI=$(cd "$(dirname "$0")/.." && pwd)
+CORE=${METIS_BANCADA_CORE:-$AQUI/../core/.venv/bin/harness-core}
+APP=${METIS_BANCADA_APP:-$AQUI/build/MÊTIS nativa.app/Contents/MacOS/MetisNativo}
+[[ -x "$CORE" ]] || { echo "falta o núcleo desta cópia: (cd core && uv sync)"; exit 1; }
+[[ -x "$APP" ]] || { echo "falta o app: mac/scripts/montar.sh"; exit 1; }
+
+TMP=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/metis-bancada.XXXXXX")" && pwd -P)
+CASA="$TMP/casa"; export TOKEN; TOKEN=$(openssl rand -hex 16)
+PORTA=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+export URL="http://127.0.0.1:$PORTA"
+mkdir -p "$CASA/.harness" "$TMP/Brain/01-PROJETOS/Loja" "$TMP/worktrees" "$TMP/projetos/loja/Sources" "$TMP/projetos/vazia" "$TMP/perfis" "$TMP/bin"
+cp "$AQUI/scripts/isolado/claude" "$AQUI/scripts/isolado/conversa.jsonl" "$TMP/bin/"
+printf 'import Foundation\n\nstruct Barra {\n    var texto = ""\n}\n' > "$TMP/projetos/loja/Sources/Barra.swift"
+printf -- '---\ntipo: projeto\nstatus: ativo\n---\n# Loja\n' > "$TMP/Brain/01-PROJETOS/Loja/Loja.md"
+printf -- '---\ntipo: decisao\nprojeto: Loja\n---\n# Entrega pelo núcleo\n' > "$TMP/Brain/01-PROJETOS/Loja/Entrega da mensagem é do núcleo.md"
+(cd "$TMP/projetos/loja" && git init -q -b main && git add . && git -c user.name=bancada -c user.email=bancada@exemplo commit -qm inicial)
+
+AMBIENTE=(env -u HARNESS_SESSION_ID -u HARNESS_CORE_URL "HOME=$CASA" "HARNESS_HOME=$CASA/.harness" "HARNESS_MAIN_HOME=$CASA/.harness" "HARNESS_PROFILES_DIR=$TMP/perfis"
+  "HARNESS_PORT=$PORTA" "HARNESS_TOKEN=$TOKEN" "HARNESS_WORKTREES_DIR=$TMP/worktrees" "HARNESS_PROJECTS_DIR=$TMP/projetos"
+  "HARNESS_CLAUDE_JSON=$CASA/.claude.json" "BRAIN_VAULT=$TMP/Brain" METIS_TESTE_RAPIDO=1 "PATH=$TMP/bin:$PATH")
+"${AMBIENTE[@]}" "$CORE" > "$TMP/nucleo.log" 2>&1 &
+NUCLEO=$!
+fim() {
+  curl -fsS -m 5 -X POST -H "X-Harness-Token: $TOKEN" "$URL/desligar?terminais=fechar" >/dev/null 2>&1 || true
+  for _ in $(seq 40); do kill -0 "$NUCLEO" 2>/dev/null || break; sleep 0.25; done
+  kill "$NUCLEO" 2>/dev/null || true
+  # A pasta foi criada aqui em cima, por este script.
+  if [[ "${METIS_BANCADA_GUARDAR:-}" == 1 ]]; then echo "dados: $TMP"; else rm -rf "$TMP"; fi
+}
+trap fim EXIT
+for _ in $(seq 160); do curl -fsS -m 1 "$URL/health" >/dev/null 2>&1 && break; sleep 0.25; done
+pedir() { curl -fsS -m 10 -X "$1" -H "X-Harness-Token: $TOKEN" -H 'Content-Type: application/json' "$URL$2" ${3:+-d "$3"}; }
+for p in loja vazia; do pedir POST /projects "{\"path\":\"$TMP/projetos/$p\"}" >/dev/null || echo "aviso: projeto $p não entrou"; done
+criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
+export S1 S2 S3
+S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
+sleep 1.5
+ARGS=("$@"); [[ " $* " == *" --tela "* ]] || ARGS=(--tela terminal --sessao "$S1" "$@")
+[[ -n "${METIS_BANCADA_ANTES:-}" ]] && (eval "$METIS_BANCADA_ANTES") &
+"${AMBIENTE[@]}" "CFFIXED_USER_HOME=$CASA" "METIS_DEPURAR=${METIS_DEPURAR:-0}" "$APP" "${ARGS[@]}" 2> "$TMP/app.log" || { echo "o app saiu com erro:"; tail -20 "$TMP/app.log"; }
+grep -vE '^$' "$TMP/app.log" | grep -iE 'fatal|error|crash' | head -5 || true; [[ "${METIS_DEPURAR:-0}" == 1 ]] && grep DBG "$TMP/app.log" | head -${METIS_DBG_LINHAS:-30} || true

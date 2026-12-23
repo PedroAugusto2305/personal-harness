@@ -31,7 +31,9 @@ struct Menus: Commands {
         CommandMenu("Terminais") {
             let t = estado.terminais!
             let aqui = estado.tela == .terminais && estado.nucleo != nil
-            Button("Terminais") { estado.tela = .terminais }.keyboardShortcut("t", modifiers: .command)
+            Button("Terminais") { estado.tela = .terminais }.keyboardShortcut("t", modifiers: [.command, .control])
+            // ⌘T abre um terminal na worktree em foco, venha de onde vier (a tela vai junto).
+            Button("Novo terminal") { estado.tela = .terminais; t.criar("shell") }.keyboardShortcut("t", modifiers: .command).disabled(estado.nucleo == nil)
             Button(t.flutuanteAberto ? "Esconder o terminal flutuante" : "Terminal flutuante") { t.alternarFlutuante() }
                 .keyboardShortcut("`", modifiers: .control)
                 .disabled(estado.nucleo == nil)
@@ -46,10 +48,11 @@ struct Menus: Commands {
             Divider()
             Button("Novo Claude aqui") { t.criar("claude") }.disabled(!aqui)
             Button("Novo Codex aqui") { t.criar("codex") }.disabled(!aqui)
-            Button("Novo terminal aqui") { t.criar("shell") }.disabled(!aqui)
             Divider()
-            Button("Buscar no terminal") { if let id = t.focada { t.hospedes[id]?.buscar() } }
-                .keyboardShortcut("f", modifiers: .command).disabled(!aqui || t.focada == nil)
+            let agente = t.focada.flatMap { estado.sessoes[$0] }.map { $0.kind != "shell" } == true
+            Button("Buscar") { t.buscar() }.keyboardShortcut("f", modifiers: .command).disabled(!aqui || t.focada == nil)
+            Button("Alternar conversa e terminal") { t.alternarVista() }.keyboardShortcut("t", modifiers: [.command, .shift]).disabled(!aqui || !agente)
+            Button("Ditar") { if let id = t.focada { t.barra(id).alternarDitado() } }.keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!aqui || !agente)
             Divider()
             Button("Dividir à direita") { t.dividir(.direita) }.keyboardShortcut("d", modifiers: .command).disabled(!aqui)
             Button("Dividir para baixo") { t.dividir(.baixo) }.keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!aqui)

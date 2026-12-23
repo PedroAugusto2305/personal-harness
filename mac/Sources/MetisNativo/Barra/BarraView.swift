@@ -1,0 +1,254 @@
+import MetisNucleo
+import SwiftUI
+
+/// A barra de entrada no pé do painel do agente: escreve ou dita, revisa e manda. ⏎ envia, ⌥⏎ só cola,
+/// ⇧⏎ quebra a linha. Os anexos aparecem como prévia, e o modelo e a força se escolhem aqui.
+struct BarraView: View {
+    let estado: EstadoApp
+    let sessao: Sessao
+    let barra: BarraDoAgente
+    let ver: (Visto) -> Void
+    let aoFocar: () -> Void
+    @Environment(\.tema) private var tema
+    @State private var altura: CGFloat = 25
+    @State private var arrastando = false
+    @State private var atalhos = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let aviso { aviso }
+            VStack(alignment: .leading, spacing: 9) {
+                if !barra.anexos.isEmpty {
+                    FlowDeAnexos {
+                        ForEach(barra.anexos) { a in
+                            CartaoDeAnexo(nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, miniatura: a.caminho.flatMap { estado.nucleo?.miniatura($0) },
+                                          local: a.local, estado: a.estado, tirar: { barra.tirar(a.id) }) {
+                                if let c = a.caminho { ver(.arquivo(c)) } else if let i = a.local { ver(.imagem(i, titulo: a.nome)) }
+                            }
+                        }
+                    }
+                }
+                if barra.ditado.fase == .gravando { OndaDoDitado(ditado: barra.ditado) } else {
+                    CampoDaBarra(barra: barra, dica: dica, ligado: barra.ditado.fase != .transcrevendo, altura: $altura, aoFocar: aoFocar).frame(height: altura)
+                }
+                linha
+            }
+            .padding(.horizontal, 14).padding(.top, 11).padding(.bottom, 9)
+            .background(tema.cor("side"), in: RoundedRectangle(cornerRadius: 17))
+            .overlay { RoundedRectangle(cornerRadius: 17).stroke(tema.cor(arrastando ? "acc" : "line2"), lineWidth: arrastando ? 2 : 1) }
+            .overlay(alignment: .topLeading) {
+                if let s = barra.sugestao {
+                    ListaDeSugestoes(sugestao: s) { barra.aceitar($0) }.alignmentGuide(.top) { $0[.bottom] + 8 }
+                }
+            }
+        }
+        .frame(maxWidth: 860)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 12)
+        .background(tema.cor("bg"))
+        .dropDestination(for: URL.self) { urls, _ in
+            let arquivos = urls.filter(\.isFileURL).map(\.path)
+            barra.anexar(arquivos)
+            return !arquivos.isEmpty
+        } isTargeted: { arrastando = $0 }
+        .task(id: sessao.id) { await barra.lerModelos() }
+        .background {
+            if barra.ditado.fase == .gravando { Button("") { barra.ditado.descartar() }.keyboardShortcut(.cancelAction).opacity(0) }
+        }
+    }
+
+    private var dica: String {
+        switch barra.ditado.fase {
+        case .transcrevendo: "Transcrevendo no seu Mac…"
+        case .abrindo: "Abrindo o microfone…"
+        default: barra.anexos.isEmpty ? "Responda ou peça algo…  @ cita uma nota · / roda um comando" : "Diga o que fazer com os anexos…"
+        }
+    }
+
+    // MARK: - Aviso em cima da barra
+
+    private var aviso: AnyView? {
+        if let erro = barra.erro {
+            return AnyView(HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(tema.cor("err"))
+                Text(erro).foregroundStyle(tema.cor("tx")).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button("Fechar") { barra.erro = nil }.buttonStyle(.plain).foregroundStyle(tema.cor("mut"))
+            }.font(.metis(12)).padding(.horizontal, 6))
+        }
+        if let texto = barra.aplicando ?? (barra.fila != nil ? esperando : nil) {
+            return AnyView(HStack(spacing: 8) {
+                ProgressView().controlSize(.mini)
+                Text(texto).foregroundStyle(tema.cor("mut"))
+                Spacer(minLength: 4)
+                if barra.fila != nil { Button("Não mandar") { barra.desistirDaFila() }.buttonStyle(.plain).foregroundStyle(tema.cor("acct")) }
+            }.font(.metis(12)).padding(.horizontal, 6))
+        }
+        return nil
+    }
+
+    private var esperando: String {
+        barra.esperaMenu ? "O agente está com um menu na tela: a mensagem vai assim que ele fechar" : barra.enviando ? "Vai assim que o anexo subir" : "Vai assim que o agente estiver pronto"
+    }
+
+    // MARK: - A linha de baixo
+
+    private var linha: some View {
+        HStack(spacing: 4) {
+            switch barra.ditado.fase {
+            case .gravando:
+                Pilula(simbolo: "stop.fill", rotulo: "Parar", ajuda: "Parar e transcrever (⌘⇧M)", cor: "err") { barra.pararDitado() }
+                BotaoIcone(simbolo: "xmark", ajuda: "Descartar (Esc)") { barra.ditado.descartar() }
+            case .parado: Pilula(simbolo: "mic", rotulo: "Ditar", ajuda: "Ditar (⌘⇧M): o áudio é transcrito no seu Mac") { barra.alternarDitado() }
+            default:
+                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text(barra.ditado.fase == .abrindo ? "Abrindo…" : "Transcrevendo…") }
+                    .font(.metis(12)).foregroundStyle(tema.cor("mut")).padding(.horizontal, 9)
+            }
+            Pilula(simbolo: "paperclip", rotulo: "Anexar", ajuda: "Anexar arquivos (ou colar um print com ⌘V, ou arrastar do Finder)") { barra.escolherArquivos() }
+            Pilula(simbolo: "at", rotulo: "Nota", ajuda: "Citar uma nota do Brain (o mesmo que digitar @)") { barra.citarNota() }
+            escolhas
+            Spacer(minLength: 6)
+            BotaoIcone(simbolo: "keyboard", ajuda: "Atalhos da barra") { atalhos.toggle() }
+                .popover(isPresented: $atalhos, arrowEdge: .top) { AtalhosDaBarra(agente: sessao.kind == "codex" ? "Codex" : "Claude").environment(\.tema, tema) }
+            if sessao.status == "working", barra.vazia {
+                Button { estado.terminais.hospedes[sessao.id]?.digitar("\u{1b}") } label: { redondo("stop.fill", ligado: true, cor: "elev", tinta: "tx") }
+                    .buttonStyle(.plain).help("Interromper o agente (Esc)")
+            } else {
+                let ligado = !barra.vazia && !barra.quebrada && barra.ditado.fase == .parado && barra.fila == nil
+                Button { barra.enviar() } label: { redondo("arrow.up", ligado: ligado, cor: "acc", tinta: "onacc") }
+                    .buttonStyle(.plain).disabled(!ligado).help("Enviar (⏎) · ⌥⏎ só cola · ⇧⏎ quebra a linha")
+            }
+        }
+    }
+
+    private func redondo(_ simbolo: String, ligado: Bool, cor: String, tinta: String) -> some View {
+        Image(systemName: simbolo).font(.system(size: 13, weight: .bold)).foregroundStyle(tema.cor(ligado ? tinta : "fnt"))
+            .frame(width: 30, height: 30).background(tema.cor(ligado ? cor : "elev"), in: Circle())
+    }
+
+    @ViewBuilder
+    private var escolhas: some View {
+        let (modelo, forca) = RegrasDaBarra.escolha(sessao, barra.modelos)
+        let trava = barra.travaDoModelo
+        Menu {
+            if let m = barra.modelos {
+                let padrao = m.padrao.modelo.map { m.nome($0) } ?? (sessao.kind == "claude" ? "o que o Claude Code escolher" : "o do config do Codex")
+                item((m.padrao.do_agente == true ? "O do agente" : "Padrão da CLI") + " (\(padrao))", ligado: sessao.modelo == nil) { barra.escolherModelo(nil) }
+                Divider()
+                ForEach(m.modelos.filter { !(m.padrao.do_agente == true && $0.id == m.padrao.modelo) }) { x in
+                    item(x.nome, ligado: sessao.modelo == x.id) { barra.escolherModelo(x.id) }
+                }
+            }
+        } label: { rotulo("cpu", modelo.isEmpty ? "Modelo" : modelo) }
+            .modifier(MenuDePilula(ajuda: trava ?? "Modelo desta conversa (vale a partir da próxima resposta)", ligado: trava == nil))
+        Menu {
+            if let m = barra.modelos {
+                item("Padrão" + (m.padrao.esforco.map { " (\(RegrasDaBarra.nomeDaForca($0).lowercased()))" } ?? ""), ligado: sessao.esforco == nil) { barra.escolherForca(nil) }
+                Divider()
+                ForEach(m.forcas(sessao.modelo), id: \.self) { f in
+                    let dica = RegrasDaBarra.forcas.first { $0.id == f }?.dica
+                    item(RegrasDaBarra.nomeDaForca(f) + (dica.map { ": \($0)" } ?? ""), ligado: sessao.esforco == f) { barra.escolherForca(f) }
+                }
+            }
+        } label: { rotulo("gauge.with.needle", forca.isEmpty ? "Força" : forca) }
+            .modifier(MenuDePilula(ajuda: trava ?? "Força do raciocínio desta conversa", ligado: trava == nil))
+    }
+
+    private func item(_ titulo: String, ligado: Bool, _ acao: @escaping () -> Void) -> some View {
+        Button(action: acao) { if ligado { Label(titulo, systemImage: "checkmark") } else { Text(titulo) } }
+    }
+
+    private func rotulo(_ simbolo: String, _ texto: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: simbolo).font(.system(size: 11.5))
+            Text(texto).font(.metis(12, .medium)).lineLimit(1)
+        }
+    }
+}
+
+private struct MenuDePilula: ViewModifier {
+    let ajuda: String
+    let ligado: Bool
+    @Environment(\.tema) private var tema
+
+    func body(content: Content) -> some View {
+        content.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .foregroundStyle(tema.cor("mut")).opacity(ligado ? 1 : 0.5)
+            .padding(.horizontal, 9).frame(height: 28).contentShape(Rectangle())
+            .disabled(!ligado).help(ajuda)
+    }
+}
+
+struct Pilula: View {
+    let simbolo: String
+    let rotulo: String
+    let ajuda: String
+    var cor = "mut"
+    let acao: () -> Void
+    @Environment(\.tema) private var tema
+    @State private var sobre = false
+
+    var body: some View {
+        Button(action: acao) {
+            HStack(spacing: 5) {
+                Image(systemName: simbolo).font(.system(size: 12))
+                Text(rotulo).font(.metis(12, .medium))
+            }
+            .foregroundStyle(tema.cor(sobre && cor == "mut" ? "tx" : cor))
+            .padding(.horizontal, 9).frame(height: 28)
+            .background(sobre ? tema.cor("elev") : .clear, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).fixedSize().onHover { sobre = $0 }.help(ajuda)
+    }
+}
+
+struct ListaDeSugestoes: View {
+    let sugestao: BarraDoAgente.Sugestao
+    let aceitar: (BarraDoAgente.Sugestao.Item) -> Void
+    @Environment(\.tema) private var tema
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(Array(sugestao.itens.enumerated()), id: \.offset) { i, item in
+                Button { aceitar(item) } label: {
+                    HStack(spacing: 10) {
+                        Text(item.rotulo).font(item.mono ? .metisMono(12.5) : .metis(13)).foregroundStyle(tema.cor("tx")).lineLimit(1).layoutPriority(1)
+                        Text(item.detalhe).font(.metis(12)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10).frame(height: 29)
+                    .background(i == sugestao.escolhida ? tema.cor("sel") : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(5).frame(width: 520)
+        .background(tema.cor("elev"), in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).stroke(tema.cor("line2"), lineWidth: 1))
+        .shadow(color: .black.opacity(0.3), radius: 16, y: 6)
+    }
+}
+
+struct AtalhosDaBarra: View {
+    let agente: String
+    @Environment(\.tema) private var tema
+
+    var body: some View {
+        let linhas: [(String, String)] = [
+            ("⏎", "envia"), ("⌥⏎", "só cola no terminal, sem enviar"), ("⇧⏎", "quebra a linha"), ("@", "cita uma nota do Brain"), ("/", "comandos e skills do \(agente)"),
+            ("⌘V", "print ou arquivo copiado vira anexo"), ("⌘⇧M", "dita, e para de ditar"), ("⌘⇧T", "alterna conversa e terminal"), ("⌘F", "busca na conversa ou no terminal"),
+            ("↑ ↓ ⏎ Esc", "com a barra vazia, vão para o menu do \(agente)"), ("⇧⇥", "com a barra vazia, troca o modo do \(agente)"), ("⌃C", "com a barra vazia, interrompe"),
+        ]
+        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
+            ForEach(linhas, id: \.0) { tecla, faz in
+                GridRow {
+                    Text(tecla).font(.metisMono(12, .medium)).foregroundStyle(tema.cor("tx"))
+                    Text(faz).font(.metis(12.5)).foregroundStyle(tema.cor("mut"))
+                }
+            }
+        }
+        .padding(16)
+    }
+}

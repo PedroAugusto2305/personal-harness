@@ -24,6 +24,9 @@ public struct Sessao: Codable, Sendable, Identifiable, Hashable {
     public var exit_code: Int?
     public var dono: String?
     public var modelo: String?
+    /// Etapa 6: a força escolhida para esta conversa e a linha de estado do Claude (contexto, custo, modelo).
+    public var esforco: String?
+    public var statusline: LinhaDeEstado?
 
     public init(id: String, title: String, kind: String, status: String, cwd: String, agent: String? = nil) {
         self.id = id
