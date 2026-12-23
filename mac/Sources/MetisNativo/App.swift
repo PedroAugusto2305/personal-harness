@@ -11,6 +11,7 @@ import SwiftUI
 /// `--sem-abertura` (não dispara o gatilho `abertura` da versão pronta; com `--foto`, também não),
 /// `--acao reiniciar|perfil:<id>` (depois de ligar, reinicia o núcleo ou troca de perfil, sem confirmar),
 /// `--vista conversa|terminal` (o que o painel do agente mostra), `--buscar <texto>` (abre a busca ⌘F com ele),
+/// `--escrever <texto>` (escreve na barra sem enviar) e `--anexar <arquivo>` (pode repetir),
 /// `--mandar <texto>` (escreve na barra e envia, como se você tivesse digitado; pode repetir, um a cada 2 s),
 /// `--web <endereço>` (abre o painel do navegador com uma aba nesse endereço; `--design` liga o modo de design nela).
 struct Pedido {
@@ -31,6 +32,9 @@ struct Pedido {
     var buscar: String?
     /// Etapa 6, para a bancada (mac/scripts/isolado.sh).
     var mandar: [String] = []
+    /// Escreve na barra sem enviar (as sugestões do `/` e do `@`) e põe arquivos como anexo.
+    var escrever: String?
+    var anexar: [String] = []
     var vista: VistaDoAgente?
     /// F2: abre o painel do navegador com uma aba nesse endereço (`--web <url>`).
     var web: String?
@@ -54,6 +58,8 @@ struct Pedido {
                 if partes.count == 2 { pedido.largura = partes[0]; pedido.altura = partes[1] }
             case "--buscar": pedido.buscar = proximo()
             case "--mandar": if let texto = proximo() { pedido.mandar.append(texto) }
+            case "--escrever": pedido.escrever = proximo()
+            case "--anexar": if let caminho = proximo() { pedido.anexar.append(caminho) }
             case "--vista": pedido.vista = proximo().flatMap(VistaDoAgente.init(rawValue:))
             case "--web": pedido.web = proximo()
             case "--design": pedido.design = true

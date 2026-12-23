@@ -558,7 +558,7 @@ final class TerminaisEstado {
 
     /// O que a linha de comando pediu para o agente em foco (`Pedido`), uma vez, com a tela já montada.
     func atender(_ pedido: Pedido) {
-        guard let id = pedido.sessao, !atendeu, pedido.vista != nil || pedido.buscar != nil || !pedido.mandar.isEmpty else { return }
+        guard let id = pedido.sessao, !atendeu, pedido.vista != nil || pedido.buscar != nil || pedido.escrever != nil || !(pedido.mandar + pedido.anexar).isEmpty else { return }
         atendeu = true
         if let vista = pedido.vista { vistas[id] = vista }
         Task {
@@ -567,6 +567,12 @@ final class TerminaisEstado {
                 barra(id).texto = texto
                 barra(id).enviar()
                 try? await Task.sleep(for: .seconds(2))
+            }
+            if !pedido.anexar.isEmpty { barra(id).anexar(pedido.anexar) }
+            if let texto = pedido.escrever {
+                barra(id).focar()
+                // Pelo campo, como quem digita: é o que abre as sugestões.
+                barra(id).campo?.insertText(texto, replacementRange: NSRange(location: NSNotFound, length: 0))
             }
             if let texto = pedido.buscar {
                 buscar(id)

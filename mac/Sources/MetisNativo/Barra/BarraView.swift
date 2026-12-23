@@ -37,9 +37,11 @@ struct BarraView: View {
             .background(tema.cor("side"), in: RoundedRectangle(cornerRadius: 17))
             .overlay { RoundedRectangle(cornerRadius: 17).stroke(tema.cor(arrastando ? "acc" : "line2"), lineWidth: arrastando ? 2 : 1) }
             .overlay(alignment: .topLeading) {
-                if let s = barra.sugestao {
-                    ListaDeSugestoes(sugestao: s) { barra.aceitar($0) }.alignmentGuide(.top) { $0[.bottom] + 8 }
+                // Altura zero presa por baixo: a lista cresce para cima, por cima da conversa.
+                VStack {
+                    if let s = barra.sugestao { ListaDeSugestoes(sugestao: s) { barra.aceitar($0) } }
                 }
+                .fixedSize().frame(height: 0, alignment: .bottom).offset(y: -8)
             }
         }
         .frame(maxWidth: 860)
