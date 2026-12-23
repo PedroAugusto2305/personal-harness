@@ -42,6 +42,11 @@ struct Raiz: View {
             }
         }
         .overlay(alignment: .bottom) { faixa }
+        // Um pedido de aprovação segue você por qualquer tela (no Início ele já está na Entrada).
+        // Em cima, para não tapar a barra de entrada.
+        .overlay(alignment: .topTrailing) {
+            if estado.tela != .inicio, let pedido = estado.aprovacoes.first { CartaoDeAprovacao(estado: estado, pedido: pedido).padding(.trailing, 20).padding(.top, 96) }
+        }
     }
 
     @ViewBuilder
@@ -74,6 +79,13 @@ struct Raiz: View {
             .background(tema.cor("elev"), in: Capsule())
             .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
             .padding(.bottom, 18)
+        } else if let recado = estado.recado {
+            Text(recado).font(.metis(12.5)).foregroundStyle(tema.cor("tx")).lineLimit(3)
+                .padding(.horizontal, 16).padding(.vertical, 9).frame(maxWidth: 560)
+                .background(tema.cor("elev"), in: RoundedRectangle(cornerRadius: 14))
+                .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+                .padding(.bottom, 18)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }
@@ -157,38 +169,6 @@ struct LinhaDeSessao: View {
             .overlay(alignment: .bottom) { if !ultima { Rectangle().fill(tema.hair).frame(height: 1) } }
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// O Início da base: quem está trabalhando agora e o núcleo. A ágora e a Entrada chegam na F3.
-struct InicioTela: View {
-    let estado: EstadoApp
-    @Environment(\.tema) private var tema
-
-    var body: some View {
-        let vivas = estado.sessoesVivas
-        let pedem = vivas.filter { $0.status == "waiting" }
-        let trabalhando = vivas.filter { $0.status == "working" }
-        Pagina {
-            Cabecalho(titulo: "Início", texto: "Os terminais vivos no núcleo de uso, ao lado da MÊTIS atual. Clique num deles para abrir na tela de Terminais (⌘T). A ágora, a Entrada e as aprovações chegam na F3; por enquanto, elas seguem na MÊTIS atual.")
-            HStack(spacing: 12) {
-                Ladrilho(rotulo: "Pedem você", valor: "\(pedem.count)", rodape: pedem.first?.title ?? "ninguém esperando", mono: false)
-                Ladrilho(rotulo: "Trabalhando", valor: "\(trabalhando.count)", rodape: "\(vivas.count) terminais abertos", mono: false)
-                Ladrilho(rotulo: "Núcleo", valor: "v\(estado.versaoNucleo ?? "?")", rodape: estado.nucleo.map { Formato.caminhoCurto($0.runtime.url) } ?? "", mono: true)
-            }
-            .padding(.bottom, 22)
-            Text("Terminais").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx")).padding(.bottom, 8)
-            if vivas.isEmpty {
-                Text("Nenhum terminal aberto no núcleo.").font(.metis(13)).foregroundStyle(tema.cor("mut"))
-            } else {
-                Cartao {
-                    let ordem = pedem + trabalhando + vivas.filter { $0.status != "waiting" && $0.status != "working" }
-                    ForEach(Array(ordem.enumerated()), id: \.element.id) { i, sessao in
-                        LinhaDeSessao(estado: estado, sessao: sessao, ultima: i == ordem.count - 1)
-                    }
-                }
-            }
-        }
     }
 }
 

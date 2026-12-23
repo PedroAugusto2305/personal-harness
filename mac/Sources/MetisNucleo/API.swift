@@ -16,6 +16,9 @@ public struct Agente: Codable, Sendable, Identifiable, Hashable {
     public var updated_at: Double?
     /// `trabalho` ou `estudo` (v1.5.0).
     public var tipo: String?
+    /// Os estados com pose pintada própria (v1.12.0) e a pasta em que ele abre.
+    public var poses: [String]?
+    public var folder: String?
 
     public init(id: String, name: String, color: String? = nil, sprite: Bool? = nil) {
         self.id = id
@@ -224,8 +227,23 @@ public struct ContaDaCLI: Codable, Sendable, Equatable, Identifiable {
 }
 
 /// Uma aprovação pendente (`Approval`): só o que o aviso usa.
-public struct Aprovacao: Codable, Sendable, Equatable {
+public struct Aprovacao: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var tool: String?
     public var account: String?
+    /// Etapa 7a: quem pede, de que sessão, o que vai fazer e quando pediu.
+    public var session: String?
+    public var who: String?
+    public var summary: String?
+    public var created: Double?
+
+    public init(id: String, tool: String? = nil, account: String? = nil, session: String? = nil, who: String? = nil, summary: String? = nil, created: Double? = nil) {
+        self.id = id
+        self.tool = tool
+        self.account = account
+        self.session = session
+        self.who = who
+        self.summary = summary
+        self.created = created
+    }
 }

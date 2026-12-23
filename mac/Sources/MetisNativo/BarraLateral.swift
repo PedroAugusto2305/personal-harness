@@ -54,13 +54,22 @@ struct BarraLateralView: View {
     private var navegacao: some View {
         VStack(spacing: 1) {
             ForEach(Tela.navegacao, id: \.rotulo) { item in
-                ItemDaBarra(simbolo: item.simbolo, rotulo: item.rotulo, ligado: estado.tela == item.tela, recolhida: recolhida) {
+                ItemDaBarra(simbolo: item.simbolo, rotulo: item.rotulo, ligado: estado.tela == item.tela, recolhida: recolhida, pedem: pedem(item.tela)) {
                     estado.tela = item.tela
                 }
                 .help(recolhida ? item.rotulo : "\(item.rotulo) (⌘\(item.atalho))")
             }
         }
         .padding(.horizontal, 10).padding(.bottom, 8)
+    }
+
+    /// No Início, os pedidos e as conversas esperando resposta; em Conectores, as aprovações.
+    private func pedem(_ tela: Tela) -> Int {
+        switch tela {
+        case .inicio: estado.aprovacoes.count + estado.sessoesVivas.count { $0.kind != "shell" && $0.status == "waiting" && $0.atencao != "terminou" }
+        case .conectores: estado.aprovacoes.count
+        default: 0
+        }
     }
 
     // MARK: - Equipe
@@ -230,6 +239,8 @@ struct ItemDaBarra: View {
     let rotulo: String
     let ligado: Bool
     let recolhida: Bool
+    /// Quantas coisas pedem você nessa tela.
+    var pedem = 0
     let acao: () -> Void
     @State private var sobre = false
 
@@ -245,8 +256,12 @@ struct ItemDaBarra: View {
                 if !recolhida {
                     Text(rotulo).font(.metis(13.5, ligado ? .medium : .regular)).foregroundStyle(tema.cor(ligado ? "tx" : "mut"))
                     Spacer(minLength: 0)
+                    if pedem > 0 {
+                        Text("\(pedem)").font(.metisMono(11, .medium)).foregroundStyle(tema.cor("wait")).padding(.horizontal, 6).background(tema.cor("wait").opacity(0.16), in: Capsule())
+                    }
                 }
             }
+            .overlay(alignment: .topTrailing) { if recolhida && pedem > 0 { Circle().fill(tema.cor("wait")).frame(width: 7, height: 7).offset(x: 3, y: -3) } }
             .padding(.horizontal, 10).frame(height: 32)
             .background(ligado ? tema.cor("elev") : sobre ? tema.cor("side") : .clear, in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
@@ -376,16 +391,5 @@ struct CartaoDeUso: View {
         .padding(10)
         .background(tema.cor("side"), in: RoundedRectangle(cornerRadius: 10))
         .help("Uso dos planos na janela de 5 horas (Contas e uso chega na F3)")
-    }
-}
-
-extension Formato {
-    /// "2 h 10 min", "35 min", "agora" (o `resetIn` do format.ts).
-    static func falta(ate instante: Double, agora: Date = Date()) -> String {
-        let minutos = Int(((instante - agora.timeIntervalSince1970) / 60).rounded(.up))
-        if minutos <= 0 { return "agora" }
-        if minutos < 60 { return "\(minutos) min" }
-        let horas = minutos / 60, resto = minutos % 60
-        return resto == 0 ? "\(horas) h" : "\(horas) h \(resto) min"
     }
 }

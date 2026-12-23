@@ -117,6 +117,16 @@ public enum Formato {
         return cal.component(.year, from: data) == cal.component(.year, from: agora) ? dm : "\(dm)/\(cal.component(.year, from: data))"
     }
 
+    /// "4 d 6 h", "2 h 10 min", "35 min", "agora" (o `resetIn` do format.ts).
+    public static func falta(ate instante: Double, agora: Date = Date()) -> String {
+        let minutos = Int(((instante - agora.timeIntervalSince1970) / 60).rounded(.up))
+        if minutos <= 0 { return "agora" }
+        if minutos < 60 { return "\(minutos) min" }
+        let horas = minutos / 60
+        let (inteiro, u1, resto, u2) = horas >= 48 ? (horas / 24, "d", horas % 24, "h") : (horas, "h", minutos % 60, "min")
+        return resto == 0 ? "\(inteiro) \(u1)" : "\(inteiro) \(u1) \(resto) \(u2)"
+    }
+
     public static func caminhoCurto(_ caminho: String) -> String {
         let casa = FileManager.default.homeDirectoryForCurrentUser.path
         return caminho.hasPrefix(casa) ? "~" + caminho.dropFirst(casa.count) : caminho

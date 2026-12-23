@@ -12,6 +12,9 @@ extension Tema {
         return NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
     }
 
+    /// O fundo do que está escolhido e dos botões comuns: o `elev` some no tema claro, em que é quase a cor do fundo.
+    var realce: Color { claro ? cor("line").opacity(0.75) : cor("elev") }
+
     /// `--hair`: a linha a 55% entre `--line` e `--bar` (o `color-mix` do CSS).
     var hair: Color {
         let a = Tema.rgb(self["line"]) ?? (0, 0, 0), b = Tema.rgb(self["bar"]) ?? (0, 0, 0)

@@ -244,7 +244,7 @@ struct BotaoMetis: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let fundo: Color = switch papel {
-        case .normal: tema.cor("elev")
+        case .normal: tema.realce
         case .primario: tema.cor("acc")
         case .perigo: tema.cor("err")
         case .fantasma: .clear
