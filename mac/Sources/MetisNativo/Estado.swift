@@ -121,6 +121,8 @@ final class EstadoApp {
     private(set) var recado: String?
     @ObservationIgnored private var apagarRecado: Task<Void, Never>?
     let inicio = InicioEstado()
+    /// Etapa 7c: as cópias dos artefatos que os agentes publicaram.
+    let artefatos = ArtefatosEstado()
     /// Etapa 7b: o Kanban (as tarefas, a coluna Auto, os lotes e o cartão aberto).
     @ObservationIgnored private(set) var kanban: KanbanEstado!
 

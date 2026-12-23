@@ -23,6 +23,7 @@ mkdir -p "$CASA/.harness" "$TMP/Brain/01-PROJETOS/Loja" "$TMP/worktrees" "$TMP/p
 cp "$AQUI/scripts/isolado/claude" "$AQUI/scripts/isolado/conversa.jsonl" "$TMP/bin/"
 printf 'import Foundation\n\nstruct Barra {\n    var texto = ""\n}\n' > "$TMP/projetos/loja/Sources/Barra.swift"
 python3 "$AQUI/scripts/isolado/semear.py" cofre "$TMP/Brain"
+python3 "$AQUI/scripts/isolado/semear.py" artefatos "$CASA" "$TMP/projetos/loja"
 printf -- '---\ntipo: decisao\nprojeto: Loja\n---\n# Entrega pelo núcleo\n' > "$TMP/Brain/01-PROJETOS/Loja/Entrega da mensagem é do núcleo.md"
 (cd "$TMP/projetos/loja" && git init -q -b main && git add . && git -c user.name=bancada -c user.email=bancada@exemplo commit -qm inicial)
 
@@ -43,6 +44,8 @@ for _ in $(seq 160); do curl -fsS -m 1 "$URL/health" >/dev/null 2>&1 && break; s
 pedir() { curl -fsS -m 10 -X "$1" -H "X-Harness-Token: $TOKEN" -H 'Content-Type: application/json' "$URL$2" ${3:+-d "$3"}; }
 for p in loja vazia; do pedir POST /projects "{\"path\":\"$TMP/projetos/$p\"}" >/dev/null || echo "aviso: projeto $p não entrou"; done
 python3 "$AQUI/scripts/isolado/semear.py" nucleo || echo "aviso: agentes e rotinas não entraram"
+# Sem o agendador (METIS_TESTE_RAPIDO) o núcleo não procura artefatos sozinho.
+pedir GET "/artefatos?atualizar=true" >/dev/null || echo "aviso: artefatos não entraram"
 criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"${4:+,\"agent\":\"$4\"}}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
 export S1 S2 S3
 S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")

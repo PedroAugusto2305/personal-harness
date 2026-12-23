@@ -1,6 +1,7 @@
 import AppKit
 import MetisNucleo
 import SwiftUI
+import WebKit
 
 /// O que a linha de comando pede (para o agente conferir a tela sem o Pedro):
 /// `--tela inicio|projetos|kanban|…|ajustes|nucleo|aparencia|app|recursos|sobre|terminal|projeto`,
@@ -178,10 +179,12 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + pedido.espera) {
-                Foto.tirar(para: URL(fileURLWithPath: foto))
-                // Com um diálogo aberto o AppKit recusa o encerramento: sai mesmo assim.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { exit(0) }
-                NSApp.terminate(nil)
+                Task { @MainActor in
+                    Foto.tirar(para: URL(fileURLWithPath: foto), paginas: await Foto.paginas())
+                    // Com um diálogo aberto o AppKit recusa o encerramento: sai mesmo assim.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { exit(0) }
+                    NSApp.terminate(nil)
+                }
             }
         }
     }
@@ -196,8 +199,19 @@ final class Delegado: NSObject, NSApplicationDelegate {
 enum Foto {
     private typealias CriarImagem = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
 
+    /// O retrato de cada página à vista: com a janela coberta o WebKit para de pintar e a captura traz só o fundo.
     @MainActor
-    static func tirar(para destino: URL) {
+    static func paginas() async -> [(vista: WKWebView, imagem: CGImage)] {
+        func dentro(_ v: NSView) -> [WKWebView] { v.isHidden ? [] : (v as? WKWebView).map { [$0] } ?? v.subviews.flatMap(dentro) }
+        var prontas: [(vista: WKWebView, imagem: CGImage)] = []
+        for web in NSApp.windows.filter(\.isVisible).compactMap(\.contentView).flatMap(dentro) where web.bounds.width > 1 {
+            if let foto = try? await web.takeSnapshot(configuration: nil), let imagem = foto.cgImage(forProposedRect: nil, context: nil, hints: nil) { prontas.append((web, imagem)) }
+        }
+        return prontas
+    }
+
+    @MainActor
+    static func tirar(para destino: URL, paginas: [(vista: WKWebView, imagem: CGImage)] = []) {
         // A maior janela visível: dicas e painéis do sistema também são janelas do app.
         let janelas = NSApp.windows.filter(\.isVisible).sorted { $0.frame.width * $0.frame.height > $1.frame.width * $1.frame.height }
         if ProcessInfo.processInfo.environment["METIS_DEPURAR"] == "1" {
@@ -213,9 +227,20 @@ enum Foto {
             // .null = só os limites da janela; 1 << 3 = optionIncludingWindow; 1 << 0 = boundsIgnoreFraming.
             let fotografar = { (j: NSWindow) in criar(.null, 1 << 3, UInt32(j.windowNumber), 1 << 0)?.takeRetainedValue() }
             imagem = fotografar(janela)
+            if let fundo = imagem, !paginas.isEmpty,
+               let c = CGContext(data: nil, width: fundo.width, height: fundo.height, bitsPerComponent: 8, bytesPerRow: 0, space: fundo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                let escala = CGFloat(fundo.width) / janela.frame.width
+                c.draw(fundo, in: CGRect(x: 0, y: 0, width: fundo.width, height: fundo.height))
+                for pagina in paginas where pagina.vista.window === janela {
+                    let r = pagina.vista.convert(pagina.vista.bounds, to: nil)
+                    c.draw(pagina.imagem, in: CGRect(x: r.minX * escala, y: r.minY * escala, width: r.width * escala, height: r.height * escala))
+                }
+                imagem = c.makeImage()
+            }
             // O diálogo (sheet) é outra janela: entra por cima, no lugar dele.
             if let folha = janela.attachedSheet, let fundo = imagem, let frente = fotografar(folha),
-               let c = CGContext(data: nil, width: fundo.width, height: fundo.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+               let c = CGContext(data: nil, width: fundo.width, height: fundo.height, bitsPerComponent: 8, bytesPerRow: 0, space: fundo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
                 let escala = CGFloat(fundo.width) / janela.frame.width
                 c.draw(fundo, in: CGRect(x: 0, y: 0, width: fundo.width, height: fundo.height))

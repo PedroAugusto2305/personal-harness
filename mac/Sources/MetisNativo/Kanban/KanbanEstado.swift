@@ -217,12 +217,15 @@ final class KanbanEstado {
     }
 
     /// Abre o agente na worktree em foco dos Terminais, sem pedido.
-    func abrirAgente(_ a: Agente) {
-        let app = app, pasta = app.terminais.pastaAqui
+    /// Uma conversa nova com o agente, na pasta de agora ou na de um projeto; o pedido fica na barra, para revisar.
+    func abrirAgente(_ a: Agente, pasta: String? = nil, pedido: String? = nil) {
+        let app = app, pasta = pasta?.nadaSeVazio ?? app.terminais.pastaAqui
         app.pedir { nucleo in
             let sessao = try await nucleo.criarSessao(NovaSessao(kind: a.cli ?? "claude", cwd: pasta, agent: a.id))
             app.sessoes[sessao.id] = sessao
+            if let pedido { app.terminais.barra(sessao.id).texto = pedido }
             app.terminais.selecionar(sessao.id)
+            if pedido != nil { app.avisarAqui("\(a.name) aberto. O pedido está na barra: revise e mande.") }
         }
     }
 

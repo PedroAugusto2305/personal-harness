@@ -1,5 +1,5 @@
 """Dados de mentira para a bancada (mac/scripts/isolado.sh). `cofre <pasta>` escreve um Brain pequeno;
-`nucleo` cria agentes, rotinas e um precedente pela API do núcleo isolado ($URL e $TOKEN).
+`artefatos <HOME> <projeto>` põe três publicações numa conversa; `nucleo` cria agentes, rotinas e um precedente pela API do núcleo isolado ($URL e $TOKEN).
 
 `eventos <arquivo>` escreve a coluna Auto de mentira (uma tarefa rodando, uma na fila, um aviso e um lote).
 
@@ -12,7 +12,7 @@ import random
 import sys
 import time
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -37,8 +37,45 @@ PROJETOS = {
     "Estudo de Swift": ("pausado", "Carreira", ["Terminar o capítulo de concorrência"]),
     "Newsletter": ("em-producao", "Pessoal", []),
 }
+OBJETIVOS = {
+    "Loja": "Vender pelo site próprio com o checkout em **duas telas** e o estoque certo em todos os canais, sem depender de planilha.",
+    "Funis": "Montar funis de lançamento sem programar, com a página de obrigado ligada ao código do grupo.",
+    "Portal do Aluno": "Entregar as aulas e os materiais num lugar só, com o progresso medido no servidor.",
+}
+ROADMAP = {
+    "Anotações": "- O carrinho perde o cupom quando a pessoa volta uma página\n- O Pix responde por 62% dos pedidos\n- Ver [[Entrega da mensagem é do núcleo]] antes de mexer na fila",
+    "Documentação": "### Como o pedido anda\n\n1. A vitrine reserva o estoque por 15 minutos\n2. O pagamento confirma pelo webhook\n3. A fila manda para a expedição\n\n| Canal | Estoque |\n|---|---|\n| Site | na hora |\n| Marketplace | a cada 5 min |",
+    "Próximos passos": "- [x] Fechar o desenho do checkout\n- [ ] Trocar a tela de pagamento\n- [ ] Medir a conversão por uma semana",
+}
+#: O que dois agentes "publicaram": a MÊTIS acha nas conversas, como no uso de verdade.
+PAINEL = """<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Painel de conversão da Loja</title><style>
+body{margin:0;font:16px/1.5 -apple-system,sans-serif;background:#f6f3ec;color:#26221b;padding:48px}h1{font:600 34px/1.1 Georgia,serif;margin:0 0 6px}p{margin:0 0 28px;color:#6b6354}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g div{background:#fff;border-radius:14px;padding:20px}.g b{display:block;font-size:30px}svg{margin-top:28px;width:100%;height:220px;background:#fff;border-radius:14px}</style>
+<h1>Conversão da Loja</h1><p>Checkout novo contra o antigo, 14 dias. <a href="https://exemplo.com.br/relatorio">Relatório inteiro</a></p>
+<div class="g"><div>Visitas<b>18.240</b></div><div>Pedidos<b>742</b></div><div>Conversão<b id="c">…</b></div></div>
+<svg viewBox="0 0 600 200" preserveAspectRatio="none"><polyline fill="none" stroke="#7a5cc4" stroke-width="3" points="0,160 80,150 160,140 240,120 320,118 400,80 480,70 560,44 600,40"/></svg>
+<script>document.getElementById("c").textContent=(742/18240*100).toFixed(1).replace(".",",")+"%"</script></html>"""
 AGENTES = [("Aurora", "Interface e design", "#bd93f9"), ("Dédalo", "Constrói e refatora", "#82a0ff"), ("Paladino", "Revisa e testa", "#7ee2a8"),
            ("Sócrates", "Estudo", "#ffb86c"), ("Hermes", "Recados e tarefas", "#ff79c6")]
+
+
+def artefatos(casa: Path, projeto: str) -> None:
+    """Uma conversa do Claude com três publicações: uma inteira, uma que perdeu um arquivo e uma que não chegou."""
+    agora = datetime.now().astimezone()
+    pagina = casa / "prototipo.html"
+    pagina.write_text('<!doctype html><meta charset="utf-8"><title>Checkout</title><link rel="stylesheet" href="estilo.css"><h1>Checkout em duas telas</h1><p>1. Endereço e frete</p><p>2. Pagamento</p>', encoding="utf-8")
+    feitos = [("publish_version", {"content": PAINEL}, "Painel de conversão da Loja", 0),
+              ("publish_files", {"files": [{"path": str(pagina), "as": "index.html"}, {"path": "/nao/existe.css", "as": "estilo.css"}]}, "Protótipo do checkout em duas telas", 1),
+              ("publish_files", {"files": [{"path": "/nao/existe.html", "as": "index.html"}]}, "Mapa de estoque por canal", 9)]
+    linhas = []
+    for i, (ferramenta, entrada, titulo, dias) in enumerate(feitos):
+        quando = (agora - timedelta(days=dias)).isoformat()
+        resultado = json.dumps({"url": f"https://claude.ai/artifact/bancada-{i}abcdef", "title": titulo, "version": f"v{i}", "updated_at": quando})
+        linhas.append({"cwd": projeto, "timestamp": quando, "message": {"role": "assistant", "content": [{"type": "tool_use", "id": f"toolu_a{i}", "name": f"mcp__claude-artifacts__{ferramenta}", "input": entrada | {"title": titulo}}]}})
+        linhas.append({"cwd": projeto, "timestamp": quando, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": f"toolu_a{i}", "content": resultado}]}})
+    d = casa / ".claude/projects/bancada"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "publicou.jsonl").write_text("".join(json.dumps(linha, ensure_ascii=False) + "\n" for linha in linhas), encoding="utf-8")
 
 
 def cofre(pasta: Path) -> None:
@@ -49,7 +86,10 @@ def cofre(pasta: Path) -> None:
         d.mkdir(parents=True, exist_ok=True)
         linhas = "\n".join(f"- [ ] {t}" for t in tarefas)
         (d / f"{nome}.md").write_text(
-            f"---\ntipo: projeto\nstatus: ativo\narea: \"[[{area}]]\"\ndiretorio: \"{f'{pasta.parent}/projetos/loja' if nome == 'Loja' else ''}\"\natualizado: 2026-12-{sorte.randint(10, 22)}\nestagio: {estagio}\n---\n# {nome}\n\n## ✅ Próximas ações\n\n{linhas}\n- [x] Primeira versão\n", encoding="utf-8")
+            f"---\ntipo: projeto\nstatus: ativo\narea: \"[[{area}]]\"\ndiretorio: \"{f'{pasta.parent}/projetos/loja' if nome == 'Loja' else ''}\"\natualizado: 2026-12-{sorte.randint(10, 22)}\nestagio: {estagio}\n{f'prazo: {_dia(38)}' + chr(10) if nome == 'Loja' else ''}---\n# {nome}\n\n{f'> [!abstract] Objetivo{chr(10)}> {OBJETIVOS[nome]}{chr(10)}{chr(10)}' if nome in OBJETIVOS else ''}## ✅ Próximas ações\n\n{linhas}\n- [x] Primeira versão\n", encoding="utf-8")
+        if nome in ("Loja", "Funis"):
+            secoes = "\n".join(f"## {titulo}\n\n{texto if nome == 'Loja' else ''}\n" for titulo, texto in (ROADMAP | {"Ideias": ""}).items())
+            (d / f"Roadmap de {nome}.md").write_text(f"---\ntipo: roadmap\nprojeto: \"[[{nome}]]\"\natualizado: {_dia(-1)}\n---\n# Roadmap de {nome}\n\n{secoes}", encoding="utf-8")
         for i in range(sorte.randint(3, 7)):
             titulo = f"{sorte.choice(['Fila', 'Cache', 'Login', 'Aviso', 'Relatório', 'Webhook'])} de {nome} {i + 1}"
             notas.append((nome, titulo))
@@ -98,6 +138,8 @@ def eventos(arquivo: Path) -> None:
 
 if sys.argv[1] == "cofre":
     cofre(Path(sys.argv[2]))
+elif sys.argv[1] == "artefatos":
+    artefatos(Path(sys.argv[2]), sys.argv[3])
 elif sys.argv[1] == "eventos":
     eventos(Path(sys.argv[2]))
 else:

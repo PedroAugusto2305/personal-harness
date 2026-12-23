@@ -70,6 +70,8 @@ struct Raiz: View {
             case .ajustes(let secao): AjustesView(estado: estado, secao: secao)
             case .inicio: InicioTela(estado: estado)
             case .kanban: KanbanTela(estado: estado)
+            case .projetos: ProjetosTela(estado: estado)
+            case .artefatos: ArtefatosTela(estado: estado)
             default: TelaPorVir(estado: estado, tela: estado.tela)
             }
         }

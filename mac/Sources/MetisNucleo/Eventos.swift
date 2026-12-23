@@ -50,7 +50,7 @@ public enum Evento: Sendable, Equatable {
     case outro(String)
 
     /// O que mudou, para cada tela reler só o que usa.
-    public enum Assunto: Sendable, Hashable { case brain, rotinas, precedentes }
+    public enum Assunto: Sendable, Hashable { case brain, rotinas, precedentes, artefatos }
 
     private struct Envelope: Decodable { var type: String }
 
@@ -135,6 +135,7 @@ public enum Evento: Sendable, Equatable {
         case "brain.changed", "kanban.tarefa": return .mudou(.brain)
         case "routines", "routine.run", "study": return .mudou(.rotinas)
         case "suggestions": return .mudou(.precedentes)
+        case "artefatos": return .mudou(.artefatos)
         case "kanban.auto": return ler(FilaDoAuto.self).map { .auto($0) }
         case "kanban.lotes":
             struct E: Decodable { var lotes: [Lote] }

@@ -123,13 +123,24 @@ public struct ProjetoDoQuadro: Codable, Sendable, Equatable, Identifiable {
     /// Estado da tarefa (`pendente`, `em-andamento`, `em-teste`, `concluida`…) → quantas.
     public var tasks: [String: Int]
     public var next: [String]
+    /// Decisões, incidentes, entregas e aprendizados na pasta do projeto.
+    public var records: [String: Int]?
+    public var deadline: String?
+    /// Só no `GET /projetos` (a tela Projetos).
+    public var objetivo: String?
+    public var roadmap: ResumoDoRoadmap?
     public var id: String { name }
+
+    public struct ResumoDoRoadmap: Codable, Sendable, Equatable {
+        public var existe: Bool
+        public var preenchidas: Int
+    }
 
     public var abertas: Int { ["pendente", "em-andamento", "em-teste"].reduce(0) { $0 + (tasks[$1] ?? 0) } }
 
     /// A primeira ação aberta, sem os `[[links]]`, o Markdown e os rótulos.
     public var proxima: String? {
-        next.first.map { Texto.limpo($0).replacing(/(^|\s)#[\p{L}\d_\/-]*\p{L}[\p{L}\d_\/-]*/, with: "").trimmingCharacters(in: .whitespaces) }
+        next.first.map(Texto.semRotulos)
     }
 
     public static let estagios: [(chave: String, rotulo: String)] = [
@@ -356,6 +367,11 @@ public enum Texto {
     /// Sem os `[[links]]` do Obsidian (fica o texto deles) e sem as marcas do Markdown.
     public static func limpo(_ texto: String) -> String {
         texto.replacing(/\[\[([^\]|]+)\|?([^\]]*)\]\]/) { m in m.2.isEmpty ? m.1 : m.2 }.replacing(/[*_`]/, with: "")
+    }
+
+    /// O texto limpo e sem os `#rótulos`: o título de uma tarefa fora do quadro.
+    public static func semRotulos(_ texto: String) -> String {
+        limpo(texto).replacing(/(^|\s)#[\p{L}\d_\/-]*\p{L}[\p{L}\d_\/-]*/, with: "").trimmingCharacters(in: .whitespaces)
     }
 
     /// Os `[[links]]` do Obsidian viram links do Markdown com o esquema `metis-nota:`, que o app abre no Brain.
