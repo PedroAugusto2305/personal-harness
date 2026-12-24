@@ -130,19 +130,8 @@ enum Compositor {
 /// Do texto com intenções (negrito, código, link) às letras da casa.
 @MainActor
 enum Letras {
-    static func fonte(_ tamanho: CGFloat, _ peso: NSFont.Weight = .regular) -> NSFont {
-        let nome = switch peso {
-        case .bold: "Geist-Bold"
-        case .semibold: "Geist-SemiBold"
-        case .medium: "Geist-Medium"
-        default: "Geist-Regular"
-        }
-        return NSFont(name: nome, size: tamanho) ?? .systemFont(ofSize: tamanho, weight: peso)
-    }
-
-    static func mono(_ tamanho: CGFloat) -> NSFont {
-        NSFont(name: "GeistMono-Regular", size: tamanho) ?? .monospacedSystemFont(ofSize: tamanho, weight: .regular)
-    }
+    static func fonte(_ tamanho: CGFloat, _ peso: NSFont.Weight = .regular) -> NSFont { Fontes.ns(tamanho, peso) }
+    static func mono(_ tamanho: CGFloat) -> NSFont { Fontes.nsMono(tamanho * CGFloat(Aparencia.emUso.escala)) }
 
     static func ns(_ t: AttributedString, tema: Tema, tamanho: CGFloat, cor: String, titulo: Bool = false) -> NSAttributedString {
         let saida = NSMutableAttributedString()
@@ -157,7 +146,7 @@ enum Letras {
                 // Caminho de arquivo citado como código abre com um clique, sem mudar de cara.
                 if trecho.link == nil, CaminhoCitado.parece(cru) { a[.link] = CaminhoCitado.url(cru) }
             } else if titulo {
-                a[.font] = NSFont(name: "BricolageGrotesque96ptExtraBold-SemiBold", size: tamanho) ?? fonte(tamanho, .semibold)
+                a[.font] = NSFont(name: "BricolageGrotesque96ptExtraBold-SemiBold", size: tamanho * CGFloat(Aparencia.emUso.escala)) ?? fonte(tamanho, .semibold)
             } else {
                 a[.font] = fonte(tamanho, i.contains(.stronglyEmphasized) ? .semibold : .regular)
             }

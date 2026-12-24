@@ -12,7 +12,7 @@ import SwiftUI
 /// `maximoAbertos`. Solta, a MÊTIS atual religa sozinha.
 @MainActor @Observable
 final class TerminaisEstado {
-    enum Paleta: Equatable { case tudo, pular }
+    enum Paleta: Equatable { case tudo, pular, comandos }
 
     @ObservationIgnored unowned let app: EstadoApp
 
@@ -54,12 +54,15 @@ final class TerminaisEstado {
     /// Etapa 6: a conversa e a barra de entrada de cada agente, guardadas enquanto a sessão existe.
     @ObservationIgnored private var conversas: [String: ConversaDaSessao] = [:]
     @ObservationIgnored private var barras: [String: BarraDoAgente] = [:]
-    /// Conversa ou terminal, escolhido à mão em cada sessão; sem escolha, vale o padrão deste Mac.
+    /// Conversa ou terminal, escolhido à mão em cada sessão; sem escolha, vale o ajuste do núcleo.
     private(set) var vistas: [String: VistaDoAgente] = [:]
     /// O menu do agente que você mandou voltar para a conversa (some quando ele fecha).
     private(set) var menuDispensado: Set<String> = []
-    var vistaPadrao = VistaDoAgente(rawValue: Preferencias.casa.string(forKey: "terminais.vista") ?? "") ?? .conversa {
-        didSet { Preferencias.casa.set(vistaPadrao.rawValue, forKey: "terminais.vista") }
+    /// Onde o agente abre: o ajuste do núcleo, o mesmo da MÊTIS atual.
+    var vistaPadrao: VistaDoAgente { VistaDoAgente(rawValue: app.ajustes?.vista_agente ?? "") ?? .conversa }
+    /// O artefato aberto por último (⌃] reabre).
+    private(set) var ultimoArtefato = Preferencias.casa.string(forKey: "artefatos.ultimo") {
+        didSet { Preferencias.casa.set(ultimoArtefato, forKey: "artefatos.ultimo") }
     }
     @ObservationIgnored private var lendo: Task<Void, Never>?
     @ObservationIgnored private var abaPedida: String?
@@ -287,6 +290,7 @@ final class TerminaisEstado {
 
     func tocar(_ id: String) {
         recentes = Recentes.tocar(recentes, id)
+        app.sino?.vi()
         if app.sessoes[id]?.hibernando == true, let nucleo = app.nucleo {
             Task { try? await nucleo.acordar(id) }
         }
@@ -647,6 +651,7 @@ final class TerminaisEstado {
         let igual = documentos.first { $0.tipo == .artefato && ArtefatoCitado.achar($0.caminho).first?.id == ArtefatoCitado.achar(url).first?.id }
         let d = igual ?? Documento(.artefato, raiz: raiz, caminho: url)
         if igual == nil { documentos.append(d) }
+        ultimoArtefato = url
         let onde = lugarDaAba(d.id) ?? lugar
         mudar(onde) { atual in
             if Divisao.folhaComAba(atual.raiz, d.id) != nil { return atual }

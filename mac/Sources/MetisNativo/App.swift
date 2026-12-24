@@ -4,8 +4,8 @@ import SwiftUI
 import WebKit
 
 /// O que a linha de comando pede (para o agente conferir a tela sem o Pedro):
-/// `--tela inicio|projetos|kanban|…|ajustes|nucleo|aparencia|app|recursos|sobre|terminal|projeto`,
-/// `--sessao <id>`, `--projeto <id>`, `--tema <id>`, `--tamanho 1280x820`,
+/// `--tela inicio|projetos|kanban|…|ajustes|terminal|projeto`,
+/// (uma seção dos Ajustes abre pelo nome dela: `contas`, `aparencia`, `atalhos`…), `--sessao <id>`, `--projeto <id>`, `--tema <id>`, `--tamanho 1280x820`,
 /// `--foto <arquivo.png>` (tira a foto da própria janela depois de `--espera` segundos e sai),
 /// `--mudar-tamanho 900x560` (muda o tamanho 3 s depois de abrir, como quem arrasta a borda),
 /// `--capa <arquivo.json>` (mostra a capa da atualização com esse estado, para conferir a tela),
@@ -54,6 +54,9 @@ struct Pedido {
     /// Etapa 7c: `--painel mudancas|arquivos|portas|brain|contexto` e `--doc <tipo>:<caminho na worktree>[:<modo do diff>]`.
     var painel: String?
     var documento: String?
+    /// Etapa 7d: `--linha <título>` acende a linha dos Ajustes, e `--fazer <id>` roda uma ação como se fosse a tecla dela (pode repetir).
+    var linha: String?
+    var fazer: [String] = []
 
     static func daLinhaDeComando(_ argumentos: [String] = CommandLine.arguments) -> Pedido {
         var pedido = Pedido()
@@ -85,6 +88,8 @@ struct Pedido {
             case "--paleta": pedido.paleta = proximo()
             case "--painel": pedido.painel = proximo()
             case "--doc": pedido.documento = proximo()
+            case "--linha": pedido.linha = proximo()
+            case "--fazer": if let id = proximo() { pedido.fazer.append(id) }
             case "--projeto": pedido.projeto = proximo()
             case "--capa": pedido.capa = proximo()
             case "--sem-abertura": pedido.semAbertura = true
@@ -102,10 +107,10 @@ struct Pedido {
 
     /// A tela pedida em `--tela` (nil: a de sempre, o Início).
     var telaInicial: Tela? {
-        if let secao = SecaoAjustes(rawValue: tela) { return .ajustes(secao) }
+        if tela.hasPrefix("ajustes:") { return .ajustes(SecaoAjustes(rawValue: String(tela.dropFirst(8))) ?? .contas) }
         switch tela {
         case "sistema": return .ajustes(.recursos)
-        case "ajustes": return .ajustes(.nucleo)
+        case "ajustes": return .ajustes(.contas)
         case "terminal": return sessao.map { .terminal($0) }
         case "projeto": return projeto.map { .projeto($0) }
         case "projetos": return .projetos
@@ -117,7 +122,7 @@ struct Pedido {
         case "estudo": return .estudo
         case "automacoes": return .automacoes
         case "conectores": return .conectores
-        default: return nil
+        default: return SecaoAjustes(rawValue: tela).map { .ajustes($0) }
         }
     }
 }
@@ -177,8 +182,9 @@ final class Delegado: NSObject, NSApplicationDelegate {
             }
             // O SwiftUI restaura a posição da última execução, que pode estar fora da tela
             // principal (outro monitor); a captura só pega o que aparece. Centraliza antes.
+            // Um balão aberto é janela filha e anda com a mãe: centralizado sozinho, sairia longe do botão dele.
             DispatchQueue.main.asyncAfter(deadline: .now() + max(0.5, pedido.espera - 1)) {
-                for janela in NSApp.windows where janela.isVisible {
+                for janela in NSApp.windows where janela.isVisible && janela.parent == nil {
                     if let tela = NSScreen.screens.first?.visibleFrame {  // a tela da barra de menus
                         janela.setFrameOrigin(NSPoint(x: tela.midX - janela.frame.width / 2, y: tela.midY - janela.frame.height / 2))
                     }
@@ -221,7 +227,7 @@ enum Foto {
         // A maior janela visível: dicas e painéis do sistema também são janelas do app.
         let janelas = NSApp.windows.filter(\.isVisible).sorted { $0.frame.width * $0.frame.height > $1.frame.width * $1.frame.height }
         if ProcessInfo.processInfo.environment["METIS_DEPURAR"] == "1" {
-            for j in NSApp.windows { FileHandle.standardError.write(Data("janela: \(type(of: j)) \(j.frame) visível=\(j.isVisible) app escondido=\(NSApp.isHidden)\n".utf8)) }
+            for j in NSApp.windows { FileHandle.standardError.write(Data("janela: \(type(of: j)) \(j.frame) visível=\(j.isVisible) filha=\(j.parent != nil) tela=\(j.screen?.frame ?? .zero) app escondido=\(NSApp.isHidden)\n".utf8)) }
         }
         guard let janela = janelas.first, let vista = janela.contentView else {
             FileHandle.standardError.write(Data("sem janela para fotografar\n".utf8))
@@ -244,10 +250,12 @@ enum Foto {
                 }
                 imagem = c.makeImage()
             }
-            // O diálogo (sheet) é outra janela: entra por cima, no lugar dele.
-            if let folha = janela.attachedSheet, let fundo = imagem, let frente = fotografar(folha),
-               let c = CGContext(data: nil, width: fundo.width, height: fundo.height, bitsPerComponent: 8, bytesPerRow: 0, space: fundo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
-                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            // O diálogo (sheet) e o balão (popover) são outras janelas: entram por cima, no lugar delas.
+            let porCima = ([janela.attachedSheet].compactMap { $0 } + (janela.childWindows ?? [])).filter(\.isVisible)
+            for folha in porCima {
+                guard let fundo = imagem, let frente = fotografar(folha),
+                      let c = CGContext(data: nil, width: fundo.width, height: fundo.height, bitsPerComponent: 8, bytesPerRow: 0, space: fundo.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
                 let escala = CGFloat(fundo.width) / janela.frame.width
                 c.draw(fundo, in: CGRect(x: 0, y: 0, width: fundo.width, height: fundo.height))
                 c.draw(frente, in: CGRect(x: (folha.frame.minX - janela.frame.minX) * escala, y: (folha.frame.minY - janela.frame.minY) * escala,

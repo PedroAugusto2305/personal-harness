@@ -21,7 +21,7 @@ struct ItemDaPaleta: Identifiable {
     var acao: () -> Void
 }
 
-/// ⌘K (abas, tarefas, agentes, telas e ações) e ⌘J (recentes, worktrees e telas), de qualquer tela, como a
+/// ⌘K (abas, tarefas, agentes, telas e ações), ⌘J (recentes, worktrees e telas) e ⌘⇧K (comandos salvos), de qualquer tela, como a
 /// `Palette` da MÊTIS atual. Setas escolhem, ⏎ abre, Esc fecha.
 struct Paleta: View {
     let estado: EstadoApp
@@ -39,8 +39,8 @@ struct Paleta: View {
         let itens = filtrados
         CaixaFlutuante(largura: 640) {
             HStack(spacing: 11) {
-                Image(systemName: modo == .pular ? "arrow.uturn.right" : "magnifyingglass").font(.system(size: 15)).foregroundStyle(tema.cor("fnt"))
-                TextField(modo == .pular ? "Pular para uma aba, worktree ou tela" : "Pular para um terminal, uma tarefa ou fazer algo…", text: $busca)
+                Image(systemName: modo == .pular ? "arrow.uturn.right" : modo == .comandos ? "terminal" : "magnifyingglass").font(.system(size: 15)).foregroundStyle(tema.cor("fnt"))
+                TextField(dicaDaBusca, text: $busca)
                     .textFieldStyle(.plain).font(.metis(16)).foregroundStyle(tema.cor("tx")).focused($focado)
                     .onSubmit { abrir(itens, indice) }
                 tecla("esc")
@@ -73,7 +73,7 @@ struct Paleta: View {
             .font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt")).padding(.horizontal, 18).frame(height: 34)
         }
         .onAppear {
-            todos = modo == .pular ? itensDePular : itensDeTudo
+            todos = montar(modo)
             busca = estado.pedido.paleta != nil ? estado.pedido.buscar ?? "" : ""
             focado = true
         }
@@ -83,7 +83,7 @@ struct Paleta: View {
             await estado.kanban.ler()
             todos = itensDeTudo
         }
-        .onChange(of: modo) { _, novo in todos = novo == .pular ? itensDePular : itensDeTudo; busca = ""; indice = 0 }
+        .onChange(of: modo) { _, novo in todos = montar(novo); busca = ""; indice = 0 }
         .onChange(of: busca) { indice = 0 }
         .onKeyPress(.downArrow, phases: [.down, .repeat]) { _ in indice = min(indice + 1, max(0, itens.count - 1)); return .handled }
         .onKeyPress(.upArrow, phases: [.down, .repeat]) { _ in indice = max(indice - 1, 0); return .handled }
@@ -144,6 +144,34 @@ struct Paleta: View {
 
     // MARK: - Os itens
 
+    private var dicaDaBusca: String {
+        switch modo {
+        case .pular: "Pular para uma aba, worktree ou tela"
+        case .comandos: "Rodar um comando ou mandar um prompt salvo"
+        case .tudo: "Pular para um terminal, uma tarefa ou fazer algo…"
+        }
+    }
+
+    private func montar(_ modo: TerminaisEstado.Paleta) -> [ItemDaPaleta] {
+        switch modo {
+        case .pular: itensDePular
+        case .comandos: itensDeComandos(soNaBusca: false) + [ItemDaPaleta(id: "comandos-editar", grupo: "Comandos salvos", rotulo: estado.comandosDaqui.isEmpty ? "Nenhum comando salvo aqui: criar um…" : "Editar os comandos salvos…",
+                                                                      dica: "Ajustes → Comandos salvos", simbolo: "plus") { estado.tela = .ajustes(.comandos) }]
+        case .tudo: itensDeTudo
+        }
+    }
+
+    private func tecla(de id: String) -> String { estado.atalhos.rotulo(id) }
+
+    /// Os comandos e prompts salvos: os do projeto daqui e os de todos.
+    private func itensDeComandos(soNaBusca: Bool) -> [ItemDaPaleta] {
+        estado.comandosDaqui.map { c in
+            let primeira = c.texto.split(separator: "\n").first.map(String.init) ?? ""
+            return ItemDaPaleta(id: "comando-\(c.id)", grupo: c.projeto == nil ? "Comandos · todos os projetos" : "Comandos · \(estado.terminais.lugarAtual?.projeto.name ?? "projeto")", rotulo: c.nome, dica: primeira,
+                                simbolo: c.prompt ? "text.bubble" : "terminal", soNaBusca: soNaBusca, chaves: c.texto) { estado.rodar(c) }
+        }
+    }
+
     private func itemDaAba(_ s: Sessao, grupo: String) -> ItemDaPaleta {
         let lugar = t.lugarDe(s.cwd)
         let onde = lugar.map { "\($0.projeto.name) · \($0.worktree.rotulo)" } ?? Formato.caminhoCurto(s.cwd)
@@ -164,7 +192,7 @@ struct Paleta: View {
     private var itensDeTelas: [ItemDaPaleta] {
         Tela.navegacao.map { item in
             ItemDaPaleta(id: "tela-\(item.rotulo)", grupo: "Telas", rotulo: item.rotulo, tecla: "⌘\(item.atalho)", simbolo: item.simbolo) { estado.tela = item.tela }
-        } + [ItemDaPaleta(id: "tela-terminais", grupo: "Telas", rotulo: "Terminais", tecla: "⌃⌘T", simbolo: "terminal") { estado.tela = .terminais }]
+        } + [ItemDaPaleta(id: "tela-terminais", grupo: "Telas", rotulo: "Terminais", tecla: tecla(de: "terminais"), simbolo: "terminal") { estado.tela = .terminais }]
     }
 
     /// ⌘J: as abas pelas mais recentes, depois as worktrees e as telas.
@@ -176,7 +204,7 @@ struct Paleta: View {
 
     /// ⌘K: as abas, o que dá para abrir, as telas; e, com texto, também as tarefas, as worktrees, os ajustes e os temas.
     private var itensDeTudo: [ItemDaPaleta] {
-        t.abas.map { itemDaAba($0, grupo: "Abas") } + itensDeAbrir + itensDeDivisao + itensDoKanban + itensDeTelas + itensDeTarefas + itensDeWorktrees(soNaBusca: true) + itensDeAjustes
+        t.abas.map { itemDaAba($0, grupo: "Abas") } + itensDeAbrir + itensDeDivisao + itensDoKanban + itensDeTelas + itensDeTarefas + itensDeWorktrees(soNaBusca: true) + itensDeComandos(soNaBusca: true) + itensDeAjustes
     }
 
     private var itensDeAbrir: [ItemDaPaleta] {
@@ -187,12 +215,12 @@ struct Paleta: View {
         return agentes + [
             ItemDaPaleta(id: "novo-claude", grupo: grupo, rotulo: "Novo Claude", dica: aqui, tipo: "claude") { t.criar("claude") },
             ItemDaPaleta(id: "novo-codex", grupo: grupo, rotulo: "Novo Codex", dica: aqui, tipo: "codex") { t.criar("codex") },
-            ItemDaPaleta(id: "novo-shell", grupo: grupo, rotulo: "Novo terminal", dica: aqui, tecla: "⌘T", tipo: "shell") { t.criar("shell") },
+            ItemDaPaleta(id: "novo-shell", grupo: grupo, rotulo: "Novo terminal", dica: aqui, tecla: tecla(de: "terminal.novo"), tipo: "shell") { t.criar("shell") },
             ItemDaPaleta(id: "historico", grupo: grupo, rotulo: "Retomar uma conversa…", dica: "Claude e Codex, todas as contas", simbolo: "clock.arrow.circlepath") {
                 estado.tela = .terminais
                 t.historicoAberto = true
             },
-            ItemDaPaleta(id: "flutuante", grupo: grupo, rotulo: t.flutuanteAberto ? "Esconder o terminal flutuante" : "Terminal flutuante", tecla: "⌃`", simbolo: "macwindow.on.rectangle") { t.alternarFlutuante() },
+            ItemDaPaleta(id: "flutuante", grupo: grupo, rotulo: t.flutuanteAberto ? "Esconder o terminal flutuante" : "Terminal flutuante", tecla: tecla(de: "flutuante"), simbolo: "macwindow.on.rectangle") { t.alternarFlutuante() },
         ]
     }
 
@@ -201,9 +229,9 @@ struct Paleta: View {
         guard estado.tela == .terminais else { return [] }
         let grupo = "Divisão"
         return [
-            ItemDaPaleta(id: "dividir-d", grupo: grupo, rotulo: "Dividir à direita", tecla: "⌘D", simbolo: "rectangle.split.2x1") { t.dividir(.direita) },
-            ItemDaPaleta(id: "dividir-b", grupo: grupo, rotulo: "Dividir para baixo", tecla: "⌘⇧D", simbolo: "rectangle.split.1x2") { t.dividir(.baixo) },
-            ItemDaPaleta(id: "tirar", grupo: grupo, rotulo: "Tirar o painel da divisão", tecla: "⌘⇧W", simbolo: "rectangle.badge.minus") { t.tirarPainel() },
+            ItemDaPaleta(id: "dividir-d", grupo: grupo, rotulo: "Dividir à direita", tecla: tecla(de: "dividir.direita"), simbolo: "rectangle.split.2x1") { t.dividir(.direita) },
+            ItemDaPaleta(id: "dividir-b", grupo: grupo, rotulo: "Dividir para baixo", tecla: tecla(de: "dividir.baixo"), simbolo: "rectangle.split.1x2") { t.dividir(.baixo) },
+            ItemDaPaleta(id: "tirar", grupo: grupo, rotulo: "Tirar o painel da divisão", tecla: tecla(de: "dividir.fechar"), simbolo: "rectangle.badge.minus") { t.tirarPainel() },
             ItemDaPaleta(id: "juntar", grupo: grupo, rotulo: "Juntar tudo num painel", simbolo: "rectangle") { t.juntarTudo() },
         ]
     }
@@ -211,7 +239,7 @@ struct Paleta: View {
     private var itensDoKanban: [ItemDaPaleta] {
         let k = estado.kanban!, grupo = "Kanban"
         return [
-            ItemDaPaleta(id: "tarefa-nova", grupo: grupo, rotulo: "Nova tarefa", dica: "nas Próximas ações do projeto", tecla: "⌘N", simbolo: "plus") { k.comecarNova() },
+            ItemDaPaleta(id: "tarefa-nova", grupo: grupo, rotulo: "Nova tarefa", dica: "nas Próximas ações do projeto", tecla: tecla(de: "tarefa.nova"), simbolo: "plus") { k.comecarNova() },
             ItemDaPaleta(id: "kanban-agentes", grupo: grupo, rotulo: "Painel de agentes", dica: "quem trabalha, espera ou terminou", simbolo: "person.3") { k.abrir(modo: .agentes) },
             ItemDaPaleta(id: "kanban-projetos", grupo: grupo, rotulo: "Projetos por estágio", simbolo: "square.stack.3d.up") { k.abrir(modo: .projetos) },
         ]
@@ -227,14 +255,18 @@ struct Paleta: View {
         }
     }
 
+    /// As seções e, com o texto da busca, cada ajuste: ⏎ abre na linha dele.
     private var itensDeAjustes: [ItemDaPaleta] {
-        let ajustes = SecaoAjustes.allCases.map { s in
-            ItemDaPaleta(id: "ajuste-\(s.rawValue)", grupo: "Ajustes", rotulo: s.rotulo, tecla: s == .nucleo ? "⌘," : "", simbolo: s.simbolo, soNaBusca: true) { estado.tela = .ajustes(s) }
+        let secoes = SecaoAjustes.allCases.map { s in
+            ItemDaPaleta(id: "ajuste-\(s.rawValue)", grupo: "Ajustes", rotulo: s.rotulo, tecla: s == .contas ? tecla(de: "ajustes") : "", simbolo: s.simbolo, soNaBusca: true) { estado.tela = .ajustes(s) }
+        }
+        let linhas = BuscaNosAjustes.fixos.filter { $0.rotulo != $0.secao.rotulo }.map { a in
+            ItemDaPaleta(id: "ajuste-\(a.id)", grupo: "Ajustes", rotulo: a.rotulo, dica: a.secao.rotulo, simbolo: a.secao.simbolo, soNaBusca: true, chaves: a.termos) { estado.abrirAjuste(a) }
         }
         let temas = estado.opcoesDeTema.map { o in
             ItemDaPaleta(id: "tema-\(o.nome)", grupo: "Aparência", rotulo: "Tema \(o.rotulo)", dica: o.nome == estado.temaNome ? "em uso" : "", simbolo: "paintpalette", soNaBusca: true) { estado.trocarTema(o.nome) }
         }
-        return ajustes + temas
+        return secoes + linhas + temas
     }
 }
 

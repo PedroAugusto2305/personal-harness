@@ -216,6 +216,15 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
     /// Teclas cruas (as setas e o Esc da barra vazia).
     func digitar(_ sequencia: String) { conexao?.entrada(sequencia) }
 
+    /// Num shell recém-aberto: espera ele aparecer e se arrumar (um pedaço do perfil do zsh ainda roda) antes de digitar.
+    func digitarQuandoPronto(_ texto: String) {
+        Task {
+            for _ in 0..<80 where !teveTamanho { try? await Task.sleep(for: .milliseconds(100)) }
+            try? await Task.sleep(for: .milliseconds(1300))
+            digitar(texto)
+        }
+    }
+
     // MARK: - O menu do agente
 
     /// Lê a tela depois que ela mudou, no máximo umas 15 vezes por segundo.
@@ -266,8 +275,7 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
     // MARK: - Aparência e ações
 
     func aplicar(_ a: AparenciaDoTerminal) {
-        let fonte = NSFont(name: a.fonte, size: a.tamanho) ?? NSFont(name: "SF Mono", size: a.tamanho)
-            ?? NSFont.monospacedSystemFont(ofSize: a.tamanho, weight: .regular)
+        let fonte = Fontes.nsMono(a.tamanho)
         if vista.font != fonte { vista.font = fonte }
         vista.nativeBackgroundColor = Tema.ns(a.fundo)
         vista.nativeForegroundColor = Tema.ns(a.texto)
@@ -363,14 +371,14 @@ final class BuscaDoTerminal {
 }
 
 /// As cores e a letra do terminal: o tema do Ghostty guardado no núcleo (o mesmo da MÊTIS atual)
-/// por cima das cores do tema da janela, e a Geist Mono da casa.
+/// por cima das cores do tema da janela, e a letra mono escolhida em Ajustes → Aparência.
 struct AparenciaDoTerminal: Equatable {
     var fundo: String
     var texto: String
     var cursor: String
     var selecao: String
     var ansi: [String]
-    var fonte = "GeistMono-Regular"
+    var fonte = Aparencia.emUso.mono
     var tamanho: CGFloat = 13
 
     init(tema: Tema, terminal: TemaDoTerminal?, tamanho: CGFloat) {

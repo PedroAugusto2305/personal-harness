@@ -212,23 +212,6 @@ public enum WAV {
     }
 }
 
-/// `GET /uso/modelos?dias=1`: o que a barra de status usa.
-public struct UsoDosModelos: Codable, Sendable, Equatable {
-    public struct Modelo: Codable, Sendable, Equatable {
-        public var provedor: String
-        public var modelo: String
-        public var nome: String
-        public var custo: Double
-        public var tokens: Int
-    }
-    public var por_modelo: [Modelo]
-    public var atualizado: Double
-
-    public func gasto(_ provedor: String) -> (custo: Double, tokens: Int) {
-        por_modelo.filter { $0.provedor == provedor }.reduce((0, 0)) { ($0.0 + $1.custo, $0.1 + $1.tokens) }
-    }
-}
-
 extension Formato {
     /// 950, 12,3k, 1,2M (o `tokens` do format.ts).
     public static func tokens(_ n: Int?) -> String {
@@ -299,6 +282,4 @@ extension Nucleo {
         p.timeoutInterval = 300  // no i9, cinco minutos de fala levam um bom tempo
         return try JSONDecoder().decode(R.self, from: try await enviar(p)).text
     }
-
-    public func usoDosModelos(dias: Int = 1) async throws -> UsoDosModelos { try await get("/uso/modelos?dias=\(dias)") }
 }

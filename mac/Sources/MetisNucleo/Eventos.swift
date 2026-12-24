@@ -45,6 +45,13 @@ public enum Evento: Sendable, Equatable {
     case grafoDoCodigo(raiz: String, erro: String?)
     case perfis
     case temas
+    /// Etapa 7d: os atalhos ou os comandos salvos mudaram (aqui, na outra janela ou no arquivo).
+    case atalhos
+    case comandos
+    /// A versão nova sendo montada em segundo plano, e o fim de um lançamento.
+    case preparo(InfoVersao.Preparo)
+    case lancamento(Lancamento)
+    case automacaoComErro(id: String, erro: String)
     /// F2: um agente pede o navegador pela central (`browser.command`).
     case navegadorComando(ComandoNavegador)
     /// F2: o `metis web <endereço>` de um terminal (`open-web`).
@@ -154,6 +161,17 @@ public enum Evento: Sendable, Equatable {
             return .perfis
         case "temas-app":
             return .temas
+        case "atalhos": return .atalhos
+        case "comandos": return .comandos
+        case "preparo":
+            struct E: Decodable { var preparo: InfoVersao.Preparo }
+            return ler(E.self).map { .preparo($0.preparo) }
+        case "lancamento":
+            struct E: Decodable { var lancamento: Lancamento }
+            return ler(E.self).map { .lancamento($0.lancamento) }
+        case "automation.run":
+            struct E: Decodable { var automation: String; var status: String; var error: String? }
+            return ler(E.self).map { $0.status == "erro" ? .automacaoComErro(id: $0.automation, erro: $0.error ?? "") : .outro(tipo) }
         case "browser.command":
             return ler(ComandoNavegador.self).map { .navegadorComando($0) }
         case "open-web":

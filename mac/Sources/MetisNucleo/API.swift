@@ -172,6 +172,7 @@ public struct InfoVersao: Codable, Sendable, Equatable {
         public var estado: String?
         public var passo: String?
         public var erro: String?
+        public var log: String?
     }
     public struct Anterior: Codable, Sendable, Equatable {
         public var versao: String
@@ -185,9 +186,12 @@ public struct InfoVersao: Codable, Sendable, Equatable {
     public var preparando: Bool?
     public var anterior: Anterior?
     public var ocioso_min: Int?
+    public var pasta: String?
+    public var repositorio: String?
+    public var ultima: String?
 }
 
-/// `GET /ajustes`: só o que a base usa (avisos, tema, tempo da aplicação sozinha).
+/// `GET /ajustes`: os ajustes que moram no núcleo e valem para os dois apps.
 public struct Ajustes: Codable, Sendable, Equatable {
     public struct Avisos: Codable, Sendable, Equatable {
         public var terminou: Bool
@@ -195,6 +199,8 @@ public struct Ajustes: Codable, Sendable, Equatable {
         public var aprovacao: Bool
         public var erro: Bool
         public var som: Bool
+        /// De 0 a 1 (o sino da janela).
+        public var volume: Double?
         public var silencio: Bool
     }
     public var avisos: Avisos?
@@ -212,6 +218,13 @@ public struct Ajustes: Codable, Sendable, Equatable {
     public var receita_pr: String?
     public var agente_git: String?
     public var editor_externo: String?
+    /// Etapa 7d: como as CLIs abrem (`padrao`, `manual`, `auto` ou `yolo`), a confiança nas pastas da MÊTIS, o Mac
+    /// acordado (`nunca`, `agente` ou `sempre`) e onde o agente abre (`conversa` ou `terminal`).
+    public var permissao_claude: String?
+    public var permissao_codex: String?
+    public var confiar_pastas: Bool?
+    public var manter_acordado: String?
+    public var vista_agente: String?
 }
 
 /// Um tema feito por prompt ou importado (`GET /temas-app`).
@@ -220,6 +233,10 @@ public struct TemaDoNucleo: Codable, Sendable, Equatable {
     public var nome: String
     public var base: String
     public var cores: [String: String?]
+    /// `prompt`, `vscode` ou `obsidian`; de onde saiu; e o que a MÊTIS corrigiu no contraste.
+    public var origem: String?
+    public var fonte: String?
+    public var ajustes: [String]?
 }
 
 /// O aviso do Mac pronto no núcleo (`MacNoticeText`, v1.16.0).
@@ -227,6 +244,12 @@ public struct TextoDoAviso: Codable, Sendable, Equatable {
     public var titulo: String
     public var subtitulo: String?
     public var texto: String?
+
+    public init(titulo: String, subtitulo: String? = nil, texto: String? = nil) {
+        self.titulo = titulo
+        self.subtitulo = subtitulo
+        self.texto = texto
+    }
 }
 
 /// Contas de uma CLI com a lista (`Accounts[provider]`): para retomar a conversa na conta dela.

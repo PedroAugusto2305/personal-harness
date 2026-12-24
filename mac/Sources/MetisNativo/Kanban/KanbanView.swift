@@ -101,7 +101,7 @@ struct KanbanTela: View {
                         if !p.directory.isEmpty { Button("Abrir o repositório") { abrirRepositorio(p, estado) } }
                     }
                 }
-                Button { kanban.comecarNova() } label: { Label("Nova tarefa", systemImage: "plus").labelStyle(Junto()) }.buttonStyle(BotaoMetis(papel: .primario)).help("Escreve nas Próximas ações do projeto (⌘N)")
+                Button { kanban.comecarNova() } label: { Label("Nova tarefa", systemImage: "plus").labelStyle(Junto()) }.buttonStyle(BotaoMetis(papel: .primario)).help("Escreve nas Próximas ações do projeto\(teclas("tarefa.nova"))")
             }
         }
         .padding(.horizontal, 24).padding(.top, 38)
@@ -131,7 +131,7 @@ struct KanbanTela: View {
             .padding(.leading, 11).padding(.trailing, 5).frame(width: 210, height: 28).background(tema.cor("bg"), in: Capsule())
             .overlay { Capsule().stroke(tema.cor(naBusca ? "acc" : "line2"), lineWidth: 1) }
         } else {
-            BotaoDeSimbolo(simbolo: "magnifyingglass", ajuda: "Buscar tarefa (⌘F)", tamanho: 28) { kanban.buscando = true }
+            BotaoDeSimbolo(simbolo: "magnifyingglass", ajuda: "Buscar tarefa\(teclas("buscar"))", tamanho: 28) { kanban.buscando = true }
         }
     }
 

@@ -8,6 +8,7 @@
 #   METIS_BANCADA_SPRITES=~/.harness/agentes mac/scripts/isolado.sh --tela inicio   # com as suas sprites
 #   METIS_BANCADA_KANBAN=1 mac/scripts/isolado.sh --tela kanban                     # com a coluna Auto cheia (de mentira)
 #   METIS_BANCADA_GIT=mudancas|conflito mac/scripts/isolado.sh --painel mudancas    # o git da worktree com o que mostrar
+#   METIS_BANCADA_AJUSTES=1 mac/scripts/isolado.sh --tela ajustes:contas            # com contas, 30 dias de uso, comandos e skills
 #   METIS_BANCADA_ANTES='curl …' mac/scripts/isolado.sh …    # roda depois de criar as sessões ($URL, $TOKEN, $S1)
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
@@ -45,6 +46,7 @@ printf -- '---\ntipo: decisao\nprojeto: Loja\n---\n# Entrega pelo núcleo\n' > "
 (cd "$TMP/projetos/loja" && git init -q -b main && git add . && git -c user.name=bancada -c user.email=bancada@exemplo commit -qm inicial)
 
 [[ "${METIS_BANCADA_CONECTORES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" conectores "$CASA/.harness" "$TMP/cofre.json"
+[[ "${METIS_BANCADA_AJUSTES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" ajustes "$CASA" "$TMP/projetos/loja"
 [[ -z "${METIS_BANCADA_GIT:-}" ]] || python3 "$AQUI/scripts/isolado/semear.py" git "$TMP/projetos/loja" "$METIS_BANCADA_GIT"
 
 AMBIENTE=(env -u HARNESS_SESSION_ID -u HARNESS_CORE_URL "HOME=$CASA" "HARNESS_HOME=$CASA/.harness" "HARNESS_MAIN_HOME=$CASA/.harness" "HARNESS_PROFILES_DIR=$TMP/perfis"
@@ -79,5 +81,6 @@ SAIU=0
 "${AMBIENTE[@]}" "CFFIXED_USER_HOME=$CASA" "METIS_PREFERENCIAS=$TMP/preferencias" "METIS_DEPURAR=${METIS_DEPURAR:-0}" "$APP" "${ARGS[@]}" 2> "$TMP/app.log" || SAIU=$?
 # Os testes ao vivo (ao-vivo.sh) rodam no lugar do app: mostra o resultado deles e devolve o código.
 if [[ "${METIS_BANCADA_SAIDA:-}" == 1 ]]; then grep -E "✔|✘|↳|Test run|error" "$TMP/app.log" || true; exit "$SAIU"; fi
+[[ "${METIS_DEPURAR:-}" == 1 ]] && { grep -E '^janela:' "$TMP/app.log" || true; }
 [[ $SAIU == 0 ]] || { echo "o app saiu com erro:"; tail -20 "$TMP/app.log"; }
 grep -vE '^$' "$TMP/app.log" | grep -iE 'fatal|error|crash' | head -5 || true

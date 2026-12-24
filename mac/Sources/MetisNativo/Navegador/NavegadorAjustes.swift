@@ -21,13 +21,13 @@ struct NavegadorAjustes: View {
     var body: some View {
         let navegador = estado.navegador
         Pagina {
-            Cabecalho(titulo: "Navegador", texto: "O navegador embutido fica ao lado da tela (⌘⌥B), com abas por worktree. Cada perfil tem os próprios cookies, logins e armazenamento. Os cofres são deste app: os logins feitos na MÊTIS atual não passam para cá (importe do Chrome ou entre de novo).")
+            Cabecalho(titulo: "Navegador", texto: "O navegador embutido fica ao lado da tela\(teclas("web.mostrar")), com abas por worktree. Cada perfil tem os próprios cookies, logins e armazenamento. Os cofres são deste app: os logins feitos na MÊTIS atual não passam para cá (importe do Chrome ou entre de novo).")
 
             Text("Comandos dos agentes").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx")).padding(.bottom, 8)
             Cartao {
                 Linha(titulo: "Navegador dos agentes nesta MÊTIS",
                       detalhe: "Os comandos navegador_* e o metis web vêm para cá enquanto esta MÊTIS estiver aberta; fechada, voltam sozinhos para a MÊTIS atual. Vale para as duas: elas perguntam ao núcleo quem atende.") {
-                    Toggle("", isOn: Binding(get: { navegador.dono?.ajuste == "nativa" }, set: { sim in Task { await navegador.atenderAgentes(sim) } }))
+                    Toggle("Navegador dos agentes nesta MÊTIS", isOn: Binding(get: { navegador.dono?.ajuste == "nativa" }, set: { sim in Task { await navegador.atenderAgentes(sim) } }))
                         .toggleStyle(.switch).labelsHidden()
                         .disabled(navegador.dono == nil)
                 }
@@ -37,15 +37,20 @@ struct NavegadorAjustes: View {
                 }
             }
 
-            Text("Perfis").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx")).padding(.bottom, 8)
+            Text("Links").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx")).padding(.bottom, 8)
+            Cartao {
+                Linha(titulo: "Onde os links abrem", detalhe: "Os clicados nos terminais, na conversa e nos cartões. Com ⇧, sempre no navegador do Mac.", ultima: true) {
+                    Segmentado(opcoes: [(false, "Na MÊTIS"), (true, "No navegador do Mac")], escolhida: $estado.linksNoMac)
+                }
+            }
+
+            Text("Perfis").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx")).acende("Perfis").padding(.bottom, 8)
             Cartao {
                 ForEach(navegador.perfis) { perfil in
                     let abertas = navegador.abas.filter { $0.perfil.id == perfil.id }.count
                     if let r = renomeando, r.id == perfil.id {
                         HStack {
-                            TextField("Nome", text: Binding(get: { renomeando?.nome ?? "" }, set: { renomeando?.nome = $0 }))
-                                .textFieldStyle(.roundedBorder).frame(maxWidth: 260)
-                                .onSubmit(renomear)
+                            LinhaDeTexto(dica: "Nome", texto: Binding(get: { renomeando?.nome ?? "" }, set: { renomeando?.nome = $0 }), aoEnviar: renomear).frame(maxWidth: 260)
                             Button("Salvar", action: renomear).buttonStyle(BotaoMetis(papel: .primario))
                             Button("Cancelar") { renomeando = nil }.buttonStyle(BotaoMetis(papel: .fantasma))
                             Spacer()
@@ -53,7 +58,7 @@ struct NavegadorAjustes: View {
                         .frame(minHeight: 56)
                     } else {
                         Linha(titulo: perfil.nome,
-                              detalhe: (perfil.identificador == nil ? "o cofre de sempre do navegador" : "\(abertas) aba(s) aberta(s)")
+                              detalhe: (perfil.identificador == nil ? "o cofre de sempre do navegador" : Texto.plural(abertas, "aba aberta", "abas abertas"))
                                 + (navegador.perfilPadrao == perfil.id ? " · abas novas abrem nele" : "")) {
                             HStack(spacing: 6) {
                                 if navegador.perfilPadrao != perfil.id {
@@ -69,8 +74,7 @@ struct NavegadorAjustes: View {
                     }
                 }
                 HStack {
-                    TextField("Nome do perfil novo (ex.: Seller Pro)", text: $nome).textFieldStyle(.roundedBorder).frame(maxWidth: 320)
-                        .onSubmit(criar)
+                    LinhaDeTexto(dica: "Nome do perfil novo, ex.: Seller Pro", texto: $nome, aoEnviar: criar).frame(maxWidth: 320)
                     Button("Criar perfil", action: criar).buttonStyle(BotaoMetis(papel: .primario))
                         .disabled(nome.trimmingCharacters(in: .whitespaces).isEmpty)
                     Spacer()
@@ -100,7 +104,7 @@ struct NavegadorAjustes: View {
                             ForEach(navegador.perfis) { p in Text(p.nome).tag(p.id) }
                         }
                         .frame(maxWidth: 220)
-                        TextField("Só destes sites (opcional): github.com, google.com", text: $dominios).textFieldStyle(.roundedBorder)
+                        LinhaDeTexto(dica: "Só destes sites (opcional): github.com, google.com", texto: $dominios)
                         Button(importando ? "Importando…" : "Importar") { Task { await importar() } }
                             .buttonStyle(BotaoMetis(papel: .primario)).disabled(importando || fonte.isEmpty)
                     }
@@ -141,10 +145,10 @@ struct NavegadorAjustes: View {
     }
 
     private func textoDoDono(_ dono: DonoDoNavegador?) -> String {
-        guard let dono else { return "Perguntando ao núcleo… (um núcleo de antes da F2 não sabe: a MÊTIS atual atende)" }
+        guard let dono else { return "Perguntando ao núcleo… (um núcleo antigo não sabe: a MÊTIS atual atende)" }
         if RegraDoNavegador.nativaAtende(dono) { return "Esta MÊTIS: as abas que os agentes abrem aparecem no painel ao lado." }
         if dono.ajuste == "nativa" { return "A MÊTIS atual, porque o núcleo não vê esta aberta." }
-        return "A MÊTIS atual (o padrão até a troca, F5)."
+        return "A MÊTIS atual, o padrão até a troca."
     }
 
     private func criar() {
@@ -203,7 +207,7 @@ struct NavegadorAjustes: View {
             let perfil = estado.navegador.perfil(alvo)
             let total = await estado.navegador.importar(cookies, para: perfil)
             let de = fontes?.first { $0.id == fonte }
-            feito = "\(total) cookie(s) do \(de?.navegador ?? "Chrome") (\(de?.perfil ?? fonte)) no perfil \(perfil.nome)"
+            feito = "\(Texto.plural(total, "cookie", "cookies")) do \(de?.navegador ?? "Chrome") (\(de?.perfil ?? fonte)) no perfil \(perfil.nome)"
                 + (lidos.ignorados > 0 ? "; \(lidos.ignorados) não decifraram" : "")
                 + (pulados > 0 ? "; \(pulados) de localhost ficaram de fora" : "")
                 + ". Recarregue as abas desse perfil."

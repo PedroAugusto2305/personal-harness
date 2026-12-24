@@ -40,6 +40,14 @@ A paleta (`Paleta.swift`) é uma só para o app: o ⌘K vazio mostra as abas, o 
 
 `Conectores/`, com os tipos, as rotas e a regra das permissões em `MetisNucleo/Conectores.swift`. As marcas vêm de `Recursos/marcas.json`, gerado do simple-icons da MÊTIS atual por `node scripts/marcas.mjs <pasta do app>`; marca que não está lá vira a inicial do nome. Segredo digitado vai na chamada e some do campo: o núcleo grava no Keychain e nunca devolve.
 
+### Ajustes, sino e atalhos (etapa 7d)
+
+`Ajustes/`, uma seção por arquivo (Núcleo, Este app e Sobre dividem o `SistemaAjustes.swift`), sobre as peças de `PecasDosAjustes.swift`. A busca (`BuscaNosAjustes`) leva à seção e acende a linha pelo título: **linha nova precisa do mesmo texto no `.acende("…")` (ou no `Linha(titulo:)`) e na lista `fixos`**. Grava sempre só o que mudou (`estado.gravarAjustes`), porque a MÊTIS atual pode estar gravando também.
+
+- **Atalhos** (`MetisNucleo/Atalhos.swift`, `Acoes.swift`): cada ação tem um id e roda por `EstadoApp.fazer(id)`, venha da tecla, do menu ou da paleta. A tecla é a física, no formato do `keymap.ts`, guardada em `~/.harness/atalhos.json`. Dica com atalho usa `teclas("id")`, nunca a tecla escrita à mão.
+- **Sino** (`Sino.swift`, `MetisNucleo/AvisosDoSino.swift`): guarda os 50 últimos avisos. O toque, a notificação e o número no Dock só saem com Ajustes → Este app → Avisos do Mac.
+- **Letras e densidade** (`Fontes.swift`): ficam em cada Mac. Mudar sobe `Tema.variante`, e as telas se redesenham com a letra nova; altura de linha de lista usa `Aparencia.altura(_:)`.
+
 ### Bancada isolada
 
 `mac/scripts/isolado.sh` sobe um núcleo próprio numa pasta temporária, com projetos de mentira e um `claude` falso (`scripts/isolado/claude`) que grava transcript de verdade, e abre o app nele. **É o jeito de conferir tela sem tocar no núcleo de uso.** Rode no máximo duas por vez.
@@ -49,18 +57,18 @@ mac/scripts/montar.sh debug
 mac/scripts/isolado.sh --foto /tmp/conversa.png --espera 7 --mandar "menu"
 ```
 
-`METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado. `METIS_BANCADA_CONECTORES=1` liga quatro contas de mentira, com os segredos num arquivo da pasta temporária (`scripts/isolado/cofre_de_arquivo.py`) e nunca no Keychain do Mac.
+`METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_AJUSTES=1` põe duas contas, 30 dias de uso, comandos, atalhos, um tema e skills. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado. `METIS_BANCADA_CONECTORES=1` liga quatro contas de mentira, com os segredos num arquivo da pasta temporária (`scripts/isolado/cofre_de_arquivo.py`) e nunca no Keychain do Mac.
 
 A bancada roda uma cópia do app com outro identificador (`build/bancada/`) e guarda as preferências na própria pasta (`METIS_PREFERENCIAS`): nada dela chega às preferências da MÊTIS nativa instalada. Com a tela do Mac bloqueada, a foto é recusada.
 
 Na foto, a janela fica atrás das outras (o Stage Manager não a encolhe e ela não atrapalha quem está usando o Mac), e o diálogo aberto sai junto.
 
-`mac/scripts/ao-vivo.sh [Kanban|Projetos|Git|Conectores]` roda no mesmo núcleo isolado as suítes `…AoVivoTests`, que chamam as rotas de verdade; no `swift test` comum elas ficam de fora.
+`mac/scripts/ao-vivo.sh [Kanban|Projetos|Git|Conectores|Ajustes]` roda no mesmo núcleo isolado as suítes `…AoVivoTests`, que chamam as rotas de verdade; no `swift test` comum elas ficam de fora.
 
 ## Como a base fala com o núcleo (F1)
 
 - **Achar e subir:** lê o perfil ativo (`~/.harness/perfis.json`, ou `HARNESS_HOME`, que trava o perfil), procura o núcleo no ar (`runtime.json`, pid vivo, `GET /sessions` 200) e, sem ele, sobe `uv run --project <core> harness-core` com porta, token e perfil, em grupo de processos próprio e com o registro em `<pasta>/nucleo.log`, como a casca Tauri. O núcleo vem, nessa ordem, de `HARNESS_CORE_DIR`, da cópia instalada (`~/.harness/versoes/<versao-instalada>/core`), da pasta gravada no `Info.plist` ao montar (`MetisNucleoPasta`) ou do repositório (rodando pelo `swift run`). Aberto pelo Finder, adota o PATH do shell de login antes.
-- **Reiniciar** (Ajustes → Núcleo e perfis, ou ⌥⌘R): guarda as sessões, desliga com os terminais mantidos no guardião e sobe no **mesmo endereço e com o mesmo token**, então a MÊTIS atual aberta ao lado se religa sozinha.
+- **Reiniciar** (Ajustes → Núcleo, ou ⌥⌘R): guarda as sessões, desliga com os terminais mantidos no guardião e sobe no **mesmo endereço e com o mesmo token**, então a MÊTIS atual aberta ao lado se religa sozinha.
 - **Trocar de perfil:** `POST /perfis/<id>/ativar`, desliga o núcleo deste perfil fechando os terminais e abre o do outro; se ele não subir, volta ao de antes. A MÊTIS atual fica presa ao núcleo antigo (o aviso da troca diz isso quando ela está aberta).
 - **Religar:** quando a ligação de eventos cai, tenta o mesmo endereço uma vez e depois procura de novo pelo `runtime.json`; só sobe um núcleo depois de 30 s sem achar nenhum (como a casca Tauri) e nunca durante uma troca de versão ou de perfil, nem enquanto o do `runtime.json` estiver vivo.
 - **Cliente da API** (`MetisNucleo/API.swift`): tipos **portados à mão** do `app/src/types.ts`, só o que cada tela usa, com os campos novos opcionais e o resto ignorado. O OpenAPI do FastAPI não serve para gerar o cliente: das 335 rotas, nenhuma declara o tipo da resposta.
@@ -114,10 +122,12 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 
 | Opção | Efeito |
 |---|---|
-| `--tela <tela>` | Abre direto nela: `inicio`, `projetos`, `kanban`, `agentes` (e as outras da barra), `nucleo`, `aparencia`, `app`, `recursos` (ou `sistema`), `sobre`, `terminal`, `projeto` (as duas últimas abrem a tela de Terminais) |
+| `--tela <tela>` | Abre direto nela: `inicio`, `projetos`, `kanban`, `agentes` (e as outras da barra), `ajustes` ou `ajustes:<seção>` (`ajustes:contas`, `ajustes:agentes`…; ver `SecaoAjustes`), `terminal`, `projeto` (as duas últimas abrem a tela de Terminais) |
 | `--sessao <id>` / `--projeto <id>` | Com `--tela terminal` ou `--tela projeto`, qual sessão ou projeto mostrar nos Terminais. **Abrir uma sessão do núcleo em uso a tira da MÊTIS atual** (regra do dono): para conferir tela, use um núcleo isolado |
 | `--capa <arquivo.json>` | Mostra a tela da troca de versão com esse estado (o JSON do `aplicar.json`) |
-| `--acao reiniciar` / `--acao perfil:<id>` | Depois de ligar, reinicia o núcleo ou troca de perfil, sem confirmar. **Age no núcleo em que ligou** |
+| `--acao reiniciar` / `--acao perfil:<id>` / `--acao desligar` | Depois de ligar, reinicia o núcleo, troca de perfil ou desliga tudo, sem confirmar. **Age no núcleo em que ligou** |
+| `--fazer <id>` | Roda uma ação como se fosse a tecla dela, 1,5 s depois de ligar (os ids são os de Ajustes → Atalhos: `avisos` abre o sino, `paleta`, `barra`…). Pode repetir |
+| `--linha <título>` | Com `--tela ajustes:<seção>`, rola até a linha e a acende, como a busca dos Ajustes |
 | `--sem-abertura` | Não dispara o gatilho da abertura (com `--foto`, também não) |
 | `--aviso '<json>'` | Mostra um aviso do Mac (`titulo`, `texto`, `subtitulo`, `som`, `alvo`, `grupo`) e sai |
 | `--modo projetos\|agentes`, `--cartao <trecho>`, `--dialogo rodar\|lote\|escolher\|nova` | No Kanban: o modo, a tarefa aberta e o diálogo. `--projeto` e `--buscar` recortam o quadro |
@@ -168,6 +178,6 @@ python3 prova/medir.py --nome swift -- "build/MÊTIS nativa.app/Contents/MacOS/M
 
 `prova/xterm-janela.html` é a mesma medida de vazão com o xterm.js desenhando de verdade, servida junto com `xterm.js`, `xterm.css` e `saida.bin` e aberta pelo `metis-medida-web`.
 
-## O que ainda não existe (fica para a F2 em diante)
+## O que ainda não existe
 
-Início e Entrada completos, Kanban, Projetos, Conectores, os outros Ajustes (F3); Agentes, Estudo, Brain, Quadros e Automações (F4). Na base, ficam para depois: criar, renomear e apagar perfis, o sino, o Voltar para a versão anterior e o tempo do Entrar sozinha (seguem na MÊTIS atual). Lista completa nas fases do plano e na tabela 9.1.
+Criar, apagar, renomear e fixar worktree pela coluna dos Terminais (etapa 7e); Agentes, Estudo, Brain, Quadros e Automações (etapa 9). A lista completa está na tabela 9.1 do plano.

@@ -138,7 +138,7 @@ struct ConversaView: View {
             VStack(spacing: 10) {
                 Image(systemName: "bubble.left.and.text.bubble.right").font(.system(size: 28, weight: .light)).foregroundStyle(tema.cor("fnt"))
                 Text("Conversa com o \(nome)").font(.metisTitulo(18)).foregroundStyle(tema.cor("tx"))
-                Text("Escreva ou dite na barra abaixo. O \(nome) roda no terminal de sempre, logo atrás desta tela: ⌘⇧T alterna.")
+                Text("Escreva ou dite na barra abaixo. O \(nome) roda no terminal de sempre, logo atrás desta tela\(AtalhosEstado.casa.rotulo("conversa.alternar").nadaSeVazio.map { ": \($0) alterna" } ?? "").")
                     .font(.metis(13)).foregroundStyle(tema.cor("mut")).multilineTextAlignment(.center).lineSpacing(3).frame(maxWidth: 380)
             }
             .allowsHitTesting(false)

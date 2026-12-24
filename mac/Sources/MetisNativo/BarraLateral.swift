@@ -35,19 +35,22 @@ struct BarraLateralView: View {
     // MARK: - Topo e telas
 
     private var topo: some View {
-        HStack(spacing: 8) {
+        let arranjo = recolhida ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return arranjo {
             if !recolhida {
                 Text("MÊTIS").font(.metisTitulo(15, .bold)).foregroundStyle(tema.cor("tx")).tracking(0.6)
                 Text("nativa").font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt"))
             }
-            Spacer(minLength: 0)
+            if !recolhida { Spacer(minLength: 0) }
+            Sino(estado: estado)
             Button { estado.barraRecolhida.toggle() } label: {
                 Image(systemName: "sidebar.left").font(.system(size: 14)).foregroundStyle(tema.cor("mut"))
             }
             .buttonStyle(.plain)
-            .help(recolhida ? "Abrir a barra" : "Recolher a barra")
+            .help((recolhida ? "Abrir a barra" : "Recolher a barra") + teclas("barra.lateral"))
         }
         // Os botões da janela (fechar, minimizar) moram aqui em cima, na moldura escondida.
+        .frame(maxWidth: .infinity)
         .padding(.top, 42).padding(.horizontal, 16).padding(.bottom, 10)
     }
 
@@ -171,7 +174,7 @@ struct BarraLateralView: View {
                             if n > 0 { Text("\(n)").font(.metisMono(11)).foregroundStyle(tema.cor("fnt")) }
                         }
                     }
-                    .padding(.horizontal, 10).frame(height: 30)
+                    .padding(.horizontal, 10).frame(height: Aparencia.altura(30))
                     .background(ligado ? tema.cor("elev") : .clear, in: RoundedRectangle(cornerRadius: 8))
                     .contentShape(Rectangle())
                 }
@@ -207,8 +210,8 @@ struct BarraLateralView: View {
                 if !recolhida {
                     Spacer(minLength: 0)
                     BotaoIcone(simbolo: "paintpalette", ajuda: "Tema: \(estado.tema.nome) (clique troca)") { estado.proximoTema() }
-                    BotaoIcone(simbolo: estado.tela.ehAjustes ? "gearshape.fill" : "gearshape", ajuda: "Ajustes (⌘,)") {
-                        estado.tela = estado.tela.ehAjustes ? .inicio : .ajustes(.nucleo)
+                    BotaoIcone(simbolo: estado.tela.ehAjustes ? "gearshape.fill" : "gearshape", ajuda: "Ajustes\(teclas("ajustes"))") {
+                        estado.fazer("ajustes")
                     }
                 }
             }
@@ -262,8 +265,8 @@ struct ItemDaBarra: View {
                 }
             }
             .overlay(alignment: .topTrailing) { if recolhida && pedem > 0 { Circle().fill(tema.cor("wait")).frame(width: 7, height: 7).offset(x: 3, y: -3) } }
-            .padding(.horizontal, 10).frame(height: 32)
-            .background(ligado ? tema.cor("elev") : sobre ? tema.cor("side") : .clear, in: RoundedRectangle(cornerRadius: 9))
+            .padding(.horizontal, 10).frame(height: Aparencia.altura(32))
+            .background(ligado ? tema.cor(tema.claro ? "bg" : "elev") : sobre ? tema.realce : .clear, in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -390,6 +393,9 @@ struct CartaoDeUso: View {
             }
         .padding(10)
         .background(tema.cor("side"), in: RoundedRectangle(cornerRadius: 10))
-        .help("Uso dos planos na janela de 5 horas (Contas e uso chega na F3)")
+        .help("Uso dos planos na janela de 5 horas: clique para ver as contas e o uso por modelo")
+        .contentShape(Rectangle())
+        .onTapGesture { estado.tela = .ajustes(.contas) }
+        .accessibilityAddTraits(.isButton)
     }
 }

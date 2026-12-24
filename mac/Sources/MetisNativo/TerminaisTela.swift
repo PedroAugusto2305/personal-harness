@@ -171,7 +171,7 @@ struct ColunaDeWorktrees: View {
                     Text(estado.barra.nomes[projeto.id] ?? projeto.name).font(.metis(12.5, .semibold)).foregroundStyle(tema.cor("tx")).lineLimit(1)
                     Spacer()
                 }
-                .padding(.horizontal, 6).padding(.vertical, 5)
+                .padding(.horizontal, 6).padding(.vertical, Aparencia.respiro(5))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -196,7 +196,7 @@ struct ColunaDeWorktrees: View {
                     if let n = w.ahead, n > 0 { Text("↑\(n)").font(.metisMono(10.5)).foregroundStyle(tema.cor("run")).help("commits para subir") }
                     if let n = w.behind, n > 0 { Text("↓\(n)").font(.metisMono(10.5)).foregroundStyle(tema.cor("wait")).help("commits para puxar") }
                 }
-                .padding(.horizontal, 8).padding(.vertical, 6)
+                .padding(.horizontal, 8).padding(.vertical, Aparencia.respiro(6))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -226,7 +226,7 @@ struct ColunaDeWorktrees: View {
                         Text("Fora dos projetos").font(.metis(12.5, aqui ? .semibold : .regular)).foregroundStyle(tema.cor("tx"))
                         Spacer()
                     }
-                    .padding(.horizontal, 8).padding(.vertical, 6).contentShape(Rectangle())
+                    .padding(.horizontal, 8).padding(.vertical, Aparencia.respiro(6)).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 ForEach(soltas) { s in linhaDeSessao(s) }
@@ -258,7 +258,7 @@ struct ColunaDeWorktrees: View {
                 Text(s.hibernando == true ? "hibernando" : EstadoSessao.rotulo(s.status)).font(.metis(10.5)).foregroundStyle(tema.cor(cor)).lineLimit(1)
                 Circle().fill(tema.cor(cor)).frame(width: 6, height: 6)
             }
-            .padding(.leading, 22).padding(.trailing, 8).padding(.vertical, 4)
+            .padding(.leading, 22).padding(.trailing, 8).padding(.vertical, Aparencia.respiro(4))
             .background(focada ? tema.cor("elev") : .clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }
@@ -387,15 +387,15 @@ struct BarraDeAbas: View {
                     Image(systemName: "plus").font(.system(size: 12, weight: .medium))
                 }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 26).help("Abrir um terminal aqui")
-                BotaoIcone(simbolo: "rectangle.split.2x1", ajuda: "Dividir à direita (⌘D)") { t.dividir(.direita) }
-                BotaoIcone(simbolo: "rectangle.split.1x2", ajuda: "Dividir para baixo (⌘⇧D)") { t.dividir(.baixo) }
-                BotaoIcone(simbolo: t.flutuanteAberto ? "macwindow.badge.plus" : "macwindow", ajuda: "Terminal flutuante (⌃`)") { t.alternarFlutuante() }
-                BotaoIcone(simbolo: "command", ajuda: "Salto rápido (⌘K)") { t.paleta = .tudo }
-                BotaoIcone(simbolo: "sidebar.right", ajuda: "Painel da worktree: mudanças, arquivos, portas, Brain e contexto (⌘⇧B)") { estado.painel.aberto.toggle() }
+                BotaoIcone(simbolo: "rectangle.split.2x1", ajuda: "Dividir à direita\(teclas("dividir.direita"))") { t.dividir(.direita) }
+                BotaoIcone(simbolo: "rectangle.split.1x2", ajuda: "Dividir para baixo\(teclas("dividir.baixo"))") { t.dividir(.baixo) }
+                BotaoIcone(simbolo: t.flutuanteAberto ? "macwindow.badge.plus" : "macwindow", ajuda: "Terminal flutuante\(teclas("flutuante"))") { t.alternarFlutuante() }
+                BotaoIcone(simbolo: "command", ajuda: "Salto rápido\(teclas("paleta"))") { t.paleta = .tudo }
+                BotaoIcone(simbolo: "sidebar.right", ajuda: "Painel da worktree: mudanças, arquivos, portas, Brain e contexto\(teclas("painel"))") { estado.painel.aberto.toggle() }
             }
             .padding(.trailing, 10)
         }
-        .frame(height: 40)
+        .frame(height: Aparencia.altura(40))
         .padding(.top, 22)
         .background(tema.cor("bar"))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { largura = $0 }
@@ -415,7 +415,7 @@ struct BarraDeAbas: View {
             }
             .buttonStyle(.plain).help("Fechar")
         }
-        .padding(.horizontal, 10).padding(.vertical, 5)
+        .padding(.horizontal, 10).padding(.vertical, Aparencia.respiro(5))
         .background(focada ? tema.cor("elev") : .clear, in: RoundedRectangle(cornerRadius: 7))
         .overlay(alignment: .bottom) {
             if visivel { Rectangle().fill(tema.cor(focada ? "acc" : "line2")).frame(height: 2).padding(.horizontal, 8) }
@@ -438,7 +438,7 @@ extension BarraDeAbas {
             Button { t.fechar(d.id) } label: { Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold)).foregroundStyle(tema.cor("fnt")) }.buttonStyle(.plain).help("Fechar")
         }
         .fixedSize()
-        .padding(.horizontal, 10).padding(.vertical, 5)
+        .padding(.horizontal, 10).padding(.vertical, Aparencia.respiro(5))
         .background(focada ? tema.cor("elev") : .clear, in: RoundedRectangle(cornerRadius: 7))
         .overlay(alignment: .bottom) { if visivel { Rectangle().fill(tema.cor(focada ? "acc" : "line2")).frame(height: 2).padding(.horizontal, 8) } }
         .contentShape(Rectangle())
@@ -604,11 +604,11 @@ struct Painel: View {
                 }
             }
             if s.kind != "shell" { AlternaVista(conversa: t.mostraConversa(s.id)) { t.mostrar($0, em: s.id) } }
-            BotaoIcone(simbolo: "magnifyingglass", ajuda: t.mostraConversa(s.id) ? "Buscar na conversa (⌘F)" : "Buscar no terminal (⌘F)") { t.buscar(s.id) }
+            BotaoIcone(simbolo: "magnifyingglass", ajuda: t.mostraConversa(s.id) ? "Buscar na conversa\(teclas("buscar"))" : "Buscar no terminal\(teclas("buscar"))") { t.buscar(s.id) }
             Menu { MenuDaSessao(estado: estado, sessao: s) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 22)
             if dividida {
-                BotaoIcone(simbolo: "xmark", ajuda: "Tirar da divisão (⌘⇧W)") { t.tirarPainel(folha) }
+                BotaoIcone(simbolo: "xmark", ajuda: "Tirar da divisão\(teclas("dividir.fechar"))") { t.tirarPainel(folha) }
             }
         }
         .padding(.horizontal, 10).frame(height: 30)
@@ -760,8 +760,8 @@ struct AlternaVista: View {
 
     var body: some View {
         HStack(spacing: 1) {
-            lado("bubble.left.and.text.bubble.right", "Conversa (⌘⇧T alterna)", conversa) { mudar(.conversa) }
-            lado("terminal", "Terminal (⌘⇧T alterna)", !conversa) { mudar(.terminal) }
+            lado("bubble.left.and.text.bubble.right", "Conversa\(teclas("conversa.alternar"))", conversa) { mudar(.conversa) }
+            lado("terminal", "Terminal\(teclas("conversa.alternar"))", !conversa) { mudar(.terminal) }
         }
         .padding(2).background(tema.cor("bg"), in: Capsule())
     }
@@ -810,8 +810,8 @@ struct PainelFlutuante: View {
                 Text("Flutuante").font(.metis(12.5, .medium)).foregroundStyle(tema.cor("tx"))
                 Text(Formato.caminhoCurto(sessao.cwd)).font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
                 Spacer()
-                BotaoIcone(simbolo: "magnifyingglass", ajuda: "Buscar (⌘F)") { h.buscar() }
-                BotaoIcone(simbolo: "minus", ajuda: "Esconder (⌃`)") { t.alternarFlutuante() }
+                BotaoIcone(simbolo: "magnifyingglass", ajuda: "Buscar\(teclas("buscar"))") { h.buscar() }
+                BotaoIcone(simbolo: "minus", ajuda: "Esconder\(teclas("flutuante"))") { t.alternarFlutuante() }
                 BotaoIcone(simbolo: "xmark", ajuda: "Fechar o terminal flutuante") { t.fechar(sessao.id) }
             }
             .padding(.horizontal, 10).frame(height: 30)
