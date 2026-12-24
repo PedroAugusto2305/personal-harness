@@ -386,7 +386,7 @@ A lista de funções de cada tela está em [`INTERFACE.md`](INTERFACE.md) (seç�
 | Conectores e aprovações | F3 | falta | |
 | Ajustes (todas as seções, Contas e uso) | F3 | falta | |
 | Artefatos | F3 | pronta, falta o Pedro usar | Etapa 7c (2026-12-23, `nativa/projetos`): a lista das cópias com busca, os avisos do que faltou e a página num `WKWebView` sem dados guardados, sem o token e presa à própria pasta; link para fora abre no navegador da MÊTIS. Artefato ao lado do terminal que o publicou: ver a linha do painel da worktree |
-| Git (diff com notas, commit, PR) | F3 | falta | |
+| Painel da worktree: git (diff com notas, commit, PR), arquivos, portas, Brain e contexto; editor de arquivo | F3 | pronta, falta o Pedro usar | Etapa 7c (2026-12-23, `nativa/projetos`): painel à direita dos Terminais (⌘⇧B) com Mudanças (marcar e descartar por arquivo, trecho ou linha, notas que vão ao agente, commit, publicar, PR, comparar com outro branch, merge parado), Arquivos (⌘P), Portas, Brain da pasta e Contexto. Diff, conflito, arquivo e artefato abrem como aba ao lado do terminal. **Editor próprio** sobre o `NSTextView` no lugar do Monaco: cores, recuo, busca, salvar com aviso de mudança no disco, e o não salvo volta na próxima abertura; prévia de Markdown, CSV, HTML sem script e imagem. Sem autocompletar nem erro de tipo ao digitar. As rotas de git foram provadas num repositório de teste com remoto local (`mac/scripts/ao-vivo.sh Git`). Não conferidos: PR com GitHub real e o artefato que entra sozinho ao lado do terminal |
 | Agentes (Templo, sprites, efeitos vivos, estúdio) | F4 | falta | |
 | Estudo (planos, aula, NotebookLM, Pomodoro) | F4 | falta | |
 | Brain (árvore, nota, grafo, editor) | F4 | falta | Editor como ilha web |

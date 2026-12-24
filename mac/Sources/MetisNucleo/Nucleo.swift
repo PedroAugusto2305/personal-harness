@@ -7,8 +7,15 @@ public enum ErroNucleo: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .semRuntime(let motivo): "Núcleo da MÊTIS não encontrado: \(motivo)"
-        case .http(let codigo, let corpo): "O núcleo respondeu \(codigo): \(corpo)"
+        case .http(let codigo, let corpo): corpo.isEmpty ? "O núcleo respondeu \(codigo)." : corpo
         }
+    }
+
+    /// O que o núcleo disse: o `detail` do FastAPI (texto, ou um objeto com `mensagem`), senão o corpo.
+    static func motivo(_ dados: Data) -> String {
+        let objeto = (try? JSONSerialization.jsonObject(with: dados)) as? [String: Any]
+        let dito = objeto?["detail"] as? String ?? (objeto?["detail"] as? [String: Any])?["mensagem"] as? String
+        return String((dito ?? String(decoding: dados.prefix(400), as: UTF8.self)).prefix(12_000)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -47,7 +54,7 @@ public struct Nucleo: Sendable {
         let (dados, resposta) = try await sessao.data(for: pedido)
         let codigo = (resposta as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(codigo) else {
-            throw ErroNucleo.http(codigo, String(decoding: dados.prefix(400), as: UTF8.self))
+            throw ErroNucleo.http(codigo, ErroNucleo.motivo(dados))
         }
         return dados
     }

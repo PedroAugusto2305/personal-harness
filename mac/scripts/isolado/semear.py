@@ -9,6 +9,7 @@ METIS_BANCADA_SPRITES=<pasta> usa as sprites `<id do agente>.png` dela; sem isso
 import json
 import os
 import random
+import subprocess
 import sys
 import time
 import urllib.request
@@ -136,10 +137,65 @@ def eventos(arquivo: Path) -> None:
     arquivo.write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in ({"type": "kanban.auto", "limite": 2, "rodando": 2, "na_fila": 1, "itens": itens}, {"type": "kanban.lotes", "lotes": [lote]})), encoding="utf-8")
 
 
+def git(projeto: str, modo: str) -> None:
+    """Mudanças de verdade no repositório da bancada: marcadas, soltas e um arquivo novo; com `conflito`, um merge parado."""
+    raiz = Path(projeto)
+
+    def rodar(*args: str, ok: bool = True) -> None:
+        subprocess.run(["git", "-C", projeto, "-c", "user.name=bancada", "-c", "user.email=bancada@exemplo", *args], check=ok, capture_output=True)
+
+    fonte = """import Foundation
+
+/// A barra de entrada do agente: o rascunho, os anexos e a fila.
+struct Barra {
+    var texto = ""
+    var anexos: [String] = []
+
+    var vazia: Bool { texto.isEmpty && anexos.isEmpty }
+
+    mutating func enviar() -> String? {
+        guard !vazia else { return nil }
+        let mensagem = texto
+        texto = ""
+        return mensagem
+    }
+
+    /// Junta um texto no fim, com espaço.
+    mutating func inserir(_ novo: String) {
+        texto += texto.isEmpty ? novo : " " + novo
+    }
+}
+"""
+    limpa = '        texto = ""\n'
+    barra, fila = raiz / "Sources/Barra.swift", raiz / "Sources/Fila.swift"
+    barra.write_text(fonte)
+    fila.write_text("struct Fila {\n    var itens: [String] = []\n}\n")
+    (raiz / "README.md").write_text("# Loja\n\nO site próprio da Loja, com **checkout** e painel.\n\n## Como rodar\n\n```sh\nswift run loja --porta 8080\n```\n\n| Tela | Estado |\n|---|---|\n| Carrinho | pronta |\n| Checkout | em teste |\n")
+    (raiz / "precos.csv").write_text('produto;preço;estoque\nCaneca;39,90;120\n"Camiseta; preta";79,90;34\nCaderno;24,50;0\n')
+    rodar("add", ".")
+    rodar("commit", "-qm", "barra de entrada com anexos")
+    rodar("checkout", "-qb", "entrega-pelo-nucleo")
+    if modo == "conflito":
+        rodar("checkout", "-qb", "rascunho")
+        barra.write_text(fonte.replace(limpa, limpa + "        anexos = []\n"))
+        rodar("commit", "-qam", "limpa os anexos ao enviar")
+        rodar("checkout", "-q", "entrega-pelo-nucleo")
+        barra.write_text(fonte.replace(limpa, "        defer { fila.append(mensagem) }\n"))
+        rodar("commit", "-qam", "a mensagem passa pela fila")
+        rodar("merge", "rascunho", ok=False)
+        return
+    barra.write_text(fonte.replace("    var anexos: [String] = []\n", "    var anexos: [URL] = []\n    var fila: [String] = []\n").replace(limpa, limpa + "        anexos = []\n        fila.append(mensagem)\n"))
+    fila.write_text("struct Fila {\n    var itens: [String] = []\n    var cheia: Bool { itens.count >= 20 }\n}\n")
+    rodar("add", "Sources/Fila.swift")
+    (raiz / "Sources/Entrega.swift").write_text("/// Quem entrega a mensagem ao terminal é o núcleo.\nstruct Entrega {\n    let sessao: String\n}\n")
+
+
 if sys.argv[1] == "cofre":
     cofre(Path(sys.argv[2]))
 elif sys.argv[1] == "artefatos":
     artefatos(Path(sys.argv[2]), sys.argv[3])
+elif sys.argv[1] == "git":
+    git(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "eventos":
     eventos(Path(sys.argv[2]))
 else:

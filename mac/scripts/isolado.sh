@@ -7,6 +7,7 @@
 #   mac/scripts/isolado.sh --foto /tmp/a.png --espera 6      # o que vier depois vai para o app
 #   METIS_BANCADA_SPRITES=~/.harness/agentes mac/scripts/isolado.sh --tela inicio   # com as suas sprites
 #   METIS_BANCADA_KANBAN=1 mac/scripts/isolado.sh --tela kanban                     # com a coluna Auto cheia (de mentira)
+#   METIS_BANCADA_GIT=mudancas|conflito mac/scripts/isolado.sh --painel mudancas    # o git da worktree com o que mostrar
 #   METIS_BANCADA_ANTES='curl …' mac/scripts/isolado.sh …    # roda depois de criar as sessões ($URL, $TOKEN, $S1)
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
@@ -14,6 +15,22 @@ CORE=${METIS_BANCADA_CORE:-$AQUI/../core/.venv/bin/harness-core}
 APP=${METIS_BANCADA_APP:-$AQUI/build/MÊTIS nativa.app/Contents/MacOS/MetisNativo}
 [[ -x "$CORE" ]] || { echo "falta o núcleo desta cópia: (cd core && uv sync)"; exit 1; }
 [[ -x "$APP" ]] || { echo "falta o app: mac/scripts/montar.sh"; exit 1; }
+# A bancada roda uma cópia com outro identificador: com o mesmo, ela gravaria a posição da janela e os dados do
+# WebKit por cima dos da MÊTIS nativa instalada. Refeita só quando o app muda.
+if [[ -z "${METIS_BANCADA_APP:-}" ]]; then
+  COPIA="$AQUI/build/bancada/MÊTIS bancada.app"
+  if [[ ! -x "$COPIA/Contents/MacOS/MetisNativo" || "$APP" -nt "$COPIA/Contents/MacOS/MetisNativo" ]]; then
+    NOVA=$(mktemp -d "$AQUI/build/bancada.XXXXXX")
+    cp -Rc "$AQUI/build/MÊTIS nativa.app" "$NOVA/app"
+    plutil -replace CFBundleIdentifier -string dev.pedroaquino.metis.nativo.bancada "$NOVA/app/Contents/Info.plist"
+    codesign --force --sign - "$NOVA/app" >/dev/null 2>&1; touch "$NOVA/app/Contents/MacOS/MetisNativo"
+    mkdir -p "$AQUI/build/bancada"; rm -rf "$COPIA"; mv "$NOVA/app" "$COPIA"; rmdir "$NOVA"
+  fi
+  APP="$COPIA/Contents/MacOS/MetisNativo"
+fi
+
+# Com a tela bloqueada o macOS não desenha as janelas: a foto sairia em branco.
+if [[ " $* " == *" --foto "* ]] && ioreg -n Root -d1 | grep -c '"CGSSessionScreenIsLocked"=Yes' >/dev/null; then echo "a tela está bloqueada: a foto sairia em branco"; exit 3; fi
 
 TMP=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/metis-bancada.XXXXXX")" && pwd -P)
 CASA="$TMP/casa"; export TOKEN; TOKEN=$(openssl rand -hex 16)
@@ -26,6 +43,8 @@ python3 "$AQUI/scripts/isolado/semear.py" cofre "$TMP/Brain"
 python3 "$AQUI/scripts/isolado/semear.py" artefatos "$CASA" "$TMP/projetos/loja"
 printf -- '---\ntipo: decisao\nprojeto: Loja\n---\n# Entrega pelo núcleo\n' > "$TMP/Brain/01-PROJETOS/Loja/Entrega da mensagem é do núcleo.md"
 (cd "$TMP/projetos/loja" && git init -q -b main && git add . && git -c user.name=bancada -c user.email=bancada@exemplo commit -qm inicial)
+
+[[ -z "${METIS_BANCADA_GIT:-}" ]] || python3 "$AQUI/scripts/isolado/semear.py" git "$TMP/projetos/loja" "$METIS_BANCADA_GIT"
 
 AMBIENTE=(env -u HARNESS_SESSION_ID -u HARNESS_CORE_URL "HOME=$CASA" "HARNESS_HOME=$CASA/.harness" "HARNESS_MAIN_HOME=$CASA/.harness" "HARNESS_PROFILES_DIR=$TMP/perfis"
   "HARNESS_PORT=$PORTA" "HARNESS_TOKEN=$TOKEN" "HARNESS_WORKTREES_DIR=$TMP/worktrees" "HARNESS_PROJECTS_DIR=$TMP/projetos"
@@ -54,7 +73,7 @@ ARGS=("$@"); [[ " $* " == *" --tela "* ]] || ARGS=(--tela terminal --sessao "$S1
 if [[ "${METIS_BANCADA_KANBAN:-}" == 1 ]]; then python3 "$AQUI/scripts/isolado/semear.py" eventos "$TMP/kanban.jsonl" && ARGS+=(--eventos "$TMP/kanban.jsonl"); fi
 [[ -n "${METIS_BANCADA_ANTES:-}" ]] && (eval "$METIS_BANCADA_ANTES") &
 SAIU=0
-"${AMBIENTE[@]}" "CFFIXED_USER_HOME=$CASA" "METIS_DEPURAR=${METIS_DEPURAR:-0}" "$APP" "${ARGS[@]}" 2> "$TMP/app.log" || SAIU=$?
+"${AMBIENTE[@]}" "CFFIXED_USER_HOME=$CASA" "METIS_PREFERENCIAS=$TMP/preferencias" "METIS_DEPURAR=${METIS_DEPURAR:-0}" "$APP" "${ARGS[@]}" 2> "$TMP/app.log" || SAIU=$?
 # Os testes ao vivo (ao-vivo.sh) rodam no lugar do app: mostra o resultado deles e devolve o código.
 if [[ "${METIS_BANCADA_SAIDA:-}" == 1 ]]; then grep -E "✔|✘|↳|Test run|error" "$TMP/app.log" || true; exit "$SAIU"; fi
 [[ $SAIU == 0 ]] || { echo "o app saiu com erro:"; tail -20 "$TMP/app.log"; }

@@ -6,7 +6,7 @@ import SwiftUI
 struct ProjetosTela: View {
     let estado: EstadoApp
     @Environment(\.tema) private var tema
-    @AppStorage("projetos.atual") private var atual = ""
+    @AppStorage("projetos.atual", store: Preferencias.casa) private var atual = ""
     @State private var projetos: [ProjetoDoQuadro]?
     @State private var busca = ""
     @State private var criando = false
@@ -268,7 +268,7 @@ private struct ProjetoAberto: View {
                     estado.kanban.abrirAgente(agente, pasta: pedido.pasta, pedido: pedido.texto)
                 }
             }
-            .buttonStyle(BotaoMetis(papel: .normal)).disabled(agente == nil || acionando != nil).opacity(agente == nil ? 0.5 : 1)
+            .buttonStyle(BotaoMetis(papel: .normal)).disabled(agente == nil || acionando != nil)
             .help(agente.map { "Abrir \($0.name) com o pedido na barra" } ?? "Escolha o agente do papel")
         }
         .padding(13).frame(maxWidth: .infinity, alignment: .leading).background(tema.cor("bg"), in: RoundedRectangle(cornerRadius: 12))
@@ -379,7 +379,7 @@ private struct CriarProjeto: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button("Cancelar") { fechar() }.buttonStyle(BotaoMetis(papel: .normal)).keyboardShortcut(.cancelAction)
-                Button(criando ? "Criando…" : "Criar projeto", action: criar).buttonStyle(BotaoMetis(papel: .primario)).keyboardShortcut(.defaultAction).disabled(!novo.pronto || criando).opacity(novo.pronto ? 1 : 0.5)
+                Button(criando ? "Criando…" : "Criar projeto", action: criar).buttonStyle(BotaoMetis(papel: .primario)).keyboardShortcut(.defaultAction).disabled(!novo.pronto || criando)
             }
         }
         .padding(26).frame(width: 520).background(tema.cor("side"))

@@ -129,6 +129,8 @@ struct PaginaDoArtefato: View {
     let estado: EstadoApp
     let artefato: CopiaDeArtefato
     let vez: Int
+    /// Clique dentro da página (o WebKit fica com ele, e o painel em volta não o vê).
+    var aoClicar: () -> Void = {}
     @Environment(\.tema) private var tema
 
     var body: some View {
@@ -138,7 +140,7 @@ struct PaginaDoArtefato: View {
                     .frame(maxWidth: .infinity, alignment: .leading).background(tema.cor("warn").opacity(0.14))
             }
             if artefato.pronto, let url = estado.nucleo?.pagina(do: artefato) {
-                WebIsolada(url: url, chave: artefato.chave, vez: "\(artefato.edicao)|\(vez)") { estado.abrirLink($0) }
+                WebIsolada(url: url, chave: artefato.chave, vez: "\(artefato.edicao)|\(vez)", aoClicar: aoClicar) { estado.abrirLink($0) }
             } else {
                 ColunaVazia(simbolo: "doc.questionmark", texto: "A página deste artefato não chegou à MÊTIS: o agente publicou os arquivos do disco e eles já não estavam lá quando a MÊTIS leu. Ele continua no claude.ai.")
                     .frame(maxWidth: 420, maxHeight: .infinity).frame(maxWidth: .infinity)
@@ -154,6 +156,7 @@ struct WebIsolada: NSViewRepresentable {
     let url: URL
     let chave: String
     let vez: String
+    var aoClicar: () -> Void = {}
     let abrirFora: (URL) -> Void
 
     func makeCoordinator() -> Guarda { Guarda() }
@@ -161,7 +164,7 @@ struct WebIsolada: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        let web = WKWebView(frame: .zero, configuration: config)
+        let web = PaginaQueAvisa(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         web.allowsMagnification = true
@@ -169,6 +172,7 @@ struct WebIsolada: NSViewRepresentable {
     }
 
     func updateNSView(_ web: WKWebView, context: Context) {
+        (web as? PaginaQueAvisa)?.aoClicar = aoClicar
         let guarda = context.coordinator
         guarda.abrirFora = abrirFora
         guard guarda.vez != vez else { return }
@@ -196,5 +200,14 @@ struct WebIsolada: NSViewRepresentable {
             if let url = acao.request.url, acao.navigationType == .linkActivated, ["http", "https"].contains(url.scheme?.lowercased() ?? "") { abrirFora(url) }
             return nil
         }
+    }
+}
+
+private final class PaginaQueAvisa: WKWebView {
+    var aoClicar: () -> Void = {}
+
+    override func mouseDown(with evento: NSEvent) {
+        aoClicar()
+        super.mouseDown(with: evento)
     }
 }

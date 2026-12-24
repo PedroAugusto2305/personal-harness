@@ -27,6 +27,8 @@ public struct Sessao: Codable, Sendable, Identifiable, Hashable {
     /// Etapa 6: a força escolhida para esta conversa e a linha de estado do Claude (contexto, custo, modelo).
     public var esforco: String?
     public var statusline: LinhaDeEstado?
+    /// Etapa 7c: as portas que os processos da sessão abriram.
+    public var ports: [Int]?
 
     public init(id: String, title: String, kind: String, status: String, cwd: String, agent: String? = nil) {
         self.id = id

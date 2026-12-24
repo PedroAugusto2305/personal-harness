@@ -51,6 +51,9 @@ struct Pedido {
     var dialogo: String?
     /// `--paleta tudo|pular`: abre o ⌘K ou o ⌘J, com o texto de `--buscar`.
     var paleta: String?
+    /// Etapa 7c: `--painel mudancas|arquivos|portas|brain|contexto` e `--doc <tipo>:<caminho na worktree>[:<modo do diff>]`.
+    var painel: String?
+    var documento: String?
 
     static func daLinhaDeComando(_ argumentos: [String] = CommandLine.arguments) -> Pedido {
         var pedido = Pedido()
@@ -80,6 +83,8 @@ struct Pedido {
             case "--cartao": pedido.cartao = proximo()
             case "--dialogo": pedido.dialogo = proximo()
             case "--paleta": pedido.paleta = proximo()
+            case "--painel": pedido.painel = proximo()
+            case "--doc": pedido.documento = proximo()
             case "--projeto": pedido.projeto = proximo()
             case "--capa": pedido.capa = proximo()
             case "--sem-abertura": pedido.semAbertura = true
@@ -165,6 +170,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
             // frente de quem está usando o Mac (a captura pega a janela mesmo coberta).
             DispatchQueue.main.async {
                 for janela in NSApp.windows where janela.isVisible {
+                    if pedido.mudarPara == nil { janela.setContentSize(NSSize(width: pedido.largura, height: pedido.altura)) }
                     janela.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.normalWindow)) - 1)
                     janela.collectionBehavior.formUnion([.stationary, .ignoresCycle])
                 }

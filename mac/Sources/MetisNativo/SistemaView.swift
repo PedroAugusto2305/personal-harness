@@ -240,6 +240,7 @@ struct IconeDoTipo: View {
 struct BotaoMetis: ButtonStyle {
     enum Papel { case normal, primario, perigo, fantasma }
     @Environment(\.tema) private var tema
+    @Environment(\.isEnabled) private var habilitado
     let papel: Papel
 
     func makeBody(configuration: Configuration) -> some View {
@@ -255,5 +256,6 @@ struct BotaoMetis: ButtonStyle {
             .foregroundStyle(papel == .perigo || papel == .primario ? tema.cor("onacc") : tema.cor("tx"))
             .background(fundo.opacity(configuration.isPressed ? 0.7 : 1), in: Capsule())
             .overlay { if papel == .fantasma { Capsule().stroke(tema.cor("line2"), lineWidth: 1) } }
+            .opacity(habilitado ? 1 : 0.45)
     }
 }

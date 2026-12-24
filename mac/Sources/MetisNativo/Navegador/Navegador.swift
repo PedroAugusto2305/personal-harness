@@ -15,16 +15,16 @@ final class Navegador {
     var ativa: [String: String] = [:]
     var perfis: [PerfilNavegador] = [.padrao]
     /// O painel do navegador ao lado da tela.
-    var aberto = UserDefaults.standard.bool(forKey: "navegador.aberto") {
-        didSet { UserDefaults.standard.set(aberto, forKey: "navegador.aberto") }
+    var aberto = Preferencias.casa.bool(forKey: "navegador.aberto") {
+        didSet { Preferencias.casa.set(aberto, forKey: "navegador.aberto") }
     }
     /// Largura do painel (arrastando a divisória).
-    var largura = UserDefaults.standard.object(forKey: "navegador.largura") as? Double ?? 560 {
-        didSet { UserDefaults.standard.set(largura, forKey: "navegador.largura") }
+    var largura = Preferencias.casa.object(forKey: "navegador.largura") as? Double ?? 560 {
+        didSet { Preferencias.casa.set(largura, forKey: "navegador.largura") }
     }
     /// O perfil em que as abas novas nascem.
-    var perfilPadrao = UserDefaults.standard.string(forKey: "navegador.perfil") ?? "padrao" {
-        didSet { UserDefaults.standard.set(perfilPadrao, forKey: "navegador.perfil") }
+    var perfilPadrao = Preferencias.casa.string(forKey: "navegador.perfil") ?? "padrao" {
+        didSet { Preferencias.casa.set(perfilPadrao, forKey: "navegador.perfil") }
     }
     /// O aviso curto do painel (download, erro da página, elemento mandado).
     var aviso: String?

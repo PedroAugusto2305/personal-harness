@@ -53,11 +53,11 @@ final class KanbanEstado {
 
     /// O jeito de rodar guardado: vale para o Executar agora, o Auto e o cartão aberto.
     var jeito = KanbanEstado.jeitoGuardado {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(jeito), forKey: "kanban.jeito") }
+        didSet { Preferencias.casa.set(try? JSONEncoder().encode(jeito), forKey: "kanban.jeito") }
     }
 
     private static var jeitoGuardado: JeitoDeRodar {
-        UserDefaults.standard.data(forKey: "kanban.jeito").flatMap { try? JSONDecoder().decode(JeitoDeRodar.self, from: $0) } ?? JeitoDeRodar()
+        Preferencias.casa.data(forKey: "kanban.jeito").flatMap { try? JSONDecoder().decode(JeitoDeRodar.self, from: $0) } ?? JeitoDeRodar()
     }
 
     init(app: EstadoApp) { self.app = app }
