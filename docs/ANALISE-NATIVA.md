@@ -88,7 +88,7 @@ main                    intocada; é a MÊTIS que o Pedro usa
 | 6 | Conversa, barra de entrada, barra de status | **pronta** em `nativa/conversa` |
 | 7a | Início e Entrada | **pronta** em `nativa/inicio` |
 | 7b | Kanban, cartão aberto, coluna Auto, lote e ⌘K | **pronta** em `nativa/kanban` |
-| 7c | Projetos, Git e Artefatos | falta |
+| 7c | Projetos, Artefatos e o painel da worktree (git, arquivos, editor, portas, Brain, contexto) | **pronta** em `nativa/projetos` |
 | 7d | Conectores e Ajustes | falta |
 | 8 | Corte: a MÊTIS atual passa a receber só correção | decisão do Pedro |
 | 9a | Agentes (Templo, sprites, estúdio) | falta |

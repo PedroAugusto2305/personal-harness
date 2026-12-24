@@ -121,6 +121,10 @@ final class EstadoApp {
     private(set) var recado: String?
     @ObservationIgnored private var apagarRecado: Task<Void, Never>?
     let inicio = InicioEstado()
+    /// Etapa 7c: as cópias dos artefatos que os agentes publicaram.
+    let artefatos = ArtefatosEstado()
+    /// Etapa 7c: o painel da worktree (Mudanças, Arquivos, Portas, Brain, Contexto) e as notas da revisão.
+    @ObservationIgnored private(set) var painel: PainelEstado!
     /// Etapa 7b: o Kanban (as tarefas, a coluna Auto, os lotes e o cartão aberto).
     @ObservationIgnored private(set) var kanban: KanbanEstado!
 
@@ -138,8 +142,8 @@ final class EstadoApp {
     @ObservationIgnored private(set) var terminais: TerminaisEstado!
     var tema: Tema = .dracula
     var temaNome = "dracula"
-    var barraRecolhida = UserDefaults.standard.bool(forKey: "barra.recolhida") {
-        didSet { UserDefaults.standard.set(barraRecolhida, forKey: "barra.recolhida") }
+    var barraRecolhida = Preferencias.casa.bool(forKey: "barra.recolhida") {
+        didSet { Preferencias.casa.set(barraRecolhida, forKey: "barra.recolhida") }
     }
 
     // A troca de versão (A4)
@@ -149,15 +153,15 @@ final class EstadoApp {
     var entendeNativa = false
 
     // Ajustes deste app, guardados nele (não no núcleo): a MÊTIS atual segue dona deles até a troca.
-    var avisosLigados = UserDefaults.standard.bool(forKey: "avisos.ligados") {
+    var avisosLigados = Preferencias.casa.bool(forKey: "avisos.ligados") {
         didSet {
-            UserDefaults.standard.set(avisosLigados, forKey: "avisos.ligados")
+            Preferencias.casa.set(avisosLigados, forKey: "avisos.ligados")
             if avisosLigados { Avisos.pedirPermissao() }
         }
     }
-    var capturaLigada = UserDefaults.standard.bool(forKey: "captura.ligada") {
+    var capturaLigada = Preferencias.casa.bool(forKey: "captura.ligada") {
         didSet {
-            UserDefaults.standard.set(capturaLigada, forKey: "captura.ligada")
+            Preferencias.casa.set(capturaLigada, forKey: "captura.ligada")
             Captura.compartilhada.ligar(capturaLigada, estado: self)
         }
     }
@@ -180,6 +184,7 @@ final class EstadoApp {
     init(pedido: Pedido) {
         self.pedido = pedido
         terminais = TerminaisEstado(app: self)
+        painel = PainelEstado(app: self)
         kanban = KanbanEstado(app: self)
         // No init o `didSet` da tela não roda: o pedido de aba ou de projeto vai direto aos Terminais.
         switch pedido.telaInicial {
@@ -332,7 +337,11 @@ final class EstadoApp {
         case .aprovacaoDecidida(let id): aprovacoes.removeAll { $0.id == id }
         case .conectores(let contas): conectores = contas
         case .atividade(let evento): atividade = Array(([evento] + atividade.filter { $0.id != evento.id }).prefix(300))
-        case .mudou(let assunto): mudancas[assunto, default: 0] += 1
+        case .mudou(let assunto):
+            mudancas[assunto, default: 0] += 1
+            if assunto == .artefatos { Task { await artefatosMudaram() } }
+        case .portas(let portas): for (id, lista) in portas where sessoes[id] != nil && sessoes[id]?.ports != lista { sessoes[id]?.ports = lista }
+        case .grafoDoCodigo(let raiz, let erro): painel.grafo = (raiz, erro, (painel.grafo?.vez ?? 0) + 1)
         case .aprovacao(let aprovacao, let aviso):
             let id = aprovacao.id
             aprovacoes = aprovacoes.filter { $0.id != id } + [aprovacao]
@@ -357,33 +366,27 @@ final class EstadoApp {
     /// desta abertura do app, o gatilho `abertura` da versão pronta (A4).
     private func aoLigar() async {
         guard let nucleo else { return }
-        async let barra = try? nucleo.barra()
-        async let perfis = try? nucleo.perfis()
+        // Cada leitura por si: uma resposta lenta não segura o tema nem o resto da tela.
+        async let tema: Void = carregarTema()
+        async let leituras: Void = lerAoLigar(nucleo)
+        await tema
+        terminais.atender(pedido)
         let estado = try? await nucleo.estadoAplicar()
         // Um núcleo de antes da F1 tomaria esta janela pela da MÊTIS atual (e a troca de versão
         // trocaria o app errado): a ele, a nativa não se apresenta, não manda atividade nem pede troca.
         entendeNativa = estado?.clientes?.contains("nativa") == true
         if entendeNativa { try? await nucleo.apresentarJanela(pid: pid, executavel: executavel) }
-        if let b = await barra { self.barra = b }
-        if let lidas = try? await nucleo.aprovacoes() { aprovacoes = lidas }
-        if let contas = try? await nucleo.conectores() { conectores = contas }
-        if let eventos = try? await nucleo.eventosDosAgentes() { atividade = eventos }
-        await kanban.lerAuto(nucleo)
-        self.perfis = await perfis
-        await navegador.carregarPerfis()
-        await navegador.lerDono()
+        await leituras
         if let web = pedido.web, !abriuWeb {
             abriuWeb = true
             let aba = navegador.abrir(web, raiz: raizDoContexto)
             navegador.aberto = true
             if pedido.design { aba.ligarDesign(true) }
         }
-        await carregarTema()
         if let e = estado, aplicar == nil || aplicar?.estado != "aplicando" {
             aplicar = e
             acompanharTroca()
         }
-        terminais.atender(pedido)
         if let paleta = pedido.paleta, !acaoFeita { terminais.paleta = paleta == "pular" ? .pular : .tudo }
         if let arquivo = pedido.eventos, !acaoFeita, let texto = try? String(contentsOfFile: arquivo, encoding: .utf8) {
             texto.split(separator: "\n").compactMap { Evento.ler(Data($0.utf8)) }.forEach(receber)
@@ -401,6 +404,23 @@ final class EstadoApp {
                 acompanharTroca()
             }
         }
+    }
+
+    private func lerAoLigar(_ nucleo: Nucleo) async {
+        async let barra = try? nucleo.barra()
+        async let perfis = try? nucleo.perfis()
+        async let aprovacoes = try? nucleo.aprovacoes()
+        async let contas = try? nucleo.conectores()
+        async let eventos = try? nucleo.eventosDosAgentes()
+        async let auto: Void = kanban.lerAuto(nucleo)
+        async let dosPerfis: Void = navegador.carregarPerfis()
+        if let b = await barra { self.barra = b }
+        self.perfis = await perfis
+        if let lidas = await aprovacoes { self.aprovacoes = lidas }
+        if let c = await contas { conectores = c }
+        if let e = await eventos { atividade = e }
+        _ = await (auto, dosPerfis)
+        await navegador.lerDono()
     }
 
     // MARK: - Recados e aprovações
@@ -447,9 +467,26 @@ final class EstadoApp {
     /// Um link clicado: `[[nota]]` abre no Brain; endereço, no navegador da MÊTIS (ou no do Mac, com `fora`).
     func abrirLink(_ url: URL, fora: Bool = false) {
         if let nota = Texto.nota(url) { return abrirNota(nota) }
+        // Artefato com cópia aqui abre num painel ao lado; sem cópia, segue como um link qualquer.
+        if !fora, let copia = CopiaDeArtefato.achar(artefatos.copias, url.absoluteString), copia.pronto {
+            return terminais.abrirArtefato(copia.url.isEmpty ? url.absoluteString : copia.url, aoLado: tela == .terminais ? terminais.focada.flatMap { sessoes[$0]?.id } : nil)
+        }
         guard !fora, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { NSWorkspace.shared.open(url); return }
         navegador.abrir(url.absoluteString, raiz: raizDoContexto)
         navegador.aberto = true
+    }
+
+    /// Artefato novo (ou com versão nova) de um terminal aberto entra sozinho ao lado dele. A primeira leitura só
+    /// marca o que já existia.
+    private func artefatosMudaram() async {
+        let antes = artefatos.lido ? Dictionary(artefatos.copias.map { ($0.id, $0.edicao) }) { a, _ in a } : nil
+        await artefatos.ler(nucleo)
+        guard let antes else { return }
+        for a in artefatos.copias where antes[a.id] != a.edicao && a.pronto && !a.url.isEmpty {
+            guard let de = a.transcript, !de.isEmpty, let s = sessoes.values.first(where: { $0.statusline?.transcript == de }) else { continue }
+            terminais.abrirArtefato(a.url, aoLado: s.id, quieto: true)
+            if tela != .terminais || terminais.lugarDaAba(s.id) != terminais.lugar { avisarAqui("\(s.title) publicou “\(a.nome)”: está ao lado do terminal dele.") }
+        }
     }
 
     // MARK: - Tema
@@ -460,7 +497,7 @@ final class EstadoApp {
         temas = (try? await nucleo.temas()) ?? temas
         // Núcleo de antes da F1 (sem o ajuste `tema`): fica o último escolhido aqui.
         let doNucleo = ajustes?.tema.flatMap { $0.isEmpty ? nil : $0 }
-        escolherTema(pedido.tema ?? doNucleo ?? UserDefaults.standard.string(forKey: "tema"))
+        escolherTema(pedido.tema ?? doNucleo ?? Preferencias.casa.string(forKey: "tema"))
     }
 
     /// Relê os ajustes do núcleo (depois de gravar um; o evento `prefs` também chega).
@@ -500,7 +537,7 @@ final class EstadoApp {
     /// Troca o tema e grava no núcleo: a MÊTIS atual aberta ao lado segue (o ajuste `tema`).
     func trocarTema(_ nome: String) {
         escolherTema(nome)
-        UserDefaults.standard.set(temaNome, forKey: "tema")
+        Preferencias.casa.set(temaNome, forKey: "tema")
         Task { try? await nucleo?.gravarTema(temaNome) }
     }
 

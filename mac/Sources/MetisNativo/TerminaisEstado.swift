@@ -17,19 +17,27 @@ final class TerminaisEstado {
     @ObservationIgnored unowned let app: EstadoApp
 
     /// A worktree escolhida ("" = fora dos projetos).
-    var lugar: String = UserDefaults.standard.string(forKey: "terminais.lugar") ?? "" {
-        didSet { UserDefaults.standard.set(lugar, forKey: "terminais.lugar") }
+    var lugar: String = Preferencias.casa.string(forKey: "terminais.lugar") ?? "" {
+        didSet { Preferencias.casa.set(lugar, forKey: "terminais.lugar") }
     }
     /// A divisão de cada worktree, no formato da tela React.
     var divisoes: [String: Divisao] = TerminaisEstado.lerDivisoes() {
         didSet { TerminaisEstado.gravar(divisoes, "terminais.divisoes") }
     }
-    var recentes: [String] = UserDefaults.standard.stringArray(forKey: "terminais.recentes") ?? [] {
-        didSet { UserDefaults.standard.set(recentes, forKey: "terminais.recentes") }
+    var recentes: [String] = Preferencias.casa.stringArray(forKey: "terminais.recentes") ?? [] {
+        didSet { Preferencias.casa.set(recentes, forKey: "terminais.recentes") }
     }
-    var recolhidos: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "terminais.recolhidos") ?? []) {
-        didSet { UserDefaults.standard.set(Array(recolhidos), forKey: "terminais.recolhidos") }
+    var recolhidos: Set<String> = Set(Preferencias.casa.stringArray(forKey: "terminais.recolhidos") ?? []) {
+        didSet { Preferencias.casa.set(Array(recolhidos), forKey: "terminais.recolhidos") }
     }
+    /// Etapa 7c: as abas que não são terminal (diff, arquivo, conflito, artefato), guardadas entre aberturas.
+    var documentos: [Documento] = TerminaisEstado.lerDocumentos() {
+        didSet { if let dados = try? JSONEncoder().encode(documentos) { Preferencias.casa.set(dados, forKey: "terminais.documentos") } }
+    }
+    /// O texto aberto de cada arquivo, com o que ainda não foi salvo.
+    @ObservationIgnored private(set) var editores: [String: EditorDeArquivo] = [:]
+    /// Os documentos com mudança por salvar (o ponto na aba).
+    var sujos: Set<String> = []
     /// Worktrees de cada projeto (id do projeto → lista), lidas a cada 15 s.
     var worktrees: [String: [Worktree]] = [:]
     var flutuanteAberto = false
@@ -50,20 +58,21 @@ final class TerminaisEstado {
     private(set) var vistas: [String: VistaDoAgente] = [:]
     /// O menu do agente que você mandou voltar para a conversa (some quando ele fecha).
     private(set) var menuDispensado: Set<String> = []
-    var vistaPadrao = VistaDoAgente(rawValue: UserDefaults.standard.string(forKey: "terminais.vista") ?? "") ?? .conversa {
-        didSet { UserDefaults.standard.set(vistaPadrao.rawValue, forKey: "terminais.vista") }
+    var vistaPadrao = VistaDoAgente(rawValue: Preferencias.casa.string(forKey: "terminais.vista") ?? "") ?? .conversa {
+        didSet { Preferencias.casa.set(vistaPadrao.rawValue, forKey: "terminais.vista") }
     }
     @ObservationIgnored private var lendo: Task<Void, Never>?
     @ObservationIgnored private var abaPedida: String?
     @ObservationIgnored private var projetoPedido: String?
     @ObservationIgnored private var atendeu = false
+    @ObservationIgnored private var atendeuPainel = false
 
     /// Quantos terminais ficam ligados aqui fora da tela antes de o mais antigo voltar à MÊTIS atual.
     static let maximoAbertos = 12
 
     init(app: EstadoApp) {
         self.app = app
-        aparencia = AparenciaDoTerminal(tema: app.tema, terminal: nil, tamanho: CGFloat(UserDefaults.standard.double(forKey: "terminal.letra").nonZero ?? 13))
+        aparencia = AparenciaDoTerminal(tema: app.tema, terminal: nil, tamanho: CGFloat(Preferencias.casa.double(forKey: "terminal.letra").nonZero ?? 13))
     }
 
     // MARK: - Leitura
@@ -79,6 +88,7 @@ final class TerminaisEstado {
 
     /// A worktree de uma aba ("" = fora dos projetos).
     func lugarDaAba(_ id: String) -> String? {
+        if let d = documento(id) { return lugarDe(d.raiz)?.worktree.path ?? "" }
         guard let sessao = app.sessoes[id] else { return nil }
         return lugarDe(sessao.cwd)?.worktree.path ?? ""
     }
@@ -163,7 +173,7 @@ final class TerminaisEstado {
     }
 
     func mudarLetra(_ tamanho: CGFloat) {
-        UserDefaults.standard.set(Double(tamanho), forKey: "terminal.letra")
+        Preferencias.casa.set(Double(tamanho), forKey: "terminal.letra")
         aparencia.tamanho = min(24, max(9, tamanho))
         for h in hospedes.values { h.aplicar(aparencia) }
     }
@@ -178,7 +188,8 @@ final class TerminaisEstado {
         for id in hospedes.keys where app.sessoes[id] == nil { devolver(id) }
         conversas = conversas.filter { app.sessoes[$0.key] != nil }
         barras = barras.filter { app.sessoes[$0.key] != nil }
-        let existe: (String) -> Bool = { [app] id in app.sessoes[id] != nil && app.sessoes[id]?.tag != "float" }
+        let abertos = Set(documentos.map(\.id))
+        let existe: (String) -> Bool = { [app] id in abertos.contains(id) || (app.sessoes[id] != nil && app.sessoes[id]?.tag != "float") }
         var novas = divisoes
         var mudou = false
         for (lugar, d) in divisoes {
@@ -257,7 +268,7 @@ final class TerminaisEstado {
             app.tela = .terminais
             return
         }
-        guard app.sessoes[id] != nil, pedido != nil || !worktrees.isEmpty || app.projetos.isEmpty else {
+        guard app.sessoes[id] != nil || documento(id) != nil, pedido != nil || !worktrees.isEmpty || app.projetos.isEmpty else {
             abaPedida = id
             app.tela = .terminais
             return
@@ -313,7 +324,7 @@ final class TerminaisEstado {
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if self.mostraConversa(id) { self.barras[id]?.focar() } else { self.hospedes[id]?.focar() }
+                if let editor = self.editores[id] { editor.focar() } else if self.mostraConversa(id) { self.barras[id]?.focar() } else { self.hospedes[id]?.focar() }
             }
         }
     }
@@ -372,7 +383,8 @@ final class TerminaisEstado {
     /// ⌘1 a ⌘9: a aba de número n desta worktree (as abas daqui primeiro, como a barra mostra).
     func irParaAba(_ n: Int) {
         let daqui = abas.filter { lugarDaAba($0.id) == lugar }
-        if n - 1 < daqui.count { selecionar(daqui[n - 1].id) }
+        let ids = daqui.map(\.id) + documentosDaqui.map(\.id)
+        if n - 1 < ids.count { selecionar(ids[n - 1]) }
     }
 
     /// A pasta onde o terminal novo nasce: a worktree escolhida, ou a pasta pessoal.
@@ -426,6 +438,7 @@ final class TerminaisEstado {
 
     /// Fecha a sessão (o processo termina). Agente vivo pede confirmação.
     func fechar(_ id: String) {
+        if documento(id) != nil { return fecharDocumento(id) }
         guard let sessao = app.sessoes[id], let nucleo = app.nucleo else { return }
         if sessao.kind != "shell" && sessao.viva {
             let alerta = NSAlert()
@@ -516,7 +529,7 @@ final class TerminaisEstado {
     /// ⌘F: busca no que está à vista no painel em foco.
     func buscar(_ pedido: String? = nil) {
         guard let id = pedido ?? focada else { return }
-        if mostraConversa(id) { conversa(id).buscaAberta = true } else { hospedes[id]?.buscar() }
+        if documento(id) != nil { editores[id]?.buscar() } else if mostraConversa(id) { conversa(id).buscaAberta = true } else { hospedes[id]?.buscar() }
     }
 
     /// Link da conversa ou do terminal: numa aba do navegador embutido; `fora`, no navegador do Mac.
@@ -556,6 +569,23 @@ final class TerminaisEstado {
 
     /// O que a linha de comando pediu para o agente em foco (`Pedido`), uma vez, com a tela já montada.
     func atender(_ pedido: Pedido) {
+        if !atendeuPainel, pedido.painel != nil || pedido.documento != nil {
+            atendeuPainel = true
+            if let aba = pedido.painel.flatMap(PainelEstado.Aba.init(rawValue:)) { app.painel.mostrar(aba) }
+            // `diff:src/app.ts:worktree`, `arquivo:README.md`, `conflito:a.txt`, `artefato:https://…`
+            if let d = pedido.documento, let corte = d.firstIndex(of: ":"), let tipo = Documento.Tipo(rawValue: String(d[..<corte])) {
+                Task {
+                    while worktrees.isEmpty || (pedido.projeto != nil && lugar.isEmpty) { try? await Task.sleep(for: .milliseconds(200)) }
+                    let resto = String(d[d.index(after: corte)...])
+                    if tipo == .artefato { return abrirArtefato(resto) }
+                    let partes = resto.split(separator: ":").map(String.init)
+                    let doc = Documento(tipo, raiz: pastaAqui, caminho: partes[0])
+                    if tipo == .arquivo, partes.count > 1 { editor(doc).previa = true }
+                    let ref = partes.count > 1 && ModoDoDiff(rawValue: partes[1]) == nil ? partes[1] : nil
+                    abrir(Documento(tipo, raiz: pastaAqui, caminho: partes[0], modo: tipo != .diff ? nil : ref != nil ? .ref : partes.count > 1 ? ModoDoDiff(rawValue: partes[1]) : .head, ref: ref))
+                }
+            }
+        }
         guard let id = pedido.sessao, !atendeu, pedido.vista != nil || pedido.buscar != nil || pedido.escrever != nil || !(pedido.mandar + pedido.anexar).isEmpty else { return }
         atendeu = true
         if let vista = pedido.vista { vistas[id] = vista }
@@ -579,16 +609,133 @@ final class TerminaisEstado {
         }
     }
 
+    // MARK: - Documentos (etapa 7c)
+
+    func documento(_ id: String) -> Documento? { id.hasPrefix(Documento.prefixo) ? documentos.first { $0.id == id } : nil }
+
+    var documentosDaqui: [Documento] { documentos.filter { lugarDaAba($0.id) == lugar } }
+
+    func tituloDoDocumento(_ d: Documento) -> String {
+        d.tipo == .artefato ? CopiaDeArtefato.achar(app.artefatos.copias, d.caminho)?.nome ?? d.titulo : d.titulo
+    }
+
+    /// Mostra o documento (a aba já aberta ganha o foco e segue o modo pedido).
+    func abrir(_ d: Documento) {
+        if let i = documentos.firstIndex(where: { $0.id == d.id }) {
+            if d.modo != nil { documentos[i] = d }
+        } else { documentos.append(d) }
+        let onde = lugarDaAba(d.id) ?? lugar
+        if onde != lugar { lugar = onde }
+        mudar(onde) { atual in
+            if let ali = Divisao.folhaComAba(atual.raiz, d.id) { return Divisao(raiz: atual.raiz, foco: ali) }
+            let folha = Divisao.folhaParaDocumento(atual)
+            return Divisao(raiz: Divisao.porAba(atual.raiz, folha: folha, d.id), foco: folha)
+        }
+        selecionar(d.id, lugar: onde)
+    }
+
+    /// Um arquivo citado por um agente: ao lado dele, na worktree que o contém.
+    func abrirArquivo(_ caminho: String) {
+        let completo = (caminho as NSString).expandingTildeInPath
+        abrir(.arquivo(completo, worktree: lugarDe(completo)?.worktree.path))
+    }
+
+    /// O artefato num painel à direita, com o foco onde está. `aoLado`: o terminal de quem publicou; `quieto`: não
+    /// troca de tela nem de worktree.
+    func abrirArtefato(_ url: String, aoLado: String? = nil, quieto: Bool = false) {
+        let raiz = aoLado.flatMap { app.sessoes[$0]?.cwd } ?? pastaAqui
+        let igual = documentos.first { $0.tipo == .artefato && ArtefatoCitado.achar($0.caminho).first?.id == ArtefatoCitado.achar(url).first?.id }
+        let d = igual ?? Documento(.artefato, raiz: raiz, caminho: url)
+        if igual == nil { documentos.append(d) }
+        let onde = lugarDaAba(d.id) ?? lugar
+        mudar(onde) { atual in
+            if Divisao.folhaComAba(atual.raiz, d.id) != nil { return atual }
+            let artefato = { (aba: String?) in aba?.hasPrefix("\(Documento.prefixo)artefato:") == true }
+            let ancora = aoLado.flatMap { Divisao.folhaComAba(atual.raiz, $0) }
+            if ancora == nil, let foco = Divisao.folhas(atual.raiz).first(where: { $0.id == atual.foco }), foco.aba == nil || artefato(foco.aba) {
+                return Divisao(raiz: Divisao.porAba(atual.raiz, folha: foco.id, d.id), foco: foco.id)
+            }
+            if let outro = Divisao.folhas(atual.raiz).first(where: { artefato($0.aba) }) { return Divisao(raiz: Divisao.porAba(atual.raiz, folha: outro.id, d.id), foco: atual.foco) }
+            return Divisao(raiz: Divisao.dividir(atual.raiz, folha: ancora ?? atual.foco, lado: .direita, aba: d.id).raiz, foco: atual.foco)
+        }
+        if quieto { return }
+        if onde != lugar { lugar = onde }
+        app.tela = .terminais
+    }
+
+    func editor(_ d: Documento) -> EditorDeArquivo {
+        if let e = editores[d.id] { return e }
+        let e = EditorDeArquivo(d, app: app)
+        editores[d.id] = e
+        return e
+    }
+
+    /// Fecha a aba; com edição por salvar, pergunta antes.
+    func fecharDocumento(_ id: String) {
+        if let e = editores[id], e.sujo {
+            let alerta = NSAlert()
+            alerta.messageText = "Salvar \(e.doc.nome) antes de fechar?"
+            alerta.informativeText = "Há mudanças que ainda não foram para o disco."
+            for nome in ["Salvar", "Cancelar", "Descartar"] { alerta.addButton(withTitle: nome) }
+            switch alerta.runModal() {
+            case .alertFirstButtonReturn:
+                Task { if await e.salvar() { tirarDocumento(id) } }
+                return
+            case .alertThirdButtonReturn: break
+            default: return
+            }
+        }
+        tirarDocumento(id)
+    }
+
+    private func tirarDocumento(_ id: String) {
+        editores.removeValue(forKey: id)?.encerrar()
+        documentos.removeAll { $0.id == id }
+        sessoesMudaram()
+    }
+
+    // MARK: - Pedidos ao agente da worktree
+
+    /// O agente da worktree: o em foco, o usado por último ou o mais novo; nenhum: abre o do git (Ajustes).
+    private func agente(em pasta: String, _ nucleo: Nucleo) async throws -> String {
+        let dentro = abas.filter { $0.kind != "shell" && $0.viva && lugarDaAba($0.id) == pasta }.map(\.id)
+        if let foco = focada, dentro.contains(foco) { return foco }
+        if let ja = recentes.first(where: dentro.contains) ?? dentro.last { return ja }
+        let cli = app.ajustes?.agente_git?.nadaSeVazio ?? "claude"
+        app.avisarAqui("Abrindo o \(cli == "codex" ? "Codex" : "Claude") nesta worktree…")
+        let sessao = try await nucleo.criarSessao(NovaSessao(kind: cli, cwd: pasta))
+        app.sessoes[sessao.id] = sessao
+        return sessao.id
+    }
+
+    /// Manda o pedido ao agente da worktree. Com `revisar`, ou com um rascunho seu na barra, ele fica nela.
+    func pedirAoAgente(_ texto: String, em pasta: String, revisar: Bool = false) {
+        app.pedir { [self] nucleo in
+            let id = try await agente(em: pasta, nucleo)
+            selecionar(id, lugar: pasta)
+            let barra = barra(id), livre = barra.vazia
+            _ = hospede(id)
+            barra.inserir(texto)
+            if revisar { return }
+            if livre { barra.enviar() } else { app.avisarAqui("A barra tinha um rascunho seu: o pedido entrou no fim dele. Revise e mande.") }
+        }
+    }
+
+    private static func lerDocumentos() -> [Documento] {
+        guard let dados = Preferencias.casa.data(forKey: "terminais.documentos"), let lidos = try? JSONDecoder().decode([Documento].self, from: dados) else { return [] }
+        return lidos.filter { $0.tipo == .artefato || FileManager.default.fileExists(atPath: $0.raiz) }
+    }
+
     // MARK: - Guardar
 
     private static func lerDivisoes() -> [String: Divisao] {
-        guard let dados = UserDefaults.standard.data(forKey: "terminais.divisoes"),
+        guard let dados = Preferencias.casa.data(forKey: "terminais.divisoes"),
               let lidas = try? JSONDecoder().decode([String: Divisao].self, from: dados) else { return [:] }
         return lidas
     }
 
     private static func gravar(_ divisoes: [String: Divisao], _ chave: String) {
-        if let dados = try? JSONEncoder().encode(divisoes) { UserDefaults.standard.set(dados, forKey: chave) }
+        if let dados = try? JSONEncoder().encode(divisoes) { Preferencias.casa.set(dados, forKey: chave) }
     }
 }
 

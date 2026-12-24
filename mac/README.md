@@ -45,11 +45,13 @@ mac/scripts/montar.sh debug
 mac/scripts/isolado.sh --foto /tmp/conversa.png --espera 7 --mandar "menu"
 ```
 
-`METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira).
+`METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado.
+
+A bancada roda uma cópia do app com outro identificador (`build/bancada/`) e guarda as preferências na própria pasta (`METIS_PREFERENCIAS`): nada dela chega às preferências da MÊTIS nativa instalada. Com a tela do Mac bloqueada, a foto é recusada.
 
 Na foto, a janela fica atrás das outras (o Stage Manager não a encolhe e ela não atrapalha quem está usando o Mac), e o diálogo aberto sai junto.
 
-`mac/scripts/ao-vivo.sh [Kanban]` roda no mesmo núcleo isolado as suítes `…AoVivoTests`, que chamam as rotas de verdade; no `swift test` comum elas ficam de fora.
+`mac/scripts/ao-vivo.sh [Kanban|Projetos|Git]` roda no mesmo núcleo isolado as suítes `…AoVivoTests`, que chamam as rotas de verdade; no `swift test` comum elas ficam de fora.
 
 ## Como a base fala com o núcleo (F1)
 
@@ -115,6 +117,8 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `--sem-abertura` | Não dispara o gatilho da abertura (com `--foto`, também não) |
 | `--aviso '<json>'` | Mostra um aviso do Mac (`titulo`, `texto`, `subtitulo`, `som`, `alvo`, `grupo`) e sai |
 | `--modo projetos\|agentes`, `--cartao <trecho>`, `--dialogo rodar\|lote\|escolher\|nova` | No Kanban: o modo, a tarefa aberta e o diálogo. `--projeto` e `--buscar` recortam o quadro |
+| `--painel mudancas\|arquivos\|portas\|brain\|contexto` | Nos Terminais, abre o painel da worktree nessa aba |
+| `--doc <tipo>:<caminho>[:<modo>]` | Abre um documento ao lado: `diff:src/a.ts:worktree` (`head`, `staged`, `worktree` ou uma ref), `arquivo:README.md` (`:ver` abre a prévia), `conflito:a.txt`, `artefato:https://…` |
 | `--paleta tudo\|pular` | Abre o ⌘K ou o ⌘J, com o texto de `--buscar` |
 | `--web <endereço>` / `--design` | Abre o painel do navegador com uma aba nesse endereço; `--design` liga o modo de design nela |
 | `--vista conversa` / `--vista terminal` | O que o painel do agente mostra |

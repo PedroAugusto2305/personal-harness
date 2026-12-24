@@ -181,7 +181,7 @@ struct KanbanTela: View {
             Spacer(minLength: 8)
             Text(Texto.plural(n, "escolhida", "escolhidas")).font(.metisMono(11.5)).foregroundStyle(tema.cor("fnt")).fixedSize()
             Button("Cancelar") { kanban.escolhendo = false }.buttonStyle(BotaoMetis(papel: .normal))
-            Button("Rodar em lote…") { kanban.montandoLote = true }.buttonStyle(BotaoMetis(papel: .primario)).disabled(n < Lote.minimo).opacity(n < Lote.minimo ? 0.5 : 1)
+            Button("Rodar em lote…") { kanban.montandoLote = true }.buttonStyle(BotaoMetis(papel: .primario)).disabled(n < Lote.minimo)
         }
         .font(.metis(12.5)).padding(.horizontal, 14).padding(.vertical, 9).background(tema.cor("acc").opacity(0.1), in: RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 24).padding(.top, 12)
     }

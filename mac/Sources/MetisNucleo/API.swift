@@ -204,6 +204,12 @@ public struct Ajustes: Codable, Sendable, Equatable {
     public var hibernar_min: Int?
     /// F2: quem atende o navegador dos agentes (`atual` ou `nativa`).
     public var navegador_app: String?
+    /// Etapa 7c: as receitas do que o agente faz no git, quem abre quando não há agente e o editor externo.
+    public var receita_commit: String?
+    public var receita_commit_marcado: String?
+    public var receita_pr: String?
+    public var agente_git: String?
+    public var editor_externo: String?
 }
 
 /// Um tema feito por prompt ou importado (`GET /temas-app`).

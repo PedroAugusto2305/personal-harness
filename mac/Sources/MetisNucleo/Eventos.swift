@@ -39,6 +39,10 @@ public enum Evento: Sendable, Equatable {
     /// Etapa 7b: a fila da coluna Auto e os lotes do Kanban, inteiros a cada mudança.
     case auto(FilaDoAuto)
     case lotes([Lote])
+    /// Etapa 7c: as portas abertas de cada sessão.
+    case portas([String: [Int]])
+    /// O `graphify update` de uma worktree acabou (o erro, se deu).
+    case grafoDoCodigo(raiz: String, erro: String?)
     case perfis
     case temas
     /// F2: um agente pede o navegador pela central (`browser.command`).
@@ -50,7 +54,7 @@ public enum Evento: Sendable, Equatable {
     case outro(String)
 
     /// O que mudou, para cada tela reler só o que usa.
-    public enum Assunto: Sendable, Hashable { case brain, rotinas, precedentes }
+    public enum Assunto: Sendable, Hashable { case brain, rotinas, precedentes, artefatos }
 
     private struct Envelope: Decodable { var type: String }
 
@@ -135,6 +139,13 @@ public enum Evento: Sendable, Equatable {
         case "brain.changed", "kanban.tarefa": return .mudou(.brain)
         case "routines", "routine.run", "study": return .mudou(.rotinas)
         case "suggestions": return .mudou(.precedentes)
+        case "artefatos": return .mudou(.artefatos)
+        case "ports":
+            struct E: Decodable { var ports: [String: [Int]] }
+            return ler(E.self).map { .portas($0.ports) }
+        case "codigo.grafo":
+            struct E: Decodable { var root: String; var status: String; var detalhe: String? }
+            return ler(E.self).map { .grafoDoCodigo(raiz: $0.root, erro: $0.status == "erro" ? $0.detalhe ?? "o graphify update falhou" : nil) }
         case "kanban.auto": return ler(FilaDoAuto.self).map { .auto($0) }
         case "kanban.lotes":
             struct E: Decodable { var lotes: [Lote] }

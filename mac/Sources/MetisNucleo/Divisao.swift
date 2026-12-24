@@ -135,6 +135,15 @@ public struct Divisao: Equatable, Sendable, Codable {
     /// Abas que aparecem na árvore.
     public static func abasVisiveis(_ no: NoDePainel) -> [String] { folhas(no).compactMap(\.aba) }
 
+    /// Onde um documento novo entra: no painel em foco, se ele está vazio ou já mostra um; senão, no primeiro que
+    /// mostra um documento, para o agente em foco não sair da tela; senão, no painel em foco mesmo.
+    public static func folhaParaDocumento(_ d: Divisao) -> String {
+        let todas = folhas(d.raiz)
+        let eDocumento = { (aba: String?) in aba?.hasPrefix(Documento.prefixo) == true }
+        if let foco = todas.first(where: { $0.id == d.foco }), foco.aba == nil || eDocumento(foco.aba) { return d.foco }
+        return todas.first { eDocumento($0.aba) }?.id ?? d.foco
+    }
+
     // MARK: - Mudanças
 
     private static func mapearFolhas(_ no: NoDePainel, _ f: (String, String?) -> NoDePainel) -> NoDePainel {

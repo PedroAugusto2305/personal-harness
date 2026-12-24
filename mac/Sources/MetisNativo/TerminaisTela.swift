@@ -12,25 +12,34 @@ struct TerminaisTela: View {
     @Environment(\.tema) private var tema
     @State private var monitor: Any?
     @State private var cliques: Any?
+    @State private var largura: CGFloat = 1400
 
     private var t: TerminaisEstado { estado.terminais }
 
+    /// Janela estreita com o painel aberto: a coluna das worktrees dá lugar aos terminais e volta quando couber.
+    private var cabeAColuna: Bool { !estado.painel.aberto || largura - 283 - estado.painel.largura >= 420 }
+
     var body: some View {
         HStack(spacing: 0) {
-            ColunaDeWorktrees(estado: estado)
-                .frame(width: 282)
-                .background(tema.cor("side"))
-            Rectangle().fill(tema.hair).frame(width: 1)
+            if cabeAColuna {
+                ColunaDeWorktrees(estado: estado)
+                    .frame(width: 282)
+                    .background(tema.cor("side"))
+                Rectangle().fill(tema.hair).frame(width: 1)
+            }
             VStack(spacing: 0) {
-                BarraDeAbas(estado: estado)
+                BarraDeAbas(estado: estado, comColuna: cabeAColuna)
                 AreaDePaineis(estado: estado)
                 BarraDeStatus(estado: estado)
             }
             .background(tema.cor("bg"))
+            .frame(maxWidth: .infinity)
             .overlay(alignment: .bottomTrailing) {
                 if t.flutuanteAberto, let f = t.flutuante { PainelFlutuante(estado: estado, sessao: f) }
             }
+            if estado.painel.aberto { PainelDaWorktree(estado: estado) }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { largura = $0 }
         .overlay(alignment: .top) { if t.historicoAberto, t.paleta == nil { PainelDoHistorico(estado: estado).padding(.top, 70) } }
         .overlay(alignment: .bottom) {
             if let aviso = t.aviso {
@@ -325,7 +334,12 @@ func copiar(_ texto: String) {
 
 struct BarraDeAbas: View {
     let estado: EstadoApp
+    /// A coluna das worktrees está à vista.
+    var comColuna = true
     @Environment(\.tema) private var tema
+    @State private var largura: CGFloat = 1200
+
+    private var curta: Bool { comColuna && largura < 820 }
 
     private var t: TerminaisEstado { estado.terminais }
 
@@ -334,19 +348,32 @@ struct BarraDeAbas: View {
         let daqui = t.abas.filter { t.lugarDaAba($0.id) == t.lugar }
         let outras = t.abas.filter { t.lugarDaAba($0.id) != t.lugar }
         HStack(spacing: 0) {
-            Text(t.rotuloDoLugar).font(.metis(12.5, .semibold)).foregroundStyle(tema.cor("tx")).lineLimit(1)
-                .padding(.leading, 16).padding(.trailing, 10)
+            // Com a barra curta, o nome do lugar sai: a coluna ao lado já diz onde você está.
+            if !curta {
+                Text(t.rotuloDoLugar).font(.metis(12.5, .semibold)).foregroundStyle(tema.cor("tx")).lineLimit(1)
+                    .padding(.leading, 16).padding(.trailing, 10)
+            }
+            ScrollViewReader { rolagem in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
                     ForEach(Array(daqui.enumerated()), id: \.element.id) { i, s in
                         aba(s, numero: i + 1, visivel: visiveis.contains(s.id), longe: false)
                     }
+                    ForEach(Array(t.documentosDaqui.enumerated()), id: \.element.id) { i, d in abaDeDocumento(d, numero: daqui.count + i + 1, visivel: visiveis.contains(d.id)) }
                     if !outras.isEmpty {
                         Rectangle().fill(tema.hair).frame(width: 1, height: 16).padding(.horizontal, 6)
                         ForEach(outras) { s in aba(s, numero: nil, visivel: false, longe: true) }
                     }
                 }
                 .padding(.vertical, 6)
+                .padding(.leading, curta ? 10 : 0)
+            }
+            // A aba em uso fica sempre à vista, mesmo com a barra estreita.
+            .task(id: "\(t.focada ?? "")|\(daqui.count)|\(t.documentosDaqui.count)|\(outras.count)") {
+                guard let f = t.focada else { return }
+                try? await Task.sleep(for: .milliseconds(60))
+                withAnimation(.easeOut(duration: 0.15)) { rolagem.scrollTo(f) }
+            }
             }
             Spacer(minLength: 8)
             HStack(spacing: 2) {
@@ -364,12 +391,14 @@ struct BarraDeAbas: View {
                 BotaoIcone(simbolo: "rectangle.split.1x2", ajuda: "Dividir para baixo (⌘⇧D)") { t.dividir(.baixo) }
                 BotaoIcone(simbolo: t.flutuanteAberto ? "macwindow.badge.plus" : "macwindow", ajuda: "Terminal flutuante (⌃`)") { t.alternarFlutuante() }
                 BotaoIcone(simbolo: "command", ajuda: "Salto rápido (⌘K)") { t.paleta = .tudo }
+                BotaoIcone(simbolo: "sidebar.right", ajuda: "Painel da worktree: mudanças, arquivos, portas, Brain e contexto (⌘⇧B)") { estado.painel.aberto.toggle() }
             }
             .padding(.trailing, 10)
         }
         .frame(height: 40)
         .padding(.top, 22)
         .background(tema.cor("bar"))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { largura = $0 }
         .overlay(alignment: .bottom) { Rectangle().fill(tema.hair).frame(height: 1) }
     }
 
@@ -396,6 +425,35 @@ struct BarraDeAbas: View {
         .help((longe ? "Em outra worktree · " : "") + Formato.caminhoCurto(s.cwd) + (numero.map { $0 <= 9 ? " · ⌘\($0)" : "" } ?? ""))
         .draggable(s.id)
         .contextMenu { MenuDaSessao(estado: estado, sessao: s) }
+    }
+}
+
+extension BarraDeAbas {
+    fileprivate func abaDeDocumento(_ d: Documento, numero: Int, visivel: Bool) -> some View {
+        let focada = t.focada == d.id
+        return HStack(spacing: 6) {
+            Image(systemName: d.simbolo).font(.system(size: 11)).foregroundStyle(tema.cor(focada ? "acc" : "fnt"))
+            Text(t.tituloDoDocumento(d)).font(.metis(12.5, focada ? .medium : .regular)).lineLimit(1).foregroundStyle(tema.cor(focada || visivel ? "tx" : "mut")).frame(maxWidth: 220)
+            if t.sujos.contains(d.id) { Circle().fill(tema.cor("wait")).frame(width: 6, height: 6).help("Mudanças por salvar") }
+            Button { t.fechar(d.id) } label: { Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold)).foregroundStyle(tema.cor("fnt")) }.buttonStyle(.plain).help("Fechar")
+        }
+        .fixedSize()
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(focada ? tema.cor("elev") : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .overlay(alignment: .bottom) { if visivel { Rectangle().fill(tema.cor(focada ? "acc" : "line2")).frame(height: 2).padding(.horizontal, 8) } }
+        .contentShape(Rectangle())
+        .onTapGesture { t.selecionar(d.id) }
+        .help(d.caminho + (numero <= 9 ? " · ⌘\(numero)" : ""))
+        .draggable(d.id)
+        .contextMenu {
+            Button("Fechar") { t.fechar(d.id) }
+            Button("Fechar os outros documentos") { for outro in t.documentosDaqui where outro.id != d.id { t.fechar(outro.id) } }
+            if d.tipo != .artefato {
+                Divider()
+                Button("Copiar o caminho") { copiar(d.completo) }
+                Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: d.completo)]) }
+            }
+        }
     }
 }
 
@@ -484,6 +542,8 @@ struct Painel: View {
             if let aba, let sessao = estado.sessoes[aba] {
                 cabecalho(sessao)
                 corpo(sessao)
+            } else if let aba, let documento = t.documento(aba) {
+                DocumentoView(estado: estado, documento: documento, tirar: dividida ? { t.tirarPainel(folha) } : nil).id(aba)
             } else {
                 vazio
             }
@@ -496,7 +556,7 @@ struct Painel: View {
         .overlay { if let lado = alvo { realce(lado) } }
         .dropDestination(for: String.self) { itens, ponto in
             defer { alvo = nil }
-            guard let id = itens.first, estado.sessoes[id] != nil else { return false }
+            guard let id = itens.first, estado.sessoes[id] != nil || t.documento(id) != nil else { return false }
             t.soltar(id, em: folha, lado: Divisao.zonaDeSoltar(largura: tamanho.width, altura: tamanho.height, x: ponto.x, y: ponto.y))
             return true
         } isTargeted: { dentro in
@@ -590,7 +650,8 @@ struct Painel: View {
         let t = self.t, id = s.id
         acoes.pasta = s.cwd
         acoes.abrirLink = { t.abrirLink($0, fora: $1) }
-        acoes.abrirArquivo = { visto = .arquivo(($0 as NSString).expandingTildeInPath) }
+        // Texto abre numa aba, para ler e editar; imagem, PDF e o resto, no visor por cima do painel.
+        acoes.abrirArquivo = { if TipoDeArquivo.de($0).temTexto { t.abrirArquivo($0) } else { visto = .arquivo(($0 as NSString).expandingTildeInPath) } }
         acoes.focarBarra = { t.barra(id).focar() }
         acoes.digitar = { evento in
             let barra = t.barra(id)

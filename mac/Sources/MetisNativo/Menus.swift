@@ -20,6 +20,10 @@ struct Menus: Commands {
                 .keyboardShortcut(.space, modifiers: .option)
                 .disabled(estado.nucleo == nil)
         }
+        CommandGroup(after: .saveItem) {
+            let editor = estado.terminais.focada.flatMap { estado.terminais.documento($0) }.flatMap { $0.tipo == .arquivo ? $0 : nil }
+            Button("Salvar o arquivo") { if let editor { Task { await estado.terminais.editor(editor).salvar() } } }.keyboardShortcut("s", modifiers: .command).disabled(editor == nil || estado.tela != .terminais)
+        }
         CommandMenu("Ir") {
             ForEach(Tela.navegacao, id: \.rotulo) { item in
                 Button(item.rotulo) { estado.tela = item.tela }
@@ -63,6 +67,10 @@ struct Menus: Commands {
             Button("Painel à direita") { t.moverFoco(.direita) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(!aqui)
             Button("Painel de cima") { t.moverFoco(.cima) }.keyboardShortcut(.upArrow, modifiers: [.command, .option]).disabled(!aqui)
             Button("Painel de baixo") { t.moverFoco(.baixo) }.keyboardShortcut(.downArrow, modifiers: [.command, .option]).disabled(!aqui)
+            Divider()
+            Button(estado.painel.aberto ? "Esconder o painel da worktree" : "Painel da worktree") { estado.tela = .terminais; estado.painel.aberto.toggle() }
+                .keyboardShortcut("b", modifiers: [.command, .shift]).disabled(estado.nucleo == nil)
+            Button("Abrir um arquivo…") { estado.tela = .terminais; estado.painel.buscarArquivo() }.keyboardShortcut("p", modifiers: .command).disabled(estado.nucleo == nil)
             Divider()
             Button("Letra maior") { t.mudarLetra(t.aparencia.tamanho + 1) }.keyboardShortcut("+", modifiers: .command)
             Button("Letra menor") { t.mudarLetra(t.aparencia.tamanho - 1) }.keyboardShortcut("-", modifiers: .command)

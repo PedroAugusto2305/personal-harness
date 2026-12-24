@@ -98,25 +98,45 @@ enum CodigoPintado {
     static func pintar(_ codigo: String, lingua: String, tema: Tema, tamanho: CGFloat = 12.5) -> NSAttributedString {
         let chave = "\(tema.id)|\(tema["tx"])|\(lingua)|\(tamanho)|\(codigo.count)|\(codigo.hashValue)" as NSString
         if let pronto = cache.object(forKey: chave) { return pronto }
-        let ansi = tema.ansi.map(Tema.ns)
         let p = NSMutableParagraphStyle()
         p.lineSpacing = 3
         let fonte = Letras.mono(tamanho)
         let saida = NSMutableAttributedString()
         for pedaco in RealceDeCodigo.pedacos(codigo, lingua: lingua) {
-            let cor: NSColor = switch pedaco.tipo {
-            case .normal: tema.nsCor("tx")
-            case .comentario: tema.nsCor("fnt")
-            case .texto: ansi[3]
-            case .numero: ansi[4]
-            case .palavra: ansi[5]
-            case .tipo: ansi[6]
-            case .funcao: ansi[2]
-            case .marca: ansi[3]
-            }
-            saida.append(NSAttributedString(string: pedaco.texto, attributes: [.font: fonte, .foregroundColor: cor, .paragraphStyle: p]))
+            saida.append(NSAttributedString(string: pedaco.texto, attributes: [.font: fonte, .foregroundColor: cor(pedaco.tipo, tema), .paragraphStyle: p]))
         }
         cache.setObject(saida, forKey: chave)
+        return saida
+    }
+
+    static func cor(_ tipo: RealceDeCodigo.Tipo, _ tema: Tema) -> NSColor {
+        let ansi = tema.ansi
+        return switch tipo {
+        case .normal: tema.nsCor("tx")
+        case .comentario: tema.nsCor("fnt")
+        case .texto, .marca: Tema.ns(ansi[3])
+        case .numero: Tema.ns(ansi[4])
+        case .palavra: Tema.ns(ansi[5])
+        case .tipo: Tema.ns(ansi[6])
+        case .funcao: Tema.ns(ansi[2])
+        }
+    }
+
+    private final class Linha { let valor: AttributedString; init(_ v: AttributedString) { valor = v } }
+    private static let linhas: NSCache<NSString, Linha> = { let c = NSCache<NSString, Linha>(); c.countLimit = 6000; return c }()
+
+    /// Uma linha (ou um trecho curto) para um `Text`: o diff e o conflito.
+    static func linha(_ codigo: String, lingua: String, tema: Tema, tamanho: CGFloat = 12) -> AttributedString {
+        let chave = "\(tema.id)|\(tema["tx"])|\(lingua)|\(tamanho)|\(codigo)" as NSString
+        if let pronta = linhas.object(forKey: chave) { return pronta.valor }
+        var saida = AttributedString()
+        for pedaco in RealceDeCodigo.pedacos(codigo.isEmpty ? " " : codigo, lingua: lingua) {
+            var parte = AttributedString(pedaco.texto)
+            parte.font = .metisMono(tamanho)
+            parte.foregroundColor = Color(nsColor: cor(pedaco.tipo, tema))
+            saida += parte
+        }
+        linhas.setObject(Linha(saida), forKey: chave)
         return saida
     }
 }
