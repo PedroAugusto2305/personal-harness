@@ -287,6 +287,5 @@ final class KanbanEstado {
 }
 
 extension String {
-    var nadaSeVazio: String? { isEmpty ? nil : self }
     var vazio: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }

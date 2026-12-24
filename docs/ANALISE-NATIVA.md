@@ -28,10 +28,10 @@ O diagnóstico, sem exagero para nenhum lado:
 | Conversa em blocos, diff, anexos, modelo e força | `lib/chat.ts`, `lib/composer.ts` | **pronta nesta etapa** (`Conversa`, `Markdown`, `Barra`) |
 | Menu do agente que segura a mensagem | `findMenu` em `TerminalView.tsx` | **pronta nesta etapa** (`TelaDoAgente`), com um defeito corrigido (seção 4) |
 | Link de artefato na conversa | `lib/artifacts.ts` | **pronta nesta etapa** (`Artefatos`) |
-| Atalhos remapeáveis | `lib/keymap.ts` | etapa 7, Ajustes |
+| Atalhos remapeáveis | `lib/keymap.ts` | **pronta** (`Atalhos`) |
 | Leitura e montagem de patch parcial | `lib/diff.ts`, `lib/patch.ts` | etapa 7, Git |
 | Filtros, ordem e colunas do Kanban | `KanbanView.tsx`, `KanbanParts.tsx` | etapa 7, Kanban |
-| Avisos e sino | `lib/inbox.ts` | base pronta (F1); completar na etapa 7 |
+| Avisos e sino | `lib/inbox.ts` | **pronta** (`AvisosDoSino`) |
 | Pomodoro | `lib/pomodoro.ts` | etapa 9, Estudo |
 | JSON Canvas | `lib/canvas.ts` | etapa 9, Quadros |
 | Markdown do Obsidian (links, callouts) | `lib/obsidian.ts` | etapa 9, Brain |
@@ -89,7 +89,8 @@ main                    intocada; é a MÊTIS que o Pedro usa
 | 7a | Início e Entrada | **pronta** em `nativa/inicio` |
 | 7b | Kanban, cartão aberto, coluna Auto, lote e ⌘K | **pronta** em `nativa/kanban` |
 | 7c | Projetos, Artefatos e o painel da worktree (git, arquivos, editor, portas, Brain, contexto) | **pronta** em `nativa/projetos` |
-| 7d | Conectores e Ajustes | falta |
+| 7d | Conectores, Ajustes, sino e atalhos remapeáveis | **pronta** em `nativa/conectores` |
+| 7e | Criar, apagar, renomear e fixar worktree, e a cor e o apelido do projeto, na coluna dos Terminais (falta achada na 7d) | falta |
 | 8 | Corte: a MÊTIS atual passa a receber só correção | decisão do Pedro |
 | 9a | Agentes (Templo, sprites, estúdio) | falta |
 | 9b | Estudo | falta |

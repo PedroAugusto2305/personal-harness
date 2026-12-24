@@ -177,7 +177,7 @@ struct Rodape: View {
 
     private var uso: some View {
         caixa {
-            LinkDeSecao(titulo: "Uso dos planos") { estado.tela = .ajustes(.recursos) }
+            LinkDeSecao(titulo: "Uso dos planos") { estado.tela = .ajustes(.contas) }
             ForEach(["claude", "codex"], id: \.self) { cli in
                 let contas = estado.contas[cli]?.accounts ?? []
                 ForEach(contas) { conta in

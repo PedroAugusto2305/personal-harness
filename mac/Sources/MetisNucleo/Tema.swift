@@ -10,6 +10,8 @@ public struct Tema: Sendable, Equatable {
     public var claro: Bool
     /// Chave do token (sem os dois traços) → cor em `#rrggbb`.
     public var cores: [String: String]
+    /// Sobe quando a letra ou a densidade mudam: as telas leem o tema, então se redesenham junto.
+    public var variante = 0
 
     public static let chaves = ["bar", "side", "bg", "elev", "line", "line2", "term", "tx", "mut", "fnt",
                                 "acc", "acct", "onacc", "run", "wait", "warn", "err", "sel", "ok"]

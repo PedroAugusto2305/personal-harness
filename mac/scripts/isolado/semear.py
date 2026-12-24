@@ -1,6 +1,7 @@
 """Dados de mentira para a bancada (mac/scripts/isolado.sh). `cofre <pasta>` escreve um Brain pequeno;
 `artefatos <HOME> <projeto>` põe três publicações numa conversa; `nucleo` cria agentes, rotinas e um precedente pela API do núcleo isolado ($URL e $TOKEN).
 
+`ajustes <HOME> <projeto>` põe duas contas, 30 dias de uso, comandos, atalhos, um tema e skills.
 `eventos <arquivo>` escreve a coluna Auto de mentira (uma tarefa rodando, uma na fila, um aviso e um lote).
 
 METIS_BANCADA_SPRITES=<pasta> usa as sprites `<id do agente>.png` dela; sem isso, a sprite modelo.
@@ -9,11 +10,12 @@ METIS_BANCADA_SPRITES=<pasta> usa as sprites `<id do agente>.png` dela; sem isso
 import json
 import os
 import random
+import sqlite3
 import subprocess
 import sys
 import time
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -190,10 +192,93 @@ struct Barra {
     (raiz / "Sources/Entrega.swift").write_text("/// Quem entrega a mensagem ao terminal é o núcleo.\nstruct Entrega {\n    let sessao: String\n}\n")
 
 
+def conectores(casa: str, cofre: str) -> None:
+    """Contas de mentira: uma que responde (o MCP daqui, por stdio) e outras só para a lista; e as últimas chamadas da central."""
+    comando = f"python3 {AQUI / 'mcp.py'}"
+    conta = lambda id, kind, name, meta, **k: {"id": id, "kind": kind, "name": name, "created": time.time(), "meta": meta, "approve_writes": True, "reminders": False, "tool_modes": {}, **k}
+    contas = [
+        conta("mcp-linear", "mcp", "Linear", {"transporte": "stdio", "comando": "npx -y @linear/mcp", "servidor": "linear", "ferramentas": 14}, tool_modes={"create_label": "desligada", "create_comment": "livre"}),
+        conta("slack-loja", "slack", "Slack da Loja", {"team": "Loja", "user_name": "pedro", "dm": "D0"}, reminders=True),
+        conta("github-1", "github", "GitHub", {"login": "loja-dev", "ferramentas": 41}),
+        conta("notion-1", "notion", "Notion", {"ferramentas": 12}, approve_writes=False),
+    ]
+    Path(casa).mkdir(parents=True, exist_ok=True)
+    (Path(casa) / "conectores.json").write_text(json.dumps(contas))
+    servico = "dev.pedroaquino.metis"
+    Path(cofre).write_text(json.dumps({f"{servico}|conector:mcp-linear": json.dumps({"comando": comando, "env": {}, "pasta": ""})}))
+    agora = time.time()
+    chamadas = [
+        (3900, "Atena", "linear__list_issues", "mcp-linear", {"time": "Loja", "estado": "aberta"}, "ok", 320),
+        (2400, "Atena", "linear__create_issue", "mcp-linear", {"titulo": "Medir a vitrine no celular"}, "recusado", 0),
+        (1500, "Aurora", "slack_mensagem", "slack-loja", {"canal": "#loja", "texto": "O checkout novo está em teste."}, "ok", 210),
+        (600, "Aurora", "brain_precedentes", "", {"assunto": "checkout"}, "ok", 90),
+        (30, "Aurora", "linear__create_comment", "mcp-linear", {"tarefa": "LOJ-41", "texto": "Pronto para revisar."}, "aguardando você", 0),
+    ]
+    with sqlite3.connect(Path(casa) / "atividade.db") as con:
+        con.execute("create table if not exists calls(id integer primary key, ts real, session text, who text, tool text, account text, args text, status text, detail text, ms integer)")
+        con.executemany("insert into calls(ts, session, who, tool, account, args, status, detail, ms) values (?,?,?,?,?,?,?,?,?)", [(agora - s, "", q, t, c, json.dumps(a, ensure_ascii=False), e, "", ms) for s, q, t, c, a, e, ms in chamadas])
+
+
+def ajustes(casa: Path, projeto: str) -> None:
+    """O que os Ajustes mostram, nos arquivos de verdade do núcleo e nos registros das CLIs (lidos ao abrir a tela)."""
+    dados = casa / ".harness"
+    dados.mkdir(parents=True, exist_ok=True)
+    escrever = lambda nome, valor: (dados / nome).write_text(json.dumps(valor, ensure_ascii=False), encoding="utf-8")
+    segunda = casa / ".harness/contas/claude/trabalho"
+    segunda.mkdir(parents=True, exist_ok=True)
+    escrever("accounts.json", {"claude": {"active": "padrao", "accounts": [{"id": "padrao", "name": "padrão", "dir": None}, {"id": "trabalho", "name": "Trabalho", "dir": str(segunda)}]},
+                               "codex": {"active": "padrao", "accounts": [{"id": "padrao", "name": "padrão", "dir": None}]}})
+    agora = time.time()
+    janela = lambda pct, horas: {"used_pct": pct, "resets_at": int(agora + horas * 3600)}
+    escrever("uso-planos.json", {"claude": {"padrao": {"five_hour": janela(38, 2.4), "seven_day": janela(71, 60), "updated_at": agora - 240}, "trabalho": {"five_hour": janela(92, 0.8), "seven_day": janela(44, 100), "updated_at": agora - 5400}}})
+    escrever("comandos.json", {"comandos": [
+        {"id": "c1", "nome": "Rodar os testes", "texto": "swift test --parallel", "tipo": "comando", "projeto": None},
+        {"id": "c2", "nome": "Pedir uma revisão", "texto": "Revise o que mudou nesta worktree. Aponte só o que quebra ou confunde, com o arquivo e a linha.", "tipo": "prompt", "projeto": None},
+        {"id": "c3", "nome": "Subir a Loja", "texto": "swift run loja --porta 8080", "tipo": "comando", "projeto": projeto}]})
+    escrever("atalhos.json", {"arquivo": "Meta+Shift+KeyO", "zoom.normal": "Meta+Alt+Digit0"})
+    cores = {"bar": "#10151c", "side": "#151b24", "bg": "#1b2330", "elev": "#243042", "line": "#2c394d", "line2": "#3a4a62", "term": "#0e131a", "tx": "#f2ede1", "mut": "#b5b9c2", "fnt": "#969ca8",
+             "acc": "#e0b457", "acct": "#efca7f", "onacc": "#17130a", "run": "#6fc3df", "wait": "#c9a6f0", "warn": "#f0a08a", "err": "#ff7b72", "sel": "#33425a", "ok": "#86d9a4"}
+    (dados / "temas").mkdir(exist_ok=True)
+    escrever("temas/noite-em-atenas.json", {"id": "noite-em-atenas", "nome": "Noite em Atenas", "base": "escuro", "cores": cores, "terminal": None, "origem": "prompt", "fonte": "noite em Atenas, mármore escuro com dourado", "criado": "2026-12-01T10:00:00-03:00", "ajustes": []})
+    for raiz, nome, titulo, texto in [(casa / ".claude/skills", "revisar-texto", "revisar-texto", "Lê um texto em português e corrige o que atrapalha, sem trocar o jeito de quem escreveu."), (casa / ".claude/skills", "planilha", "planilha", "Monta e confere planilhas do Excel."),
+                                      (casa / ".codex/skills", "publicar", "publicar", "Prepara a versão, roda os testes e publica."), (Path(projeto) / ".claude/skills", "loja-estoque", "loja-estoque", "Como o estoque da Loja reserva e devolve.")]:
+        (raiz / nome).mkdir(parents=True, exist_ok=True)
+        (raiz / nome / "SKILL.md").write_text(f"---\nname: {titulo}\ndescription: {texto}\n---\n# {titulo}\n", encoding="utf-8")
+    # 30 dias de respostas do Claude (duas contas) e de sessões do Codex, no formato em que as CLIs gravam.
+    sorte = random.Random(7)
+    pastas = [projeto, str(Path(projeto).parent / "funis"), str(Path(projeto).parent / "portal")]
+    modelos = [("claude-opus-5-5", 9), ("claude-sonnet-5-5", 6), ("claude-haiku-5-5", 4), ("claude-fable-5-1", 1)]
+    linhas = {casa / ".claude": [], segunda: []}
+    codex = casa / ".codex/sessions"
+    for d in range(30):
+        quando = datetime.now().astimezone() - timedelta(days=d)
+        forca = 0.15 if quando.weekday() >= 5 else 1
+        for i in range(max(1, int(sorte.randint(8, 26) * forca))):
+            hora = (quando - timedelta(minutes=sorte.randint(1, 50) * (i % 9))).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+            m = sorte.choices([n for n, _ in modelos], [p for _, p in modelos])[0]
+            uso = {"input_tokens": sorte.randint(200, 4000), "output_tokens": sorte.randint(2000, 22000), "cache_creation_input_tokens": (g := sorte.randint(20_000, 160_000)),
+                   "cache_creation": {"ephemeral_5m_input_tokens": g, "ephemeral_1h_input_tokens": 0}, "cache_read_input_tokens": sorte.randint(400_000, 4_000_000)}
+            linhas[segunda if sorte.random() < 0.25 else casa / ".claude"].append({"type": "assistant", "timestamp": hora, "cwd": sorte.choices(pastas, [6, 3, 1])[0], "sessionId": f"s{d}-{i % 4}", "requestId": f"r{d}-{i}", "message": {"id": f"m{d}-{i}", "model": m, "usage": uso}})
+        if d % 3 != 1:
+            total = sorte.randint(600_000, 5_000_000)
+            onde = codex / quando.strftime("%Y/%m/%d")
+            onde.mkdir(parents=True, exist_ok=True)
+            hora = quando.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+            (onde / f"rollout-{d}.jsonl").write_text("\n".join(json.dumps(x) for x in ({"type": "session_meta", "timestamp": hora, "payload": {"id": f"cx{d}", "cwd": pastas[d % 2]}}, {"type": "turn_context", "payload": {"model": "gpt-5.5-codex"}},
+                {"type": "event_msg", "timestamp": hora, "payload": {"type": "token_count", "info": {"total_token_usage": {"total_tokens": total}}}})), encoding="utf-8")
+    for conta, lista in linhas.items():
+        (conta / "projects/uso").mkdir(parents=True, exist_ok=True)
+        (conta / "projects/uso/historico.jsonl").write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in lista), encoding="utf-8")
+
+
 if sys.argv[1] == "cofre":
     cofre(Path(sys.argv[2]))
 elif sys.argv[1] == "artefatos":
     artefatos(Path(sys.argv[2]), sys.argv[3])
+elif sys.argv[1] == "ajustes":
+    ajustes(Path(sys.argv[2]), sys.argv[3])
+elif sys.argv[1] == "conectores":
+    conectores(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "git":
     git(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "eventos":

@@ -53,10 +53,10 @@ struct Raiz: View {
             }
         }
         .overlay(alignment: .bottom) { faixa }
-        // Um pedido de aprovação segue você por qualquer tela (no Início ele já está na Entrada).
+        // Um pedido de aprovação segue você por qualquer tela (no Início ele já está na Entrada, e em Conectores, no alto).
         // Em cima, para não tapar a barra de entrada.
         .overlay(alignment: .topTrailing) {
-            if estado.tela != .inicio, let pedido = estado.aprovacoes.first { CartaoDeAprovacao(estado: estado, pedido: pedido).padding(.trailing, 20).padding(.top, 96) }
+            if estado.tela != .inicio, estado.tela != .conectores, let pedido = estado.aprovacoes.first { CartaoDeAprovacao(estado: estado, pedido: pedido).padding(.trailing, 20).padding(.top, 96) }
         }
     }
 
@@ -67,11 +67,12 @@ struct Raiz: View {
         } else {
             switch estado.tela {
             case .terminais, .terminal, .projeto: TerminaisTela(estado: estado)
-            case .ajustes(let secao): AjustesView(estado: estado, secao: secao)
+            case .ajustes(let secao): AjustesTela(estado: estado, secao: secao)
             case .inicio: InicioTela(estado: estado)
             case .kanban: KanbanTela(estado: estado)
             case .projetos: ProjetosTela(estado: estado)
             case .artefatos: ArtefatosTela(estado: estado)
+            case .conectores: ConectoresTela(estado: estado)
             default: TelaPorVir(estado: estado, tela: estado.tela)
             }
         }
@@ -111,7 +112,12 @@ struct Esperando: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            if let erro = estado.erro {
+            if estado.desligado, estado.ocupado == nil {
+                Image(systemName: "power").font(.system(size: 32)).foregroundStyle(tema.cor("mut"))
+                Text("A MÊTIS está desligada").font(.metisTitulo(20)).foregroundStyle(tema.cor("tx"))
+                Text("O núcleo e os terminais pararam. As automações, as rotinas e os lembretes voltam quando você ligar.").font(.metis(13)).foregroundStyle(tema.cor("mut")).multilineTextAlignment(.center).frame(maxWidth: 460)
+                Button("Ligar de novo") { estado.ligarDeNovo() }.buttonStyle(BotaoMetis(papel: .primario))
+            } else if let erro = estado.erro {
                 Image(systemName: "bolt.horizontal.circle").font(.system(size: 34)).foregroundStyle(tema.cor("err"))
                 Text("O núcleo da MÊTIS está fora do ar").font(.metisTitulo(20)).foregroundStyle(tema.cor("tx"))
                 Text(erro).font(.metis(13)).foregroundStyle(tema.cor("mut")).multilineTextAlignment(.center).frame(maxWidth: 520)
@@ -147,14 +153,26 @@ struct Cabecalho: View {
 
 /// Pagina com rolagem e as margens de sempre.
 struct Pagina<Conteudo: View>: View {
+    @Environment(\.ajusteAceso) private var aceso
     @ViewBuilder var conteudo: Conteudo
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) { conteudo }
-                .padding(.horizontal, 36).padding(.top, 44).padding(.bottom, 32)
-                .frame(maxWidth: 1000, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        ScrollViewReader { rolagem in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) { conteudo }
+                    .padding(.horizontal, 36).padding(.top, 44).padding(.bottom, 32)
+                    .frame(maxWidth: 1000, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // A busca dos Ajustes: rola até a linha achada (a tela pode ter acabado de abrir, e as listas dela, de chegar).
+            .task(id: aceso) {
+                guard let aceso else { return }
+                for espera in [80, 500] {
+                    try? await Task.sleep(for: .milliseconds(espera))
+                    if Task.isCancelled { return }
+                    withAnimation(.easeOut(duration: 0.2)) { rolagem.scrollTo(aceso, anchor: .center) }
+                }
+            }
         }
     }
 }

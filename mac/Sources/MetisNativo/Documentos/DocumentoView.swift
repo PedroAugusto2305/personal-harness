@@ -59,7 +59,7 @@ struct CabecaDoDocumento<Acoes: View>: View {
             .help(documento.caminho)
             Spacer(minLength: 6)
             acoes
-            if let tirar { BotaoDeSimbolo(simbolo: "xmark", ajuda: "Tirar da divisão (⌘⇧W)", acao: tirar) }
+            if let tirar { BotaoDeSimbolo(simbolo: "xmark", ajuda: "Tirar da divisão\(teclas("dividir.fechar"))", acao: tirar) }
         }
         .padding(.leading, 14).padding(.trailing, 8).frame(height: 38).background(tema.cor("bar").opacity(0.6))
         .overlay(alignment: .bottom) { Rectangle().fill(tema.hair).frame(height: 1) }

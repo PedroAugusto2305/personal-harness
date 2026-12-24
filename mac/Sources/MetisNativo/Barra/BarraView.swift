@@ -99,9 +99,9 @@ struct BarraView: View {
         HStack(spacing: 4) {
             switch barra.ditado.fase {
             case .gravando:
-                Pilula(simbolo: "stop.fill", rotulo: "Parar", ajuda: "Parar e transcrever (⌘⇧M)", cor: "err") { barra.pararDitado() }
+                Pilula(simbolo: "stop.fill", rotulo: "Parar", ajuda: "Parar e transcrever\(teclas("ditar"))", cor: "err") { barra.pararDitado() }
                 BotaoIcone(simbolo: "xmark", ajuda: "Descartar (Esc)") { barra.ditado.descartar() }
-            case .parado: Pilula(simbolo: "mic", rotulo: "Ditar", ajuda: "Ditar (⌘⇧M): o áudio é transcrito no seu Mac") { barra.alternarDitado() }
+            case .parado: Pilula(simbolo: "mic", rotulo: "Ditar", ajuda: "Ditar\(teclas("ditar")): o áudio é transcrito no seu Mac") { barra.alternarDitado() }
             default:
                 HStack(spacing: 6) { ProgressView().controlSize(.mini); Text(barra.ditado.fase == .abrindo ? "Abrindo…" : "Transcrevendo…") }
                     .font(.metis(12)).foregroundStyle(tema.cor("mut")).padding(.horizontal, 9)
@@ -240,7 +240,7 @@ struct AtalhosDaBarra: View {
     var body: some View {
         let linhas: [(String, String)] = [
             ("⏎", "envia"), ("⌥⏎", "só cola no terminal, sem enviar"), ("⇧⏎", "quebra a linha"), ("@", "cita uma nota do Brain"), ("/", "comandos e skills do \(agente)"),
-            ("⌘V", "print ou arquivo copiado vira anexo"), ("⌘⇧M", "dita, e para de ditar"), ("⌘⇧T", "alterna conversa e terminal"), ("⌘F", "busca na conversa ou no terminal"),
+            ("⌘V", "print ou arquivo copiado vira anexo"), (AtalhosEstado.casa.rotulo("ditar"), "dita, e para de ditar"), (AtalhosEstado.casa.rotulo("conversa.alternar"), "alterna conversa e terminal"), (AtalhosEstado.casa.rotulo("buscar"), "busca na conversa ou no terminal"),
             ("↑ ↓ ⏎ Esc", "com a barra vazia, vão para o menu do \(agente)"), ("⇧⇥", "com a barra vazia, troca o modo do \(agente)"), ("⌃C", "com a barra vazia, interrompe"),
         ]
         Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {

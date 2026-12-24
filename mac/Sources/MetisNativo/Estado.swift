@@ -45,32 +45,6 @@ enum Tela: Hashable {
     }
 }
 
-enum SecaoAjustes: String, CaseIterable, Hashable {
-    case nucleo, aparencia, app, navegador, recursos, sobre
-
-    var rotulo: String {
-        switch self {
-        case .nucleo: "Núcleo e perfis"
-        case .aparencia: "Aparência"
-        case .app: "Este app"
-        case .navegador: "Navegador"
-        case .recursos: "Recursos"
-        case .sobre: "Sobre"
-        }
-    }
-
-    var simbolo: String {
-        switch self {
-        case .nucleo: "server.rack"
-        case .aparencia: "paintpalette"
-        case .app: "macwindow"
-        case .navegador: "globe"
-        case .recursos: "cpu"
-        case .sobre: "info.circle"
-        }
-    }
-}
-
 enum Conexao: Equatable {
     case conectando, noAr, fora
 
@@ -127,6 +101,14 @@ final class EstadoApp {
     @ObservationIgnored private(set) var painel: PainelEstado!
     /// Etapa 7b: o Kanban (as tarefas, a coluna Auto, os lotes e o cartão aberto).
     @ObservationIgnored private(set) var kanban: KanbanEstado!
+    /// Etapa 7d: o sino, os atalhos em vigor e os comandos salvos.
+    @ObservationIgnored private(set) var sino: SinoEstado!
+    let atalhos = AtalhosEstado.casa
+    var comandos: [ComandoSalvo] = []
+    /// O preparo da versão nova, ao vivo (Ajustes → Sobre).
+    var preparo: InfoVersao.Preparo?
+    /// O núcleo foi desligado de propósito em Ajustes → Núcleo: não sobe outro até o Pedro ligar.
+    var desligado = false
 
     // Tela
     var tela: Tela = .inicio {
@@ -136,12 +118,31 @@ final class EstadoApp {
             case .projeto(let id): tela = .terminais; terminais.abrirProjeto(id)
             default: break
             }
+            if tela.ehAjustes, !oldValue.ehAjustes { telaAntesDosAjustes = oldValue }
+            sino?.vi()
         }
     }
+    /// A linha dos Ajustes que a busca acendeu, por uns segundos.
+    var ajusteAceso: String?
+    /// Para onde ⌘, volta.
+    @ObservationIgnored private(set) var telaAntesDosAjustes: Tela = .inicio
     /// F2: a tela de Terminais (as worktrees, as abas, a divisão e os terminais abertos aqui).
     @ObservationIgnored private(set) var terminais: TerminaisEstado!
     var tema: Tema = .dracula
     var temaNome = "dracula"
+    /// As letras, o tamanho e a densidade deste app (ficam no Mac, não no núcleo).
+    var aparencia = Aparencia.guardada {
+        didSet {
+            guard aparencia != oldValue else { return }
+            aparencia.guardar()
+            tema.variante += 1  // as telas se redesenham com a letra nova
+            terminais.repintar()
+        }
+    }
+    var escala: Double {
+        get { aparencia.escala }
+        set { aparencia.escala = (min(1.3, max(0.9, newValue)) * 20).rounded() / 20 }
+    }
     var barraRecolhida = Preferencias.casa.bool(forKey: "barra.recolhida") {
         didSet { Preferencias.casa.set(barraRecolhida, forKey: "barra.recolhida") }
     }
@@ -157,7 +158,12 @@ final class EstadoApp {
         didSet {
             Preferencias.casa.set(avisosLigados, forKey: "avisos.ligados")
             if avisosLigados { Avisos.pedirPermissao() }
+            sino.numerar()
         }
+    }
+    /// Os links dos terminais e da conversa abrem no navegador do Mac, e não no da MÊTIS.
+    var linksNoMac = Preferencias.casa.bool(forKey: "links.no-mac") {
+        didSet { Preferencias.casa.set(linksNoMac, forKey: "links.no-mac") }
     }
     var capturaLigada = Preferencias.casa.bool(forKey: "captura.ligada") {
         didSet {
@@ -186,6 +192,7 @@ final class EstadoApp {
         terminais = TerminaisEstado(app: self)
         painel = PainelEstado(app: self)
         kanban = KanbanEstado(app: self)
+        sino = SinoEstado(app: self)
         // No init o `didSet` da tela não roda: o pedido de aba ou de projeto vai direto aos Terminais.
         switch pedido.telaInicial {
         case .terminal(let id)?: tela = .terminais; terminais.selecionar(id)
@@ -225,6 +232,7 @@ final class EstadoApp {
         if capturaLigada { Captura.compartilhada.ligar(true, estado: self) }
         if avisosLigados { Avisos.pedirPermissao() }
         Avisos.aoClicar = { [weak self] alvo in self?.abrirAlvo(alvo) }
+        sino.numerar()
         olharAtividade()
         laco = Task { await manterLigado() }
     }
@@ -234,6 +242,11 @@ final class EstadoApp {
     private func manterLigado() async {
         var falhas = 0
         while !Task.isCancelled {
+            if desligado {
+                try? await Task.sleep(for: .milliseconds(300))
+                falhas = 0
+                continue
+            }
             if nucleo == nil {
                 let perfil = Perfil.ativo()
                 // Ao abrir, sobe na hora (como a MÊTIS atual); depois de uma queda, espera 30 s, como o
@@ -329,11 +342,22 @@ final class EstadoApp {
         case .contas(let novas): contas = novas
         case .aplicar(let estado):
             aplicar = estado
+            if let para = estado.para { sino.resolver("atualizar:\(para)") }
             acompanharTroca()
         case .atualizacao(let nova, let versao):
-            avisar(titulo: "MÊTIS \(nova) pronta", subtitulo: "Atualização da MÊTIS",
-                   texto: "Você usa a v\(versao). Entra sozinha quando ninguém estiver trabalhando, ou ao abrir a MÊTIS.",
-                   alvo: "versao:", grupo: "versao", tipo: nil)
+            let titulo = "MÊTIS \(nova) pronta", texto = "Você usa a v\(versao). Entra sozinha quando ninguém estiver trabalhando, ou ao abrir a MÊTIS."
+            sino.avisar(AvisoDoSino(.versao, titulo, texto, acao: .atualizar(nova), chave: "atualizar:\(nova)"), mac: TextoDoAviso(titulo: titulo, subtitulo: "Atualização da MÊTIS", texto: texto))
+        case .preparo(let p):
+            preparo = p
+            // A versão com erro não é oferecida: o sino conta o que houve.
+            if p.estado == "erro" {
+                let titulo = "MÊTIS \(p.versao ?? "nova") com erro", texto = "\(p.erro?.nadaSeVazio ?? "A preparação parou.") A versão em uso segue igual."
+                sino.avisar(AvisoDoSino(.versao, titulo, texto), mac: TextoDoAviso(titulo: titulo, subtitulo: "Atualização da MÊTIS", texto: texto))
+            }
+        case .lancamento(let l): sino.lancamento(l, aoVivo: true)
+        case .automacaoComErro(let id, let erro): sino.avisarAutomacao(id, erro: erro)
+        case .atalhos: Task { await lerAtalhos() }
+        case .comandos: Task { await lerComandos() }
         case .aprovacaoDecidida(let id): aprovacoes.removeAll { $0.id == id }
         case .conectores(let contas): conectores = contas
         case .atividade(let evento): atividade = Array(([evento] + atividade.filter { $0.id != evento.id }).prefix(300))
@@ -345,7 +369,8 @@ final class EstadoApp {
         case .aprovacao(let aprovacao, let aviso):
             let id = aprovacao.id
             aprovacoes = aprovacoes.filter { $0.id != id } + [aprovacao]
-            if let aviso { avisar(titulo: aviso.titulo, subtitulo: aviso.subtitulo, texto: aviso.texto ?? "", alvo: "aprovacao:\(id)", grupo: "aprovacao", tipo: "aprovacao") }
+            sino.avisar(AvisoDoSino(.aprovacao, "\(aprovacao.who?.nadaSeVazio ?? "Um agente") pede aprovação", aprovacao.summary?.nadaSeVazio ?? aprovacao.tool ?? "", sessao: aprovacao.session?.nadaSeVazio,
+                                    aprovacao: id, chave: "aprovacao:\(id)"), mac: aviso)
         case .auto(let fila): kanban.fila = fila
         case .lotes(let lotes): kanban.lotes = lotes
         case .perfis:
@@ -391,9 +416,16 @@ final class EstadoApp {
         if let arquivo = pedido.eventos, !acaoFeita, let texto = try? String(contentsOfFile: arquivo, encoding: .utf8) {
             texto.split(separator: "\n").compactMap { Evento.ler(Data($0.utf8)) }.forEach(receber)
         }
+        if !acaoFeita {
+            if case .ajustes(let secao) = tela, let linha = pedido.linha { abrirAjuste(AjusteAchado(secao, linha, "")) }
+            // Como uma tecla apertada depois que a janela assentou.
+            let acoes = pedido.fazer
+            if !acoes.isEmpty { Task { try? await Task.sleep(for: .seconds(1.5)); acoes.forEach { _ = fazer($0) } } }
+        }
         if let acao = pedido.acao, !acaoFeita {
             acaoFeita = true
             if acao == "reiniciar" { reiniciarNucleo() }
+            if acao == "desligar" { desligarTudo() }
             if acao.hasPrefix("perfil:") { trocarPerfil(String(acao.dropFirst(7))) }
         }
         guard !abriu, entendeNativa else { return }
@@ -413,15 +445,22 @@ final class EstadoApp {
         async let contas = try? nucleo.conectores()
         async let eventos = try? nucleo.eventosDosAgentes()
         async let auto: Void = kanban.lerAuto(nucleo)
+        async let teclas: Void = lerAtalhos()
+        async let salvos: Void = lerComandos()
+        async let lancado = try? nucleo.lancamento()
         async let dosPerfis: Void = navegador.carregarPerfis()
         if let b = await barra { self.barra = b }
         self.perfis = await perfis
         if let lidas = await aprovacoes { self.aprovacoes = lidas }
         if let c = await contas { conectores = c }
         if let e = await eventos { atividade = e }
-        _ = await (auto, dosPerfis)
+        if let l = await lancado { sino.lancamento(l, aoVivo: false) }
+        _ = await (auto, dosPerfis, teclas, salvos)
         await navegador.lerDono()
     }
+
+    private func lerAtalhos() async { if let lidos = try? await nucleo?.atalhos() { atalhos.guardar(lidos) } }
+    private func lerComandos() async { if let lidos = try? await nucleo?.comandosSalvos() { comandos = lidos } }
 
     // MARK: - Recados e aprovações
 
@@ -471,7 +510,12 @@ final class EstadoApp {
         if !fora, let copia = CopiaDeArtefato.achar(artefatos.copias, url.absoluteString), copia.pronto {
             return terminais.abrirArtefato(copia.url.isEmpty ? url.absoluteString : copia.url, aoLado: tela == .terminais ? terminais.focada.flatMap { sessoes[$0]?.id } : nil)
         }
-        guard !fora, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { NSWorkspace.shared.open(url); return }
+        guard !fora, !linksNoMac, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { NSWorkspace.shared.open(url); return }
+        abrirNaMetis(url)
+    }
+
+    /// No navegador da MÊTIS, seja qual for o destino escolhido para os links.
+    func abrirNaMetis(_ url: URL) {
         navegador.abrir(url.absoluteString, raiz: raizDoContexto)
         navegador.aberto = true
     }
@@ -506,17 +550,18 @@ final class EstadoApp {
         aplicarAjustes(novos)
     }
 
-    private func aplicarAjustes(_ novos: Ajustes) {
+    func aplicarAjustes(_ novos: Ajustes) {
         let mudouTema = novos.tema != ajustes?.tema
         let mudouTerminal = novos.tema_terminal != ajustes?.tema_terminal
         ajustes = novos
         if mudouTema && pedido.tema == nil { escolherTema(novos.tema) }
         if mudouTerminal { terminais.repintar() }
+        sino.numerar()
     }
 
     /// `dracula`, `grafite`, `claro` ou `tema:<id>` (o nome da tela React; aceita o id sem o prefixo).
     func escolherTema(_ nome: String?) {
-        let nome = (nome ?? "").isEmpty ? "dracula" : nome!
+        let nome = (nome ?? "").isEmpty ? "dracula" : nome!, variante = tema.variante
         let id = nome.hasPrefix("tema:") ? String(nome.dropFirst(5)) : nome
         if let daCasa = Tema.daCasa.first(where: { $0.id == id }) {
             tema = daCasa
@@ -526,6 +571,7 @@ final class EstadoApp {
         } else {
             tema = Tema.escolher(id, pasta: perfil.pasta)
         }
+        tema.variante = variante
         temaNome = Tema.daCasa.contains { $0.id == tema.id } ? tema.id : "tema:\(tema.id)"
         terminais?.repintar()
     }
@@ -564,6 +610,28 @@ final class EstadoApp {
             }
             ocupado = nil
         }
+    }
+
+    /// Para o núcleo e os agentes (fechar a janela não para nada). Nenhum outro sobe até o Pedro ligar.
+    func desligarTudo() {
+        guard let runtime = nucleo?.runtime, ocupado == nil else { return }
+        ocupado = "Desligando a MÊTIS…"
+        desligado = true
+        Task {
+            await Task.detached { Ligacao.parar(runtime, terminais: "fechar") }.value
+            geracao += 1
+            nucleo = nil
+            conexao = .fora
+            sessoes = [:]
+            eventos?.fechar()
+            ocupado = nil
+        }
+    }
+
+    func ligarDeNovo() {
+        jaLigou = false  // sobe na hora, sem esperar as quedas
+        conexao = .conectando
+        desligado = false
     }
 
     /// Troca de perfil: fecha os terminais deste e abre o núcleo do outro.
@@ -605,11 +673,12 @@ final class EstadoApp {
 
     // MARK: - Versão nova (A4)
 
-    func atualizarAgora(forcar: Bool = false) async -> [String] {
+    /// `agora` ou `voltar` (com a versão guardada). Devolve o que segurou a troca; vazio: começou.
+    func trocarVersao(_ gatilho: String, versao: String? = nil, forcar: Bool = false) async -> [String] {
         guard let nucleo else { return ["o núcleo está fora do ar"] }
         guard entendeNativa else { return ["este núcleo é de antes da MÊTIS nativa: atualize pela MÊTIS atual"] }
         do {
-            let resposta = try await nucleo.aplicar(gatilho: "agora", pid: pid, executavel: executavel, forcar: forcar)
+            let resposta = try await nucleo.aplicar(gatilho: gatilho, pid: pid, executavel: executavel, versao: versao, forcar: forcar)
             if let estado = resposta.aplicar {
                 aplicar = estado
                 acompanharTroca()
@@ -652,8 +721,9 @@ final class EstadoApp {
     /// A4: tecla ou clique na janela conta como atividade (no máximo um aviso a cada 20 s).
     private func olharAtividade() {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] evento in
-            if let self, self.entendeNativa, self.freio.pode() { Task { try? await self.nucleo?.atividade() } }
-            return evento
+            guard let self else { return evento }
+            if self.entendeNativa, self.freio.pode() { Task { try? await self.nucleo?.atividade() } }
+            return evento.type == .keyDown && self.tecla(evento) ? nil : evento
         }
     }
 
@@ -661,37 +731,16 @@ final class EstadoApp {
         guard let sessao = sessoes[id], sessao.kind != "shell" else { return }
         let pasta = URL(fileURLWithPath: sessao.cwd).lastPathComponent
         if nome == "Stop" {
-            avisar(titulo: aviso?.titulo ?? "\(sessao.title) terminou", subtitulo: aviso?.subtitulo, texto: aviso?.texto ?? pasta,
-                   alvo: "sessao:\(id)", grupo: id, tipo: "terminou")
+            sino.avisar(AvisoDoSino(.terminou, "\(sessao.title) terminou", pasta, sessao: id), mac: aviso)
         } else if nome == "Notification", !(mensagem ?? "").lowercased().hasPrefix("claude is waiting for your input") {
-            avisar(titulo: aviso?.titulo ?? "\(sessao.title) espera você", subtitulo: aviso?.subtitulo,
-                   texto: aviso?.texto ?? (mensagem ?? pasta), alvo: "sessao:\(id)", grupo: id, tipo: "espera")
+            sino.avisar(AvisoDoSino(.espera, "\(sessao.title) espera você", mensagem?.nadaSeVazio ?? pasta, sessao: id), mac: aviso)
         }
-    }
-
-    /// Aviso do Mac por este app, só com o ajuste ligado e a janela sem foco (com ela na frente, a
-    /// tela já mostra). Respeita os ajustes de avisos do núcleo (os mesmos da MÊTIS atual).
-    private func avisar(titulo: String, subtitulo: String?, texto: String, alvo: String, grupo: String, tipo: String?) {
-        guard avisosLigados, !NSApp.isActive else { return }
-        let regras = ajustes?.avisos
-        if regras?.silencio == true { return }
-        switch tipo {
-        case "terminou": if regras?.terminou == false { return }
-        case "espera": if regras?.espera == false { return }
-        case "aprovacao": if regras?.aprovacao == false { return }
-        default: break
-        }
-        Avisos.mostrar(Avisos.Aviso(titulo: titulo, texto: texto, subtitulo: subtitulo ?? "", som: regras?.som ?? true, alvo: alvo, grupo: grupo))
     }
 
     /// Clicar num aviso traz a janela e abre o que ele avisou.
     func abrirAlvo(_ alvo: String) {
         NSApp.activate()
         NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
-        if alvo.hasPrefix("sessao:") {
-            tela = .terminal(String(alvo.dropFirst(7)))
-        } else if alvo.hasPrefix("versao:") {
-            tela = .ajustes(.sobre)
-        }
+        sino.abrir(alvo: alvo)
     }
 }

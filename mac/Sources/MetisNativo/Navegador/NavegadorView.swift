@@ -157,11 +157,11 @@ struct FaixaDeAbas: View {
             } label: {
                 Image(systemName: "plus").font(.system(size: 12, weight: .medium)).foregroundStyle(tema.cor("mut")).frame(width: 26, height: 26)
             }
-            .buttonStyle(.plain).help("Aba nova (⌘⌥T)")
+            .buttonStyle(.plain).help("Aba nova\(teclas("web.aba"))")
             Button { navegador.aberto = false } label: {
                 Image(systemName: "sidebar.right").font(.system(size: 12)).foregroundStyle(tema.cor("mut")).frame(width: 26, height: 26)
             }
-            .buttonStyle(.plain).help("Esconder o navegador (⌘⌥B)")
+            .buttonStyle(.plain).help("Esconder o navegador\(teclas("web.mostrar"))")
         }
         .padding(.horizontal, 8).padding(.top, 10).padding(.bottom, 6)
         .background(tema.cor("side"))
@@ -178,16 +178,16 @@ struct BarraDoNavegador: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            botao("arrow.left", "Voltar (⌘[)", ativo: aba.podeVoltar) { aba.voltar() }
-            botao("arrow.right", "Avançar (⌘])", ativo: aba.podeAvancar) { aba.avancar() }
-            botao(aba.carregando ? "xmark" : "arrow.clockwise", aba.carregando ? "Parar" : "Recarregar (⌘R)") {
+            botao("arrow.left", "Voltar\(teclas("web.voltar"))", ativo: aba.podeVoltar) { aba.voltar() }
+            botao("arrow.right", "Avançar\(teclas("web.avancar"))", ativo: aba.podeAvancar) { aba.avancar() }
+            botao(aba.carregando ? "xmark" : "arrow.clockwise", aba.carregando ? "Parar" : "Recarregar\(teclas("web.recarregar"))") {
                 if aba.carregando { aba.parar() } else { aba.recarregar() }
             }
             HStack(spacing: 6) {
                 Image(systemName: aba.url.hasPrefix("https://") ? "lock.fill" : "globe").font(.system(size: 10)).foregroundStyle(tema.cor("fnt"))
                 if aba.anonima { Chip(texto: "anônima", ligado: false) }
                 if let quando = aba.agenteEm, Date().timeIntervalSince(quando) < 8 { Chip(texto: "agente", ligado: true) }
-                TextField("Endereço ou busca (⌘L)", text: Binding(
+                TextField("Endereço ou busca\(teclas("barra"))", text: Binding(
                     get: { digitado ?? (aba.url == "about:blank" ? "" : aba.url) },
                     set: { digitado = $0 }))
                     .textFieldStyle(.plain).font(.metisMono(12)).foregroundStyle(tema.cor("tx"))
@@ -378,36 +378,21 @@ struct CaixaDoDesign: View {
     }
 }
 
-/// O menu Navegador (F2): mostrar o painel, aba nova, endereço, recarregar, voltar, avançar, zoom e
-/// modo de design. Os atalhos de dentro da página voltam para cá (o browser.js os repassa).
+/// O menu Navegador (F2): mostrar o painel, aba nova, recarregar, voltar, avançar, zoom e modo de design. Os atalhos
+/// apertados dentro da página também valem (o monitor do app os pega antes dela).
 struct NavegadorMenu: Commands {
     let estado: EstadoApp
 
-    private var aba: AbaWeb? {
-        let navegador = estado.navegador
-        let raiz = estado.raizDoContexto
-        return navegador.aberto ? ((raiz.isEmpty ? nil : navegador.ativa(em: raiz)) ?? navegador.abas.last) : nil
-    }
-
     var body: some Commands {
         CommandMenu("Navegador") {
-            let navegador = estado.navegador
-            Button(navegador.aberto ? "Esconder o navegador" : "Mostrar o navegador") { navegador.aberto.toggle() }
-                .keyboardShortcut("b", modifiers: [.command, .option])
-                .disabled(estado.nucleo == nil)
-            Button("Aba nova") {
-                navegador.abrir("about:blank", raiz: estado.raizDoContexto)
-                navegador.aberto = true
-                navegador.focarEndereco += 1
-            }
-            .keyboardShortcut("t", modifiers: [.command, .option])
-            .disabled(estado.nucleo == nil)
-            Button("Ir para o endereço") { navegador.focarEndereco += 1 }
-                .keyboardShortcut("l", modifiers: .command).disabled(aba == nil)
+            let navegador = estado.navegador, aba = estado.abaDoNavegador
+            item("web.mostrar", navegador.aberto ? "Esconder o navegador" : "Mostrar o navegador")
+            item("web.aba", "Aba nova")
+            Button("Ir para o endereço") { navegador.focarEndereco += 1 }.disabled(aba == nil)
             Divider()
-            Button("Recarregar a página") { aba?.recarregar() }.keyboardShortcut("r", modifiers: .command).disabled(aba == nil)
-            Button("Voltar") { aba?.voltar() }.keyboardShortcut("[", modifiers: .command).disabled(aba == nil)
-            Button("Avançar") { aba?.avancar() }.keyboardShortcut("]", modifiers: .command).disabled(aba == nil)
+            item("web.recarregar", "Recarregar a página")
+            item("web.voltar", "Voltar")
+            item("web.avancar", "Avançar")
             Divider()
             Button("Aumentar o zoom da página") { if let aba { aba.zoom = min(3, aba.zoom + 0.1) } }
                 .keyboardShortcut("=", modifiers: [.command, .option]).disabled(aba == nil)
@@ -416,11 +401,13 @@ struct NavegadorMenu: Commands {
             Button("Zoom da página em 100%") { aba?.zoom = 1 }
                 .keyboardShortcut("0", modifiers: [.command, .option]).disabled(aba == nil)
             Divider()
-            Button(aba?.design == true ? "Sair do modo de design" : "Modo de design") { if let aba { aba.ligarDesign(!aba.design) } }
-                .keyboardShortcut("d", modifiers: [.command, .option]).disabled(aba == nil)
+            item("web.design", aba?.design == true ? "Sair do modo de design" : "Modo de design")
             Button("Inspetor da página") { aba?.abrirInspetor() }.disabled(aba == nil)
             Divider()
+            item("artefato.reabrir", "Reabrir o último artefato")
             Button("Ajustes do navegador…") { estado.tela = .ajustes(.navegador) }
         }
     }
+
+    private func item(_ id: String, _ rotulo: String) -> some View { Button(rotulo) { estado.fazer(id) }.atalho(estado, id) }
 }

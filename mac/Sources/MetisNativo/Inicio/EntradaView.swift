@@ -17,7 +17,8 @@ struct EntradaView: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
-                    Text("Entrada").font(.metisTitulo(19)).foregroundStyle(tema.cor("tx")).padding(.trailing, 6)
+                    Text("Entrada").font(.metisTitulo(19)).foregroundStyle(tema.cor("tx")).lineLimit(1).fixedSize().padding(.trailing, 6)
+                    ScrollView(.horizontal) { HStack(spacing: 6) {
                     ForEach(FiltroDaEntrada.allCases, id: \.self) { f in
                         let ligado = inicio.filtro == f
                         Button { inicio.filtro = f } label: {
@@ -30,6 +31,8 @@ struct EntradaView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    } }
+                    .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 }
                 if mostrados.isEmpty { vazio } else {
                     ScrollViewReader { rolar in
@@ -214,10 +217,16 @@ private struct ItemAberto: View {
             Text(item.trecho).font(.metis(14)).foregroundStyle(tema.cor("mut")).lineSpacing(3)
         }
         HStack(spacing: 8) {
-            Button(item.tipo == .entrega ? "Revisar a entrega" : item.tipo == .erro ? "Ver o terminal" : "Abrir a conversa") { estado.tela = .terminal(s.id) }.buttonStyle(BotaoMetis(papel: .primario))
-            Button("Depois", action: depois).buttonStyle(BotaoMetis(papel: .fantasma))
+            Button(item.tipo == .entrega ? "Revisar a entrega" : item.tipo == .erro ? "Ver o terminal" : "Abrir a conversa") { estado.tela = .terminal(s.id) }.buttonStyle(BotaoMetis(papel: .primario)).fixedSize()
+            Button("Depois", action: depois).buttonStyle(BotaoMetis(papel: .fantasma)).fixedSize()
             Spacer(minLength: 0)
-            Text("J K navega · dois cliques abrem").font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
+            // Com pouca largura sai a dica mais curta, e não uma cortada no meio.
+            ViewThatFits(in: .horizontal) {
+                Text("J K navega · dois cliques abrem").fixedSize()
+                Text("J K navega").fixedSize()
+                Color.clear.frame(width: 0, height: 1)
+            }
+            .font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt"))
         }
         if s.viva {
             HStack(spacing: 8) {
@@ -325,7 +334,7 @@ struct CartaoDeAprovacao: View {
                 if let agente { Busto(agente: agente, estado: estado, tamanho: 34) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(pedido.who ?? "Um agente") pede aprovação").font(.metis(13, .semibold)).foregroundStyle(tema.cor("tx"))
-                    Text("\(pedido.account ?? "") · \(pedido.tool ?? "")").font(.metisMono(11)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
+                    Text([pedido.account, pedido.tool].compactMap { $0?.nadaSeVazio }.joined(separator: " · ")).font(.metisMono(11)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
                 }
             }
             if let resumo = pedido.summary, !resumo.isEmpty { Text(resumo).font(.metis(13)).foregroundStyle(tema.cor("mut")).lineLimit(5).fixedSize(horizontal: false, vertical: true) }

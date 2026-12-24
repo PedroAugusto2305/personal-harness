@@ -54,7 +54,7 @@ struct PainelDaWorktree: View {
                 .buttonStyle(.plain).help(aba.rotulo).accessibilityLabel(aba.rotulo).accessibilityAddTraits(ligada ? .isSelected : [])
             }
             Spacer(minLength: 0)
-            BotaoDeSimbolo(simbolo: "xmark", ajuda: "Fechar o painel (⌘⇧B)", tamanho: 22) { p.aberto = false }
+            BotaoDeSimbolo(simbolo: "xmark", ajuda: "Fechar o painel\(teclas("painel"))", tamanho: 22) { p.aberto = false }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 8).frame(height: 40).padding(.top, 22).background(tema.cor("bar"))
@@ -102,7 +102,7 @@ private struct ArquivosView: View {
         VStack(spacing: 0) {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(tema.cor("fnt"))
-                TextField("Filtrar arquivos (⌘P)", text: $filtro).textFieldStyle(.plain).font(.metis(13)).focused($foco)
+                TextField("Filtrar arquivos\(teclas("arquivo"))", text: $filtro).textFieldStyle(.plain).font(.metis(13)).focused($foco)
                     .onChange(of: filtro) { marcado = 0 }
                     .onSubmit { if achados.indices.contains(marcado) { abrir(achados[marcado]) } }
                     .onKeyPress(.downArrow) { marcado = min(achados.count - 1, marcado + 1); return .handled }
@@ -254,7 +254,7 @@ private struct PortasView: View {
         return HStack(spacing: 6) {
             Text("localhost:\(String(porta))").font(.metisMono(12.5)).foregroundStyle(tema.cor("tx")).textSelection(.enabled)
             Spacer(minLength: 4)
-            Button("Abrir") { estado.abrirLink(url) }.buttonStyle(BotaoMetis(papel: .normal)).help("Abrir no navegador da MÊTIS")
+            Button("Abrir") { estado.abrirNaMetis(url) }.buttonStyle(BotaoMetis(papel: .normal)).help("Abrir no navegador da MÊTIS")
             BotaoDeSimbolo(simbolo: "arrow.up.right", ajuda: "Abrir no navegador do Mac") { NSWorkspace.shared.open(url) }
         }
         .padding(.leading, 16).padding(.trailing, 10).frame(height: 36)

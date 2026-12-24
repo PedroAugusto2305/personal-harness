@@ -14,6 +14,10 @@ final class Ditado {
     private(set) var comecou = Date()
 
     static let maximo: Double = 300
+    /// Os idiomas do ditado (Ajustes → Voz).
+    static let linguas = [("pt", "Português"), ("en", "Inglês"), ("es", "Espanhol")]
+    static let chaveDaLingua = "ditado.lingua"
+    static var lingua: String { Preferencias.casa.string(forKey: chaveDaLingua) ?? "pt" }
     static let barras = 56
 
     @ObservationIgnored private var motor: AVAudioEngine?
@@ -85,7 +89,7 @@ final class Ditado {
         defer { fase = .parado }
         guard amostras.count > WAV.taxa / 5 else { return "" }
         let wav = await Task.detached { WAV.montar(amostras) }.value
-        return try await nucleo.transcrever(wav).trimmingCharacters(in: .whitespacesAndNewlines)
+        return try await nucleo.transcrever(wav, lingua: Self.lingua).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func descartar() {
