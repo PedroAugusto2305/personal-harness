@@ -93,6 +93,8 @@ public struct NovaSessao: Codable, Sendable {
     public var model: String?
     public var effort: String?
     public var permissao: String?
+    /// Etapa 7e: o pedido que já entra no agente (o núcleo aceita até 8.000 caracteres).
+    public var prompt: String?
 
     public init(kind: String, cwd: String?, cols: Int = 120, rows: Int = 32, title: String? = nil,
                 tag: String? = nil, account: String? = nil, resume: String? = nil,

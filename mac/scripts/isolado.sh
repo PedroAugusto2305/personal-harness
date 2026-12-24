@@ -9,6 +9,7 @@
 #   METIS_BANCADA_KANBAN=1 mac/scripts/isolado.sh --tela kanban                     # com a coluna Auto cheia (de mentira)
 #   METIS_BANCADA_GIT=mudancas|conflito mac/scripts/isolado.sh --painel mudancas    # o git da worktree com o que mostrar
 #   METIS_BANCADA_AJUSTES=1 mac/scripts/isolado.sh --tela ajustes:contas            # com contas, 30 dias de uso, comandos e skills
+#   METIS_BANCADA_WORKTREES=1 mac/scripts/isolado.sh --tela terminais                # com worktrees: fixada, apelido, cor, mudança sem commit
 #   METIS_BANCADA_ANTES='curl …' mac/scripts/isolado.sh …    # roda depois de criar as sessões ($URL, $TOKEN, $S1)
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
@@ -73,6 +74,7 @@ pedir GET "/artefatos?atualizar=true" >/dev/null || echo "aviso: artefatos não 
 criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"${4:+,\"agent\":\"$4\"}}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
 export S1 S2 S3
 S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
+[[ "${METIS_BANCADA_WORKTREES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" worktrees "$TMP/projetos/loja" "$TMP/preferencias" || echo "aviso: worktrees não entraram"
 sleep 1.5
 ARGS=("$@"); [[ " $* " == *" --tela "* ]] || ARGS=(--tela terminal --sessao "$S1" "$@")
 if [[ "${METIS_BANCADA_KANBAN:-}" == 1 ]]; then python3 "$AQUI/scripts/isolado/semear.py" eventos "$TMP/kanban.jsonl" && ARGS+=(--eventos "$TMP/kanban.jsonl"); fi

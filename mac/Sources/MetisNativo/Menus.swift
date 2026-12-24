@@ -13,6 +13,9 @@ struct Menus: Commands {
         }
         CommandGroup(replacing: .appSettings) { item("ajustes", "Ajustes…") }
         CommandGroup(replacing: .newItem) {
+            item("workspace.novo", "Novo workspace…")
+            Button("Adicionar projeto…") { estado.terminais.dialogo = .projeto(voltar: false) }.disabled(estado.nucleo == nil)
+            Divider()
             item("tarefa.nova", "Nova tarefa")
             Button("Captura rápida") { Captura.compartilhada.alternar() }
                 .keyboardShortcut(.space, modifiers: .option)

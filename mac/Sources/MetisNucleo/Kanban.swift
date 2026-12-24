@@ -771,6 +771,9 @@ extension Nucleo {
     public func cadastrarProjeto(_ pasta: String) async throws -> Projeto { try await enviar("POST", "/projects", json: ["path": pasta]) }
     /// Uma worktree nova do projeto, com o `.env` copiado.
     public func criarWorktree(_ projeto: String, nome: String) async throws -> Worktree {
-        try await enviar("POST", "/projects/\(Nucleo.codificar(projeto))/worktrees", json: ["name": nome, "copy_env": true, "base": NSNull(), "modo": "nova"])
+        var w = NovoWorkspace(projeto: projeto)
+        w.nome = nome
+        let criada = try await criar(w)
+        return Worktree(path: criada.path, branch: criada.branch)
     }
 }

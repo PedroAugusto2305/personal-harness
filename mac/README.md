@@ -122,7 +122,8 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 
 | Opção | Efeito |
 |---|---|
-| `--tela <tela>` | Abre direto nela: `inicio`, `projetos`, `kanban`, `agentes` (e as outras da barra), `ajustes` ou `ajustes:<seção>` (`ajustes:contas`, `ajustes:agentes`…; ver `SecaoAjustes`), `terminal`, `projeto` (as duas últimas abrem a tela de Terminais) |
+| `--tela <tela>` | Abre direto nela: `inicio`, `projetos`, `kanban`, `agentes` (e as outras da barra), `ajustes` ou `ajustes:<seção>` (`ajustes:contas`, `ajustes:agentes`…; ver `SecaoAjustes`), `terminais` (na última worktree), `terminal` (com `--sessao`) e `projeto` (com `--projeto`) |
+| `--dialogo workspace\|projeto\|scripts\|apagar` | Com `--tela terminais`: a folha aberta, sobre a worktree da tela |
 | `--sessao <id>` / `--projeto <id>` | Com `--tela terminal` ou `--tela projeto`, qual sessão ou projeto mostrar nos Terminais. **Abrir uma sessão do núcleo em uso a tira da MÊTIS atual** (regra do dono): para conferir tela, use um núcleo isolado |
 | `--capa <arquivo.json>` | Mostra a tela da troca de versão com esse estado (o JSON do `aplicar.json`) |
 | `--acao reiniciar` / `--acao perfil:<id>` / `--acao desligar` | Depois de ligar, reinicia o núcleo, troca de perfil ou desliga tudo, sem confirmar. **Age no núcleo em que ligou** |

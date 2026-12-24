@@ -126,6 +126,7 @@ extension EstadoApp {
         case "paleta": paleta(.tudo)
         case "pular": paleta(.pular)
         case "comandos": paleta(.comandos)
+        case "workspace.novo": t.dialogo = projetos.isEmpty ? .projeto(voltar: true) : .workspace(projeto: t.lugarAtual?.projeto.id)
         case "tarefa.nova": kanban.comecarNova()
         case "arquivo": tela = .terminais; painel.buscarArquivo()
         case "ajustes": tela = tela.ehAjustes ? telaAntesDosAjustes : .ajustes(.contas)

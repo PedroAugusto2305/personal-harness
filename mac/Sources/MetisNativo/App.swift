@@ -111,6 +111,7 @@ struct Pedido {
         switch tela {
         case "sistema": return .ajustes(.recursos)
         case "ajustes": return .ajustes(.contas)
+        case "terminais": return .terminais
         case "terminal": return sessao.map { .terminal($0) }
         case "projeto": return projeto.map { .projeto($0) }
         case "projetos": return .projetos

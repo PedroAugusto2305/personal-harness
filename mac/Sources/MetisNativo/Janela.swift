@@ -52,6 +52,7 @@ struct Raiz: View {
                 .ignoresSafeArea()
             }
         }
+        .sheet(item: Bindable(estado.terminais).dialogo) { FolhaDeWorktree(estado: estado, dialogo: $0).environment(\.tema, estado.tema).preferredColorScheme(estado.tema.claro ? .light : .dark) }
         .overlay(alignment: .bottom) { faixa }
         // Um pedido de aprovação segue você por qualquer tela (no Início ele já está na Entrada, e em Conectores, no alto).
         // Em cima, para não tapar a barra de entrada.
@@ -96,9 +97,10 @@ struct Raiz: View {
             .padding(.bottom, 18)
         } else if let recado = estado.recado {
             Text(recado).font(.metis(12.5)).foregroundStyle(tema.cor("tx")).lineLimit(3)
-                .padding(.horizontal, 16).padding(.vertical, 9).frame(maxWidth: 560)
+                .padding(.horizontal, 16).padding(.vertical, 9)
                 .background(tema.cor("elev"), in: RoundedRectangle(cornerRadius: 14))
                 .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+                .frame(maxWidth: 560)
                 .padding(.bottom, 18)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
