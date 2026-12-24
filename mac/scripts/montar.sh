@@ -40,6 +40,8 @@ cp "$AQUI/Recursos/MetisNativa.icns" "$APP/Contents/Resources/MetisNativa.icns"
 cp "$AQUI/../app/src-tauri/src/browser.js" "$APP/Contents/Resources/navegador.js"
 # Etapa 6: o Mermaid (12.2.0, MIT) desenha os diagramas da conversa num WebKit escondido.
 cp "$AQUI/Recursos/mermaid.min.js" "$APP/Contents/Resources/mermaid.min.js"
+# Etapa 7d: as marcas dos Conectores (simple-icons, CC0), geradas por scripts/marcas.mjs.
+cp "$AQUI/Recursos/marcas.json" "$APP/Contents/Resources/marcas.json"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

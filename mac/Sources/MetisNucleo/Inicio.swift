@@ -193,14 +193,6 @@ public struct OlharDaSessao: Codable, Sendable, Equatable {
     public var linhas: [String]
 }
 
-/// Uma conta ligada à central de conectores (`ConnectorAccount`).
-public struct ContaDeConector: Codable, Sendable, Equatable, Identifiable {
-    public var id: String
-    /// `slack`, `clickup`, `notion`, `github`, `google` ou `mcp`.
-    public var kind: String
-    public var name: String
-}
-
 // MARK: - A mesa de cada agente
 
 /// O que um agente está fazendo agora (o `deskOf` do `AgentsRoom.tsx`): a sessão que conta, o estado
@@ -515,11 +507,6 @@ extension Nucleo {
 
     public func aprovacoes() async throws -> [Aprovacao] { try await get("/aprovacoes") }
     public func decidir(_ aprovacao: String, aprovar: Bool) async throws { try await enviar("POST", "/aprovacoes/\(Nucleo.codificar(aprovacao))", json: ["aprovar": aprovar]) }
-
-    public func conectores() async throws -> [ContaDeConector] {
-        struct R: Decodable { var accounts: [ContaDeConector] }
-        return try await get("/conectores", como: R.self).accounts
-    }
 
     public func grafoDoBrain() async throws -> GrafoDoBrain { try await get("/brain/graph") }
 

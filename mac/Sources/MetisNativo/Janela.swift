@@ -53,10 +53,10 @@ struct Raiz: View {
             }
         }
         .overlay(alignment: .bottom) { faixa }
-        // Um pedido de aprovação segue você por qualquer tela (no Início ele já está na Entrada).
+        // Um pedido de aprovação segue você por qualquer tela (no Início ele já está na Entrada, e em Conectores, no alto).
         // Em cima, para não tapar a barra de entrada.
         .overlay(alignment: .topTrailing) {
-            if estado.tela != .inicio, let pedido = estado.aprovacoes.first { CartaoDeAprovacao(estado: estado, pedido: pedido).padding(.trailing, 20).padding(.top, 96) }
+            if estado.tela != .inicio, estado.tela != .conectores, let pedido = estado.aprovacoes.first { CartaoDeAprovacao(estado: estado, pedido: pedido).padding(.trailing, 20).padding(.top, 96) }
         }
     }
 
@@ -72,6 +72,7 @@ struct Raiz: View {
             case .kanban: KanbanTela(estado: estado)
             case .projetos: ProjetosTela(estado: estado)
             case .artefatos: ArtefatosTela(estado: estado)
+            case .conectores: ConectoresTela(estado: estado)
             default: TelaPorVir(estado: estado, tela: estado.tela)
             }
         }

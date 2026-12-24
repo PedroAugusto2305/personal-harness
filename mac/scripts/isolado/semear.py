@@ -9,6 +9,7 @@ METIS_BANCADA_SPRITES=<pasta> usa as sprites `<id do agente>.png` dela; sem isso
 import json
 import os
 import random
+import sqlite3
 import subprocess
 import sys
 import time
@@ -190,10 +191,39 @@ struct Barra {
     (raiz / "Sources/Entrega.swift").write_text("/// Quem entrega a mensagem ao terminal é o núcleo.\nstruct Entrega {\n    let sessao: String\n}\n")
 
 
+def conectores(casa: str, cofre: str) -> None:
+    """Contas de mentira: uma que responde (o MCP daqui, por stdio) e outras só para a lista; e as últimas chamadas da central."""
+    comando = f"python3 {AQUI / 'mcp.py'}"
+    conta = lambda id, kind, name, meta, **k: {"id": id, "kind": kind, "name": name, "created": time.time(), "meta": meta, "approve_writes": True, "reminders": False, "tool_modes": {}, **k}
+    contas = [
+        conta("mcp-linear", "mcp", "Linear", {"transporte": "stdio", "comando": "npx -y @linear/mcp", "servidor": "linear", "ferramentas": 14}, tool_modes={"create_label": "desligada", "create_comment": "livre"}),
+        conta("slack-loja", "slack", "Slack da Loja", {"team": "Loja", "user_name": "pedro", "dm": "D0"}, reminders=True),
+        conta("github-1", "github", "GitHub", {"login": "loja-dev", "ferramentas": 41}),
+        conta("notion-1", "notion", "Notion", {"ferramentas": 12}, approve_writes=False),
+    ]
+    Path(casa).mkdir(parents=True, exist_ok=True)
+    (Path(casa) / "conectores.json").write_text(json.dumps(contas))
+    servico = "dev.pedroaquino.metis"
+    Path(cofre).write_text(json.dumps({f"{servico}|conector:mcp-linear": json.dumps({"comando": comando, "env": {}, "pasta": ""})}))
+    agora = time.time()
+    chamadas = [
+        (3900, "Atena", "linear__list_issues", "mcp-linear", {"time": "Loja", "estado": "aberta"}, "ok", 320),
+        (2400, "Atena", "linear__create_issue", "mcp-linear", {"titulo": "Medir a vitrine no celular"}, "recusado", 0),
+        (1500, "Aurora", "slack_mensagem", "slack-loja", {"canal": "#loja", "texto": "O checkout novo está em teste."}, "ok", 210),
+        (600, "Aurora", "brain_precedentes", "", {"assunto": "checkout"}, "ok", 90),
+        (30, "Aurora", "linear__create_comment", "mcp-linear", {"tarefa": "LOJ-41", "texto": "Pronto para revisar."}, "aguardando você", 0),
+    ]
+    with sqlite3.connect(Path(casa) / "atividade.db") as con:
+        con.execute("create table if not exists calls(id integer primary key, ts real, session text, who text, tool text, account text, args text, status text, detail text, ms integer)")
+        con.executemany("insert into calls(ts, session, who, tool, account, args, status, detail, ms) values (?,?,?,?,?,?,?,?,?)", [(agora - s, "", q, t, c, json.dumps(a, ensure_ascii=False), e, "", ms) for s, q, t, c, a, e, ms in chamadas])
+
+
 if sys.argv[1] == "cofre":
     cofre(Path(sys.argv[2]))
 elif sys.argv[1] == "artefatos":
     artefatos(Path(sys.argv[2]), sys.argv[3])
+elif sys.argv[1] == "conectores":
+    conectores(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "git":
     git(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "eventos":

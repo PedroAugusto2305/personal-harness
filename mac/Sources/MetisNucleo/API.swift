@@ -21,6 +21,8 @@ public struct Agente: Codable, Sendable, Identifiable, Hashable {
     public var folder: String?
     /// O modelo do agente (vazio: o padrão da CLI).
     public var model: String?
+    /// As contas da central que ele usa: vazio, todas; `nenhum`; ou os ids separados por vírgula.
+    public var connectors: String?
 
     public init(id: String, name: String, color: String? = nil, sprite: Bool? = nil) {
         self.id = id

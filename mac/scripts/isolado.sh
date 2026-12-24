@@ -44,11 +44,14 @@ python3 "$AQUI/scripts/isolado/semear.py" artefatos "$CASA" "$TMP/projetos/loja"
 printf -- '---\ntipo: decisao\nprojeto: Loja\n---\n# Entrega pelo núcleo\n' > "$TMP/Brain/01-PROJETOS/Loja/Entrega da mensagem é do núcleo.md"
 (cd "$TMP/projetos/loja" && git init -q -b main && git add . && git -c user.name=bancada -c user.email=bancada@exemplo commit -qm inicial)
 
+[[ "${METIS_BANCADA_CONECTORES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" conectores "$CASA/.harness" "$TMP/cofre.json"
 [[ -z "${METIS_BANCADA_GIT:-}" ]] || python3 "$AQUI/scripts/isolado/semear.py" git "$TMP/projetos/loja" "$METIS_BANCADA_GIT"
 
 AMBIENTE=(env -u HARNESS_SESSION_ID -u HARNESS_CORE_URL "HOME=$CASA" "HARNESS_HOME=$CASA/.harness" "HARNESS_MAIN_HOME=$CASA/.harness" "HARNESS_PROFILES_DIR=$TMP/perfis"
   "HARNESS_PORT=$PORTA" "HARNESS_TOKEN=$TOKEN" "HARNESS_WORKTREES_DIR=$TMP/worktrees" "HARNESS_PROJECTS_DIR=$TMP/projetos"
-  "HARNESS_CLAUDE_JSON=$CASA/.claude.json" "BRAIN_VAULT=$TMP/Brain" METIS_TESTE_RAPIDO=1 "PATH=$TMP/bin:$PATH")
+  "HARNESS_CLAUDE_JSON=$CASA/.claude.json" "BRAIN_VAULT=$TMP/Brain" METIS_TESTE_RAPIDO=1 "PATH=$TMP/bin:$PATH"
+  # O cofre dos conectores é um arquivo daqui, nunca o Keychain do Mac.
+  "PYTHONPATH=$AQUI/scripts/isolado" PYTHON_KEYRING_BACKEND=cofre_de_arquivo.Cofre "METIS_BANCADA_COFRE=$TMP/cofre.json")
 "${AMBIENTE[@]}" "$CORE" > "$TMP/nucleo.log" 2>&1 &
 NUCLEO=$!
 fim() {
