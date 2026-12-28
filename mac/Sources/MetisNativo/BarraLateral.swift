@@ -8,10 +8,6 @@ struct BarraLateralView: View {
     @Bindable var estado: EstadoApp
     @Environment(\.tema) private var tema
 
-    /// Cores de projeto do Obsidian ("1" a "6") e o padrão por posição, como na tela React.
-    static let obsidian = ["1": "#ff5555", "2": "#ffb86c", "3": "#f1fa8c", "4": "#50fa7b", "5": "#8be9fd", "6": "#bd93f9"]
-    static let coresDeProjeto = ["#82a0ff", "#8be9fd", "#ff79c6", "#bd93f9", "#ffb86c", "#a9aec9"]
-
     private var recolhida: Bool { estado.barraRecolhida }
 
     var body: some View {
@@ -146,13 +142,7 @@ struct BarraLateralView: View {
 
     // MARK: - Projetos
 
-    private func corDoProjeto(_ projeto: Projeto, _ indice: Int) -> String {
-        if let valor = estado.barra.cores[projeto.id] {
-            if Tema.rgb(valor) != nil { return valor }
-            if let obsidian = Self.obsidian[valor] { return obsidian }
-        }
-        return Self.coresDeProjeto[indice % Self.coresDeProjeto.count]
-    }
+    private func corDoProjeto(_ projeto: Projeto, _ indice: Int) -> String { Worktrees.cor(projeto.id, posicao: indice, barra: estado.barra) }
 
     private func sessoesEm(_ projeto: Projeto) -> Int {
         estado.sessoesVivas.filter { $0.cwd == projeto.path || $0.cwd.hasPrefix(projeto.path + "/") || $0.cwd.contains("/\(projeto.name)/") }.count

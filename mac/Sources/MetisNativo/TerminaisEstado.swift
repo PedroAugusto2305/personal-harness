@@ -44,6 +44,10 @@ final class TerminaisEstado {
     var flutuanteFocado = false
     var paleta: Paleta?
     var historicoAberto = false
+    /// Etapa 7e: novo workspace, adicionar projeto, scripts ou apagar worktree, por cima de qualquer tela.
+    var dialogo: DialogoDeWorktree?
+    /// O projeto com o balão das cores aberto na coluna.
+    var corDe: String?
     var filtro = ""
     var filtroEstado: Set<String> = []
     var aviso: String?
@@ -69,6 +73,7 @@ final class TerminaisEstado {
     @ObservationIgnored private var projetoPedido: String?
     @ObservationIgnored private var atendeu = false
     @ObservationIgnored private var atendeuPainel = false
+    @ObservationIgnored private var atendeuDialogo = false
 
     /// Quantos terminais ficam ligados aqui fora da tela antes de o mais antigo voltar à MÊTIS atual.
     static let maximoAbertos = 12
@@ -573,6 +578,24 @@ final class TerminaisEstado {
 
     /// O que a linha de comando pediu para o agente em foco (`Pedido`), uma vez, com a tela já montada.
     func atender(_ pedido: Pedido) {
+        // Etapa 7e, com `--tela terminais`: `--dialogo workspace[:branch|:commit]|projeto|scripts|apagar|cores`, da worktree aberta.
+        if !atendeuDialogo, let nome = pedido.dialogo, app.tela == .terminais {
+            atendeuDialogo = true
+            Task {
+                while worktrees.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
+                try? await Task.sleep(for: .seconds(1))
+                switch (nome, lugarAtual ?? app.projetos.first.map { p in Lugar(projeto: p, worktree: worktrees[p.id]?.first ?? Worktree(path: p.path)) }) {
+                case ("projeto", _): dialogo = .projeto(voltar: false)
+                case ("workspace", let l): dialogo = .workspace(projeto: l?.projeto.id)
+                case ("workspace:branch", let l): dialogo = .workspace(projeto: l?.projeto.id, origem: .branch)
+                case ("workspace:commit", let l): dialogo = .workspace(projeto: l?.projeto.id, origem: .commit)
+                case ("cores", let l?): corDe = l.projeto.id
+                case ("scripts", let l?): dialogo = .scripts(l.projeto)
+                case ("apagar", let l?): dialogo = .apagar(l.projeto, l.worktree)
+                default: break
+                }
+            }
+        }
         if !atendeuPainel, pedido.painel != nil || pedido.documento != nil {
             atendeuPainel = true
             if let aba = pedido.painel.flatMap(PainelEstado.Aba.init(rawValue:)) { app.painel.mostrar(aba) }
@@ -691,6 +714,13 @@ final class TerminaisEstado {
             }
         }
         tirarDocumento(id)
+    }
+
+    /// A worktree foi apagada: o que era dela sai junto, sem perguntar (a folha de apagar já disse o que se perde).
+    func esquecer(_ raiz: String) {
+        for d in documentos where d.raiz == raiz { editores.removeValue(forKey: d.id)?.encerrar(); sujos.remove(d.id) }
+        documentos.removeAll { $0.raiz == raiz }
+        divisoes[raiz] = nil
     }
 
     private func tirarDocumento(_ id: String) {

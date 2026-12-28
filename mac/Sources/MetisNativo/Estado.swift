@@ -364,6 +364,7 @@ final class EstadoApp {
         case .mudou(let assunto):
             mudancas[assunto, default: 0] += 1
             if assunto == .artefatos { Task { await artefatosMudaram() } }
+            if assunto == .worktrees { Task { await terminais.lerWorktrees() } }
         case .portas(let portas): for (id, lista) in portas where sessoes[id] != nil && sessoes[id]?.ports != lista { sessoes[id]?.ports = lista }
         case .grafoDoCodigo(let raiz, let erro): painel.grafo = (raiz, erro, (painel.grafo?.vez ?? 0) + 1)
         case .aprovacao(let aprovacao, let aviso):
@@ -426,6 +427,8 @@ final class EstadoApp {
             acaoFeita = true
             if acao == "reiniciar" { reiniciarNucleo() }
             if acao == "desligar" { desligarTudo() }
+            // Etapa 7e, só na bancada (preferências à parte): o caminho inteiro de criar e de apagar a worktree aberta.
+            if ProcessInfo.processInfo.environment["METIS_PREFERENCIAS"] != nil { Task { await provarWorktree(acao) } }
             if acao.hasPrefix("perfil:") { trocarPerfil(String(acao.dropFirst(7))) }
         }
         guard !abriu, entendeNativa else { return }

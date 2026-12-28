@@ -192,6 +192,23 @@ struct Barra {
     (raiz / "Sources/Entrega.swift").write_text("/// Quem entrega a mensagem ao terminal é o núcleo.\nstruct Entrega {\n    let sessao: String\n}\n")
 
 
+def worktrees(projeto: str, preferencias: str) -> None:
+    """Três worktrees da loja pela API: uma com mudança e dois terminais (a aberta), uma fixada com apelido e uma parada."""
+    for nome in ("feature/nova-vitrine", "ajuste-do-frete"):
+        subprocess.run(["git", "-C", projeto, "branch", nome], check=True, capture_output=True)
+    loja = next(p for p in pedir("GET", "/projects") if p["name"] == "loja")
+    pastas = {}
+    for nome in ("login-com-google", "frete-gratis", "correcao-do-checkout"):
+        pastas[nome] = pedir("POST", f"/projects/{loja['id']}/worktrees", {"name": nome, "copy_env": True, "modo": "nova"})["path"]
+    aberta = pastas["login-com-google"]
+    (Path(aberta) / "Sources" / "Login.swift").write_text("import Foundation\n\nstruct Login {}\n", encoding="utf-8")
+    pedir("POST", "/sessions", {"kind": "claude", "cwd": aberta, "title": "Login com Google"})
+    pedir("POST", "/sessions", {"kind": "shell", "cwd": aberta, "title": "Servidor"})
+    for corpo in ({"fixar": {"caminho": pastas["frete-gratis"], "fixo": True}}, {"nome": {"caminho": pastas["frete-gratis"], "nome": "Frete grátis"}}, {"cor": {"projeto": loja["id"], "cor": "#ff79c6"}}):
+        pedir("PATCH", "/barra", corpo)
+    subprocess.run(["defaults", "write", preferencias, "terminais.lugar", aberta], check=True)
+
+
 def conectores(casa: str, cofre: str) -> None:
     """Contas de mentira: uma que responde (o MCP daqui, por stdio) e outras só para a lista; e as últimas chamadas da central."""
     comando = f"python3 {AQUI / 'mcp.py'}"
@@ -279,6 +296,8 @@ elif sys.argv[1] == "ajustes":
     ajustes(Path(sys.argv[2]), sys.argv[3])
 elif sys.argv[1] == "conectores":
     conectores(sys.argv[2], sys.argv[3])
+elif sys.argv[1] == "worktrees":
+    worktrees(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "git":
     git(sys.argv[2], sys.argv[3])
 elif sys.argv[1] == "eventos":

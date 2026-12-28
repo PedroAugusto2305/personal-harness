@@ -20,6 +20,7 @@ public enum Atalhos {
         return [
             a("paleta", "Geral", "Salto rápido: abas, tarefas e ações", "Meta+KeyK"),
             a("pular", "Geral", "Pular para: recentes, worktrees e telas", "Meta+KeyJ"),
+            a("workspace.novo", "Geral", "Novo workspace: uma worktree com o agente já aberto", "Meta+KeyN"),
             a("tarefa.nova", "Geral", "Nova tarefa", "Meta+Shift+KeyN", soDaqui: true),
             a("comandos", "Geral", "Comandos salvos", "Meta+Shift+KeyK"),
             a("arquivo", "Geral", "Abrir arquivo da worktree", "Meta+KeyP"),

@@ -61,7 +61,7 @@ public enum Evento: Sendable, Equatable {
     case outro(String)
 
     /// O que mudou, para cada tela reler só o que usa.
-    public enum Assunto: Sendable, Hashable { case brain, rotinas, precedentes, artefatos }
+    public enum Assunto: Sendable, Hashable { case brain, rotinas, precedentes, artefatos, worktrees }
 
     private struct Envelope: Decodable { var type: String }
 
@@ -147,6 +147,7 @@ public enum Evento: Sendable, Equatable {
         case "routines", "routine.run", "study": return .mudou(.rotinas)
         case "suggestions": return .mudou(.precedentes)
         case "artefatos": return .mudou(.artefatos)
+        case "worktrees": return .mudou(.worktrees)
         case "ports":
             struct E: Decodable { var ports: [String: [Int]] }
             return ler(E.self).map { .portas($0.ports) }

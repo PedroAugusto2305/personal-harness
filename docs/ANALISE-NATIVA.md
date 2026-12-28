@@ -90,7 +90,7 @@ main                    intocada; é a MÊTIS que o Pedro usa
 | 7b | Kanban, cartão aberto, coluna Auto, lote e ⌘K | **pronta** em `nativa/kanban` |
 | 7c | Projetos, Artefatos e o painel da worktree (git, arquivos, editor, portas, Brain, contexto) | **pronta** em `nativa/projetos` |
 | 7d | Conectores, Ajustes, sino e atalhos remapeáveis | **pronta** em `nativa/conectores` |
-| 7e | Criar, apagar, renomear e fixar worktree, e a cor e o apelido do projeto, na coluna dos Terminais (falta achada na 7d) | falta |
+| 7e | Criar, apagar, renomear e fixar worktree, e a cor e o apelido do projeto, na coluna dos Terminais (falta achada na 7d) | **pronta** em `nativa/worktrees` |
 | 8 | Corte: a MÊTIS atual passa a receber só correção | decisão do Pedro |
 | 9a | Agentes (Templo, sprites, estúdio) | falta |
 | 9b | Estudo | falta |
