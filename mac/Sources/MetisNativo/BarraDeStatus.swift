@@ -13,34 +13,11 @@ struct BarraDeStatus: View {
     static let alerta = 80.0
 
     var body: some View {
-        let sessao = estado.terminais.focada.flatMap { estado.sessoes[$0] }
-        HStack(spacing: 16) {
-            Button { aberto.toggle() } label: {
-                HStack(spacing: 16) { plano("claude"); plano("codex") }.contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).help("Uso dos planos: clique para ver tudo")
-            .popover(isPresented: $aberto, arrowEdge: .top) { UsoDosPlanos(estado: estado, uso: uso).environment(\.tema, tema) }
-            Spacer(minLength: 8)
-            if let c = sessao?.statusline?.context {
-                HStack(spacing: 7) {
-                    Text("contexto").foregroundStyle(tema.cor("fnt"))
-                    if let p = c.used_pct { Regua(pct: p, largura: 56) }
-                    Text("\(Formato.tokens(c.used_tokens)) / \(Formato.tokens(c.size))" + (c.used_pct.map { " · \(Int($0.rounded()))%" } ?? ""))
-                }
-                .help("Janela de contexto do agente em foco")
-            }
-            if let custo = sessao?.statusline?.cost_usd, custo > 0 {
-                HStack(spacing: 5) { Text("sessão").foregroundStyle(tema.cor("fnt")); Text(Formato.dolar(custo)) }.help("Custo desta sessão no equivalente da API")
-            }
-            Button { estado.tela = .ajustes(.recursos) } label: {
-                HStack(spacing: 6) {
-                    Circle().fill(tema.cor(estado.conexao == .noAr ? "run" : estado.conexao == .fora ? "err" : "fnt")).frame(width: 6, height: 6)
-                    Text(estado.conexao == .noAr ? "núcleo no ar" : estado.conexao.rotulo)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).help("Memória e CPU do núcleo e das sessões")
+        // Sem espaço, sai uma informação inteira por vez, a menos importante primeiro, em vez de cortar o texto de todas.
+        ViewThatFits(in: .horizontal) {
+            ForEach(Aperto.allCases, id: \.self) { linha($0) }
         }
+        .frame(maxWidth: .infinity)
         .font(.metisMono(11)).foregroundStyle(tema.cor("mut")).lineLimit(1)
         .padding(.horizontal, 14).frame(height: 28)
         .background(tema.cor("bar"))
@@ -53,8 +30,51 @@ struct BarraDeStatus: View {
         }
     }
 
+    private enum Aperto: Int, CaseIterable {
+        case nenhum, semGasto, semTokens, semCusto, minimo
+        func ate(_ outro: Aperto) -> Bool { rawValue < outro.rawValue }
+    }
+
+    private func linha(_ aperto: Aperto) -> some View {
+        let sessao = estado.terminais.focada.flatMap { estado.sessoes[$0] }
+        return HStack(spacing: aperto.ate(.semTokens) ? 16 : 12) {
+            Button { aberto.toggle() } label: {
+                HStack(spacing: 16) { plano("claude", aperto); plano("codex", aperto) }.fixedSize().contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help("Uso dos planos: clique para ver tudo")
+            .popover(isPresented: $aberto, arrowEdge: .top) { UsoDosPlanos(estado: estado, uso: uso).environment(\.tema, tema) }
+            Spacer(minLength: 8)
+            if let c = sessao?.statusline?.context { contexto(c, aperto) }
+            if aperto.ate(.semCusto), let custo = sessao?.statusline?.cost_usd, custo > 0 {
+                HStack(spacing: 5) { Text("sessão").foregroundStyle(tema.cor("fnt")); Text(Formato.dolar(custo)) }.fixedSize().help("Custo desta sessão no equivalente da API")
+            }
+            Button { estado.tela = .ajustes(.recursos) } label: { nucleo(aperto) }
+                .buttonStyle(.plain).help("Memória e CPU do núcleo e das sessões")
+        }
+    }
+
+    private func contexto(_ c: LinhaDeEstado.Contexto, _ aperto: Aperto) -> some View {
+        let pct = c.used_pct.map { "\(Int($0.rounded()))%" }, tokens = "\(Formato.tokens(c.used_tokens)) / \(Formato.tokens(c.size))"
+        return HStack(spacing: 7) {
+            if aperto.ate(.semTokens) { Text("contexto").foregroundStyle(tema.cor("fnt")) }
+            if let p = c.used_pct { Regua(pct: p, largura: aperto.ate(.semTokens) ? 56 : 34) }
+            Text(aperto.ate(.semTokens) ? [tokens, pct].compactMap { $0 }.joined(separator: " · ") : pct ?? tokens)
+        }
+        .fixedSize().help("Janela de contexto do agente em foco: \(tokens)")
+    }
+
+    private func nucleo(_ aperto: Aperto) -> some View {
+        let rotulo = estado.conexao == .noAr ? "núcleo no ar" : estado.conexao.rotulo
+        return HStack(spacing: 6) {
+            Circle().fill(tema.cor(estado.conexao == .noAr ? "run" : estado.conexao == .fora ? "err" : "fnt")).frame(width: 6, height: 6)
+            // Fora do ar, o texto fica: é o aviso.
+            if aperto.ate(.minimo) || estado.conexao != .noAr { Text(rotulo) }
+        }
+        .fixedSize().contentShape(Rectangle()).accessibilityLabel(rotulo)
+    }
+
     @ViewBuilder
-    private func plano(_ cli: String) -> some View {
+    private func plano(_ cli: String, _ aperto: Aperto) -> some View {
         let limites = estado.uso[cli]?[estado.contas[cli]?.active ?? ""]
         let hoje = uso?.gasto(cli)
         HStack(spacing: 7) {
@@ -63,7 +83,7 @@ struct BarraDeStatus: View {
                 janela("5h", limites?.five_hour)
                 janela("7d", limites?.seven_day)
             }
-            if let hoje, hoje.tokens > 0 {
+            if !aperto.ate(.semGasto) { EmptyView() } else if let hoje, hoje.tokens > 0 {
                 Text(cli == "claude" ? "hoje \(Formato.dolar(hoje.custo))" : "hoje \(Formato.tokens(hoje.tokens)) tok").foregroundStyle(tema.cor("fnt"))
             } else if limites?.five_hour == nil, limites?.seven_day == nil { Text("sem uso hoje").foregroundStyle(tema.cor("fnt")) }
         }
