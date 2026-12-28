@@ -196,6 +196,12 @@ public enum RegraDoNavegador {
     public static func nativaAtende(_ dono: DonoDoNavegador?) -> Bool { dono?.dono == "nativa" }
 }
 
+/// Uma página do histórico do navegador (`GET /navegador/historico`).
+public struct VisitaDoNavegador: Codable, Sendable, Equatable {
+    public var url: String
+    public var titulo: String?
+}
+
 // MARK: - Endereço, aparelhos e modo de design
 
 public enum Endereco {
@@ -213,6 +219,12 @@ public enum Endereco {
         if !texto.contains(where: \.isWhitespace), casa(#"^[\w-]+(\.[\w-]+)+(:\d+)?(/.*)?$"#) { return "https://\(texto)" }
         let busca = texto.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? texto
         return "https://www.google.com/search?q=\(busca)"
+    }
+
+    /// O que foi digitado é um endereço (e não palavras para procurar).
+    public static func parece(_ entrada: String) -> Bool {
+        let e = normalizar(entrada)
+        return e != "about:blank" && !e.hasPrefix("https://www.google.com/search?q=")
     }
 
     /// Só http, https e about:blank vão para a aba (o `metis web` e os agentes).
@@ -405,6 +417,14 @@ extension Nucleo {
         var corpo: [String: Any] = ["url": url]
         if let titulo { corpo["titulo"] = titulo }
         try await enviar("POST", "/navegador/historico", json: corpo)
+    }
+
+    /// As páginas visitadas que batem com o texto, nas duas MÊTIS.
+    public func visitas(_ busca: String, limite: Int = 6) async throws -> [VisitaDoNavegador] {
+        struct R: Decodable { var itens: [VisitaDoNavegador] }
+        var partes = URLComponents()
+        partes.queryItems = [URLQueryItem(name: "q", value: busca), URLQueryItem(name: "limite", value: String(limite))]
+        return try await get("/navegador/historico?\(partes.percentEncodedQuery ?? "")", como: R.self).itens
     }
 
     public func apagarHistoricoDoNavegador() async throws {

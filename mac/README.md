@@ -14,6 +14,8 @@ Na F2 chegaram a tela de **Terminais** (⌘T, tarefa 22e36179) e o **navegador e
 - **Retomar uma conversa** (o relógio da coluna, ou ⌘K): as conversas do Claude e do Codex no disco (`GET /historico`), com "só aqui"; abre com `--resume` na pasta e na conta delas.
 - **Terminal** (`TerminalPTY.swift`): um `HospedeDoTerminal` por sessão aberta guarda a view do SwiftTerm e o WebSocket, então trocar de aba ou de divisão não refaz a ligação. Segura o backlog até a view ter tamanho (lição da F0), limpa a tela e recebe o histórico de novo ao religar (com espera crescente até 5 s), cola por `paste`, abre links http(s), aceita arquivo arrastado (vira o caminho citado). **Metal ligado por padrão** (`METIS_METAL=0` desliga). Hibernado acorda ao focar. Até 12 terminais fora da tela ficam ligados; acima disso, os menos usados soltam a ligação.
 - **Uma sessão num app só:** a nativa abre o WebSocket com `?cliente=nativa&tomar=1` quando mostra a sessão; a MÊTIS atual recebe `{"type":"levada"}` e mostra o véu "Aberto na MÊTIS nativa" com **Trazer para cá**. Quem chega sem `tomar` com o outro app dono recebe `{"type":"ocupada","dono":…}`; ninguém religa sozinho depois do fechamento 4409, e sim quando o evento `session.dono` diz que o outro largou (3 s depois da última vista dele; 20 s depois de reiniciar o núcleo). A nativa larga ao fechar a sessão, no **Devolver à MÊTIS atual** do menu da sessão, ao sair ou quando solta a ligação pelo limite de 12.
+- **Passar o trabalho** (`Terminais/PassarOTrabalho.swift`, regra em `MetisNucleo/Passagem.swift`): a seta com o ícone da outra CLI, no alto do painel, abre o Codex (ou o Claude) na mesma pasta com a conversa desta e um recado opcional (`POST /sessions/{id}/passar`). A de origem continua aberta; com a tela dividida, a nova vai para o painel vizinho. Acima de 80% da janela de 5 horas da conta, com a outra folgada, o botão avisa.
+- **Botão direito no terminal:** copiar, colar, selecionar tudo, o link escrito sob o mouse, buscar, mostrar a conversa, dividir e fechar. Se o programa no terminal pediu o mouse, o clique é dele. O menu da sessão também copia o id da conversa, o transcript e as últimas mensagens.
 - **Tema do terminal:** Ajustes → Aparência → Terminal escolhe um tema do Ghostty (os da MÊTIS, o do seu config e os instalados) ou as cores do tema da MÊTIS; mora no núcleo (`tema_terminal`) e vale para os dois apps. Fonte Geist Mono.
 
 ## Conversa, barra de entrada e barra de status (etapa 6)
@@ -34,7 +36,7 @@ Tudo nativo, sem ilha da tela React. A regra mora em `MetisNucleo` (`Conversa`, 
 
 `Kanban/`, com a regra em `MetisNucleo/Kanban.swift` (recorte, colunas, lote, frases da atividade, setas) e o estado em `KanbanEstado`, que fica no app: a fila do Auto e os lotes chegam por evento com a tela fechada. Mover é otimista: o cartão muda na hora e volta se o núcleo recusar. Mudar o título muda o id da tarefa, e o cartão aberto segue o id novo.
 
-A paleta (`Paleta.swift`) é uma só para o app: o ⌘K vazio mostra as abas, o que dá para abrir e as telas; tarefas, worktrees, ajustes e temas só aparecem com texto. As ações de divisão só existem com os Terminais à vista.
+A paleta (`Paleta.swift`) é uma só para o app: o ⌘K vazio mostra as abas, o que dá para abrir e as telas; tarefas, worktrees, ajustes, temas, contas, portas abertas e as outras ações com atalho só aparecem com texto. Conforme se digita (`PaletaAchados.swift`), entram no fim da lista os arquivos da worktree, as notas do Brain, as conversas anteriores e o navegador (o endereço, as páginas visitadas ou a busca na web). As ações de divisão só existem com os Terminais à vista.
 
 ### Conectores (etapa 7d)
 
@@ -167,7 +169,7 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `--modo mapa\|planos\|cadernos\|arquivos`, `--doc <nota.md>`, `--mandar conversa\|foco` | Com `--tela estudo`: a aba, uma nota do vault aberta, uma conversa de estudo ou o Pomodoro correndo |
 | `--doc <nome>`, `--cartao <trecho>`, `--modo adicionar` | Com `--tela quadros`: o quadro aberto, o cartão escolhido no meio e o menu de adicionar |
 | `--agente <id>`, `--modo casa\|lista\|papel\|sprite\|novo` | Com `--tela agentes`: quem está escolhido e a vista. No estúdio, `--mandar <pedido>` desenha e `--mandar poses` pinta as poses |
-| `--dialogo workspace[:branch\|:commit]\|projeto\|scripts\|apagar\|cores` | Com `--tela terminais`: a folha (ou o balão das cores) aberta, sobre a worktree da tela |
+| `--dialogo workspace[:branch\|:commit]\|projeto\|scripts\|apagar\|cores\|passar` | Com `--tela terminais`: a folha (ou o balão das cores) aberta, sobre a worktree da tela |
 | `--acao workspace:<nome>` / `--acao apagar-worktree` | Cria uma worktree com o Claude e um pedido, ou apaga a da tela. **Só na bancada isolada** (exige `METIS_PREFERENCIAS`) |
 | `--sessao <id>` / `--projeto <id>` | Com `--tela terminal` ou `--tela projeto`, qual sessão ou projeto mostrar nos Terminais. **Abrir uma sessão do núcleo em uso a tira da MÊTIS atual** (regra do dono): para conferir tela, use um núcleo isolado |
 | `--capa <arquivo.json>` | Mostra a tela da troca de versão com esse estado (o JSON do `aplicar.json`) |

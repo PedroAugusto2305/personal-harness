@@ -48,6 +48,9 @@ struct ColunaDoClickUp: View {
     @State private var listas: [QuadroDoClickUp.Lista]?
     @State private var lista = ""
     @State private var vez = 0
+    /// O ClickUp recusou o token do login: pede o pessoal.
+    @State private var pedeToken = false
+    @State private var token = ""
 
     var body: some View {
         let contas = estado.conectores.filter { $0.kind == "clickup" }
@@ -58,21 +61,44 @@ struct ColunaDoClickUp: View {
                     Spacer(minLength: 4)
                     if quadro != nil { link(ligando ? "cancelar" : quadro?.ligacao == nil ? "ligar" : "trocar") { ligando.toggle() } }
                 }
-                if ligando { ligar(contas) }
-                if let problema { Text(problema).font(.metis(12)).foregroundStyle(tema.cor("err")).fixedSize(horizontal: false, vertical: true) }
+                if ligando, !pedeToken { ligar(contas) }
+                if pedeToken { pedirToken(contas) } else if let problema { Text(problema).font(.metis(12)).foregroundStyle(tema.cor("err")).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(.horizontal, 4)
             ForEach(quadro?.tarefas ?? []) { cartao($0) }
         }
         .task(id: "\(vez)|\(estado.nucleo?.runtime.token ?? "")") { await ler() }
-        .task(id: "\(ligando)|\(conta)") {
+        .task(id: "\(ligando)|\(conta)|\(vez)") {
             if conta.isEmpty { conta = contas.first?.id ?? "" }
             guard ligando, !conta.isEmpty, let nucleo = estado.nucleo else { return }
             listas = nil
             do {
                 listas = try await nucleo.listasDoClickup(conta)
                 lista = listas?.first?.id ?? ""
-            } catch { if !Task.isCancelled { problema = error.localizedDescription } }
+            } catch { deuErrado(error) }
+        }
+    }
+
+    private func deuErrado(_ erro: any Error) {
+        guard !Task.isCancelled else { return }
+        problema = erro.localizedDescription
+        if case ErroNucleo.http(409, _) = erro { pedeToken = true }
+    }
+
+    private func pedirToken(_ contas: [ContaDeConector]) -> some View {
+        let daqui = quadro?.ligacao?.conta ?? conta.nadaSeVazio ?? contas.first?.id ?? "", limpo = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 8) {
+            if let problema { Text(problema).font(.metis(12)).foregroundStyle(tema.cor("err")).fixedSize(horizontal: false, vertical: true) }
+            Text("Cole um token pessoal (no ClickUp: Configurações → Apps → API Token). Ele fica no Keychain do Mac.").font(.metis(12)).foregroundStyle(tema.cor("mut")).fixedSize(horizontal: false, vertical: true)
+            SecureField("pk_…", text: $token).textFieldStyle(.plain).font(.metisMono(12.5)).campo(tema)
+            Button("Guardar o token") {
+                estado.pedir { nucleo in
+                    do { try await nucleo.guardarTokenDoClickup(daqui, limpo) } catch { problema = error.localizedDescription; return }
+                    (token, pedeToken, problema) = ("", false, nil)
+                    vez += 1
+                }
+            }
+            .buttonStyle(BotaoMetis(papel: .primario)).disabled(limpo.count < 10 || daqui.isEmpty)
         }
     }
 
@@ -81,7 +107,7 @@ struct ColunaDoClickUp: View {
         do {
             quadro = try await nucleo.clickup(projeto.name)
             problema = nil
-        } catch { if !Task.isCancelled { problema = error.localizedDescription } }
+        } catch { deuErrado(error) }
     }
 
     private func link(_ texto: String, _ acao: @escaping () -> Void) -> some View {

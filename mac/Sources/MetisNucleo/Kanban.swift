@@ -755,6 +755,10 @@ extension Nucleo {
         struct R: Decodable { var listas: [QuadroDoClickUp.Lista] }
         return try await get("/clickup/\(Nucleo.codificar(conta))/listas", como: R.self).listas
     }
+    /// O token pessoal de uma conta (Configurações → Apps → API Token no ClickUp), quando ele recusa o do login. Vai para o Keychain.
+    public func guardarTokenDoClickup(_ conta: String, _ token: String) async throws {
+        try await enviar("PUT", "/clickup/\(Nucleo.codificar(conta))/token-api", json: ["token": token])
+    }
     public func ligarClickup(_ projeto: String, conta: String, lista: QuadroDoClickUp.Lista) async throws {
         try await enviar("PUT", "/kanban/\(Nucleo.codificar(projeto))/clickup", json: ["conta": conta, "lista": lista.id, "nome": lista.caminho])
     }

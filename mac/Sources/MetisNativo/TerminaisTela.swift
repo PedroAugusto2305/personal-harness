@@ -114,8 +114,14 @@ struct MenuDaSessao: View {
             Button("Abrir embaixo") { t.soltar(sessao.id, em: t.atual.foco, lado: .baixo) }
         }
         if let renomear { Button("Renomear…", action: renomear) }
-        Button("Copiar o caminho") { copiar(sessao.cwd) }
-        Button("Copiar o id da sessão") { copiar(sessao.id) }
+        if let para = Passagem.outra(sessao.kind) {
+            Button("Passar para o \(Passagem.nome(para))…") { t.selecionar(sessao.id); t.passando = sessao.id }
+        }
+        Divider()
+        Button("Copiar o caminho da pasta") { copiar(sessao.cwd) }
+        if Passagem.outra(sessao.kind) != nil {
+            ForEach(ConversaParaCopiar.Parte.allCases, id: \.self) { parte in Button(parte.rotulo) { t.copiar(parte, de: sessao.id) } }
+        } else { Button("Copiar o id da sessão") { copiar(sessao.id) } }
         Divider()
         if t.hospedes[sessao.id] != nil {
             Button("Devolver à MÊTIS atual") { t.devolver(sessao.id) }
@@ -408,6 +414,7 @@ struct Painel: View {
                 }
             }
             if s.kind != "shell" { AlternaVista(conversa: t.mostraConversa(s.id)) { t.mostrar($0, em: s.id) } }
+            BotaoDePassar(estado: estado, sessao: s)
             BotaoIcone(simbolo: "magnifyingglass", ajuda: t.mostraConversa(s.id) ? "Buscar na conversa\(teclas("buscar"))" : "Buscar no terminal\(teclas("buscar"))") { t.buscar(s.id) }
             Menu { MenuDaSessao(estado: estado, sessao: s) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 22)

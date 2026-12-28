@@ -31,12 +31,15 @@ struct Paleta: View {
     @State private var indice = 0
     /// Montados ao abrir: digitar só filtra.
     @State private var todos: [ItemDaPaleta] = []
+    /// O que o núcleo achou para o texto (arquivos, notas, conversas, páginas), depois da lista pronta.
+    @State private var achados: [ItemDaPaleta] = []
+    @State private var arquivos: [String] = []
     @FocusState private var focado: Bool
 
     private var t: TerminaisEstado { estado.terminais }
 
     var body: some View {
-        let itens = filtrados
+        let itens = filtrados + (busca.vazio ? [] : achados)
         CaixaFlutuante(largura: 640) {
             HStack(spacing: 11) {
                 Image(systemName: modo == .pular ? "arrow.uturn.right" : modo == .comandos ? "terminal" : "magnifyingglass").font(.system(size: 15)).foregroundStyle(tema.cor("fnt"))
@@ -82,6 +85,17 @@ struct Paleta: View {
             guard modo == .tudo, !estado.kanban.lido else { return }
             await estado.kanban.ler()
             todos = itensDeTudo
+        }
+        .task {
+            let raiz = AchadosDaPaleta.raiz(estado)
+            if modo == .tudo, !raiz.isEmpty { arquivos = (try? await estado.nucleo?.arquivos(raiz)) ?? [] }
+        }
+        .task(id: "\(modo)|\(busca)|\(arquivos.count)") {
+            guard modo == .tudo else { achados = []; return }
+            try? await Task.sleep(for: .milliseconds(170))
+            guard !Task.isCancelled else { return }
+            let novos = await AchadosDaPaleta.buscar(busca, estado: estado, arquivos: arquivos)
+            if !Task.isCancelled { achados = novos }
         }
         .onChange(of: modo) { _, novo in todos = montar(novo); busca = ""; indice = 0 }
         .onChange(of: busca) { indice = 0 }
@@ -148,7 +162,7 @@ struct Paleta: View {
         switch modo {
         case .pular: "Pular para uma aba, worktree ou tela"
         case .comandos: "Rodar um comando ou mandar um prompt salvo"
-        case .tudo: "Pular para um terminal, uma tarefa ou fazer algo…"
+        case .tudo: "Um terminal, uma tarefa, um arquivo, uma nota, um endereço ou uma ação…"
         }
     }
 
@@ -204,7 +218,7 @@ struct Paleta: View {
 
     /// ⌘K: as abas, o que dá para abrir, as telas; e, com texto, também as tarefas, as worktrees, os ajustes e os temas.
     private var itensDeTudo: [ItemDaPaleta] {
-        t.abas.map { itemDaAba($0, grupo: "Abas") } + itensDeAbrir + itensDeDivisao + itensDoKanban + itensDeTelas + itensDeTarefas + itensDeWorktrees(soNaBusca: true) + itensDeComandos(soNaBusca: true) + itensDeAjustes
+        t.abas.map { itemDaAba($0, grupo: "Abas") } + itensDeAbrir + itensDeDivisao + itensDoKanban + itensDeTelas + itensDeTarefas + itensDeWorktrees(soNaBusca: true) + itensDeComandos(soNaBusca: true) + AchadosDaPaleta.comandos(estado) + itensDeAjustes
     }
 
     private var itensDeAbrir: [ItemDaPaleta] {
