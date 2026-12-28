@@ -102,6 +102,17 @@ def cofre(pasta: Path) -> None:
             notas.append((nome, titulo))
             citada = sorte.choice(notas)
             (d / f"{titulo}.md").write_text(f"---\ntipo: {sorte.choice(['decisao', 'aprendizado', 'entrega'])}\nprojeto: \"[[{nome}]]\"\nstatus: aceita\ndata: 2026-12-01\n---\n# {titulo}\n\nLigada a [[{citada[1]}]] e a [[{nome}]].\n", encoding="utf-8")
+    # METIS_BANCADA_NOTAS=1500: um vault do tamanho do de verdade, para medir o grafo.
+    tipos = {"decisoes": "decisao", "aprendizados": "aprendizado", "entregas": "entrega", "incidentes": "incidente", "conceitos": "permanente"}
+    for i in range(int(os.environ.get("METIS_BANCADA_NOTAS", "0"))):
+        nome, (sub, tipo) = sorte.choice(list(PROJETOS)), sorte.choice(list(tipos.items()))
+        titulo = f"{sorte.choice(['A fila', 'O cache', 'O login', 'O aviso', 'O relatório', 'A troca de versão', 'O índice', 'A barra'])} {sorte.choice(['espera a confirmação', 'guarda só o último', 'cai quando o token vence', 'sai pelo núcleo', 'mede antes de mudar'])} {i}"
+        do_projeto = [t for n, t in notas if n == nome] or [nome]
+        citadas = {sorte.choice(do_projeto) for _ in range(sorte.randint(1, 4))} | ({sorte.choice(notas)[1]} if sorte.random() < 0.2 else set())
+        notas.append((nome, titulo))
+        d = pasta / "01-PROJETOS" / nome / sub
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{titulo}.md").write_text(f"---\ntipo: {tipo}\nprojeto: \"[[{nome}]]\"\nstatus: {sorte.choice(['aceita', 'proposta', 'resolvido'])}\ndata: {_dia(-sorte.randint(0, 200))}\ntags: [{sub}, nucleo]\n---\n# {titulo}\n\n> [!abstract] Resumo\n> No projeto {nome}, **{titulo.lower()}** porque o jeito antigo perdia dado quando duas sessões gravavam juntas.\n\n## Contexto\n\nVeja {', '.join(f'[[{c}]]' for c in citadas)} e [[{nome}]].\n\n- [x] medir\n- [ ] trocar\n\n| Antes | Depois |\n|---|---|\n| 12 s | 0,8 s |\n", encoding="utf-8")
     (pasta / "HOME.md").write_text("# HOME\n" + "\n".join(f"- [[{n}]]" for n in PROJETOS), encoding="utf-8")
 
 

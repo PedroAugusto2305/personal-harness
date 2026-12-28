@@ -45,6 +45,7 @@ final class EditorDeArquivo: NSObject, NSTextViewDelegate {
         moldura = MolduraDoEditor(lingua: (doc.caminho as NSString).pathExtension.lowercased(), quebrar: ["md", "mdx", "markdown", "txt", ""].contains((doc.caminho as NSString).pathExtension.lowercased()))
         super.init()
         campo.delegate = self
+        if doc.tipo == .nota { campo.titulos = { [weak app] in app?.brain.titulos ?? [] } }
         campo.aoFocar = { [weak self] in self.map { $0.app.terminais.focouTerminal($0.doc.id) } }
         fim = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.guardarCopia() }
@@ -58,13 +59,21 @@ final class EditorDeArquivo: NSObject, NSTextViewDelegate {
         return Carimbo(mudou: a?[.modificationDate] as? Date, tamanho: a?[.size] as? Int)
     }
 
+    private var daNota: Bool { doc.tipo == .nota }
+
+    private func noNucleo(_ nucleo: Nucleo) async throws -> TextoDeArquivo {
+        guard daNota else { return try await nucleo.texto(doc.raiz, doc.caminho) }
+        let n = try await nucleo.textoDaNota(doc.caminho)
+        return TextoDeArquivo(path: n.path, size: n.texto.utf8.count, binary: false, truncated: false, text: n.texto, hash: n.hash, utf8: n.utf8)
+    }
+
     /// Relê só quando a data ou o tamanho no disco mudou.
     func ler() async {
         guard let nucleo = app.nucleo, !salvando else { return }
         let agora = carimbo()
         if arquivo != nil, agora == visto { return }
         do {
-            let lido = try await nucleo.texto(doc.raiz, doc.caminho)
+            let lido = try await noNucleo(nucleo)
             guard !Task.isCancelled, !salvando else { return }
             (visto, erro) = (agora, nil)
             if arquivo == nil { abrir(lido) } else if lido.hash != marca {
@@ -108,15 +117,18 @@ final class EditorDeArquivo: NSObject, NSTextViewDelegate {
         salvando = true
         defer { salvando = false }
         do {
-            marca = try await nucleo.gravar(doc.raiz, doc.caminho, quebra.gravar(meu), hash: porCima ? outro?.hash ?? marca : marca)
+            let base = porCima ? outro?.hash ?? marca : marca, texto = quebra.gravar(meu)
+            marca = daNota ? try await nucleo.gravarNota(doc.caminho, texto: texto, hash: base) : try await nucleo.gravar(doc.raiz, doc.caminho, texto, hash: base)
             (noDisco, visto, outro, parado, erro) = (meu, carimbo(), nil, false, nil)
             sujo = campo.string != meu
             if !sujo { esquecerCopia() }
-            app.painel.vez += 1
-            Task { await app.painel.ler(doc.raiz) }
+            if !daNota {
+                app.painel.vez += 1
+                Task { await app.painel.ler(doc.raiz) }
+            }
             return true
         } catch ErroNucleo.http(409, _) {
-            outro = try? await nucleo.texto(doc.raiz, doc.caminho)
+            outro = try? await noNucleo(nucleo)
             if outro == nil { app.avisarAqui("\(doc.nome) mudou no disco e não deu para ler a versão nova.") }
         } catch {
             parado = true
@@ -149,7 +161,8 @@ final class EditorDeArquivo: NSObject, NSTextViewDelegate {
         depois = Task {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
-            if Self.sozinho, sujo, outro == nil { if await !salvar() { guardarCopia() } } else { guardarCopia() }
+            // Nota salva sozinha, como no Obsidian.
+            if Self.sozinho || daNota, sujo, outro == nil { if await !salvar() { guardarCopia() } } else { guardarCopia() }
         }
     }
 
@@ -202,6 +215,36 @@ final class EditorDeArquivo: NSObject, NSTextViewDelegate {
 final class CampoDeCodigo: NSTextView {
     var aoFocar: () -> Void = {}
     var passo = "    "
+    /// Numa nota do vault, `[[` completa com os títulos.
+    var titulos: (() -> [String])?
+
+    /// O que já foi escrito depois do `[[` aberto nesta linha.
+    private var linkAberto: NSRange? {
+        guard titulos != nil, selectedRange().length == 0 else { return nil }
+        let texto = string as NSString, fim = selectedRange().location, linha = texto.lineRange(for: NSRange(location: fim, length: 0)), antes = texto.substring(with: NSRange(location: linha.location, length: fim - linha.location)) as NSString
+        let abre = antes.range(of: "[[", options: .backwards)
+        guard abre.location != NSNotFound, antes.range(of: "]]", range: NSRange(location: abre.location, length: antes.length - abre.location)).location == NSNotFound else { return nil }
+        return NSRange(location: linha.location + abre.location + 2, length: antes.length - abre.location - 2)
+    }
+
+    override func insertText(_ texto: Any, replacementRange r: NSRange) {
+        super.insertText(texto, replacementRange: r)
+        if linkAberto != nil { complete(nil) }
+    }
+    override var rangeForUserCompletion: NSRange { linkAberto ?? super.rangeForUserCompletion }
+    override func completions(forPartialWordRange r: NSRange, indexOfSelectedItem i: UnsafeMutablePointer<Int>) -> [String]? {
+        guard linkAberto != nil, let todos = titulos?() else { return nil }
+        let alvo = Kanban.dobrar((string as NSString).substring(with: r))
+        i.pointee = -1
+        return Array(todos.filter { alvo.isEmpty || Kanban.dobrar($0).contains(alvo) }.sorted { a, b in let (x, y) = (Kanban.dobrar(a).hasPrefix(alvo), Kanban.dobrar(b).hasPrefix(alvo)); return x != y ? x : a.count < b.count }.prefix(12))
+    }
+    override func insertCompletion(_ palavra: String, forPartialWordRange r: NSRange, movement: Int, isFinal: Bool) {
+        // Só a escolha final entra (com o fecho); passar pela lista não mexe no texto.
+        guard linkAberto != nil else { return super.insertCompletion(palavra, forPartialWordRange: r, movement: movement, isFinal: isFinal) }
+        guard isFinal, [NSReturnTextMovement, NSTabTextMovement, NSOtherTextMovement].contains(movement) else { return }
+        let texto = string as NSString, fim = r.location + r.length, fecha = fim + 2 <= texto.length && texto.substring(with: NSRange(location: fim, length: 2)) == "]]"
+        super.insertText(palavra + (fecha ? "" : "]]"), replacementRange: r)
+    }
     var corDaLinha = NSColor.clear
     private let armazem = NSTextStorage()
 

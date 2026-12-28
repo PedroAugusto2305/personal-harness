@@ -94,7 +94,7 @@ main                    intocada; é a MÊTIS que o Pedro usa
 | 8 | Corte: a MÊTIS atual passa a receber só correção | decisão do Pedro |
 | 9a | Agentes (Templo, sprites, estúdio) | **pronta** em `nativa/agentes` |
 | 9b | Estudo | **pronta** em `nativa/estudo` |
-| 9c | Brain (nota, grafo, editor) | falta |
+| 9c | Brain (nota, grafo, editor) | **pronta** em `nativa/brain` |
 | 9d | Quadros e Automações | falta |
 | 10 | Troca do app, `v2.0.0` | falta |
 | F7 | Núcleo em Swift | aberta |

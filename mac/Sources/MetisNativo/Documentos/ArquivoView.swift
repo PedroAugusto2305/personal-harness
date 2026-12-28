@@ -122,7 +122,7 @@ private struct TextoAberto: View {
 }
 
 /// A moldura mora no editor e muda de painel com a aba: aqui só um lugar para ela.
-private struct EditorNaTela: NSViewRepresentable {
+struct EditorNaTela: NSViewRepresentable {
     let moldura: MolduraDoEditor
     let tema: Tema
 
@@ -139,7 +139,7 @@ private struct EditorNaTela: NSViewRepresentable {
 }
 
 /// O que está no disco contra o que você editou.
-private struct SoLeitura: View {
+struct SoLeitura: View {
     let diff: Diff
     let lingua: String
     @Environment(\.tema) private var tema

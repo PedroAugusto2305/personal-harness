@@ -172,6 +172,8 @@ struct ArvoreDoVault: View {
     /// As pastas abertas na primeira vez.
     var comeca: [String] = []
     let atual: String?
+    /// No Brain a busca de cima já procura por nome.
+    var comFiltro = true
     let abrir: (NoDoVault) -> Void
     @Environment(\.tema) private var tema
     @State private var nos: [NoDoVault]?
@@ -181,11 +183,11 @@ struct ArvoreDoVault: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
+            if comFiltro { HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(tema.cor("fnt"))
                 TextField("Filtrar notas", text: $filtro).textFieldStyle(.plain).font(.metis(12.5)).foregroundStyle(tema.cor("tx")).onExitCommand { filtro = "" }
             }
-            .padding(.horizontal, 9).frame(height: 28).background(tema.realce, in: RoundedRectangle(cornerRadius: 8)).padding(.horizontal, 12)
+            .padding(.horizontal, 9).frame(height: 28).background(tema.realce, in: RoundedRectangle(cornerRadius: 8)).padding(.horizontal, 12) }
             if let erro { Text(erro).font(.metis(12)).foregroundStyle(tema.cor("err")).padding(.horizontal, 14) }
             ScrollViewReader { rolagem in
                 ScrollView {

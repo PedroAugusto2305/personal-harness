@@ -101,6 +101,8 @@ final class EstadoApp {
     @ObservationIgnored private(set) var painel: PainelEstado!
     /// Etapa 7b: o Kanban (as tarefas, a coluna Auto, os lotes e o cartão aberto).
     @ObservationIgnored private(set) var kanban: KanbanEstado!
+    /// Etapa 9c: o Brain (a busca, as notas abertas, o editor e o grafo).
+    @ObservationIgnored private(set) var brain: BrainEstado!
     /// Etapa 9b: o Estudo (o plano em foco, o mapa, as conversas com o agente de estudo e o Pomodoro).
     @ObservationIgnored private(set) var estudo: EstudoEstado!
     /// Etapa 9a: a Casa dos agentes (o Templo, a ficha e o editor com o estúdio da sprite).
@@ -198,6 +200,7 @@ final class EstadoApp {
         kanban = KanbanEstado(app: self)
         casa = CasaEstado(app: self)
         estudo = EstudoEstado(app: self)
+        brain = BrainEstado(app: self)
         sino = SinoEstado(app: self)
         // No init o `didSet` da tela não roda: o pedido de aba ou de projeto vai direto aos Terminais.
         switch pedido.telaInicial {
@@ -502,15 +505,8 @@ final class EstadoApp {
         }
     }
 
-    /// Abre uma nota do Brain pelo título. A tela do Brain chega na etapa 9: até lá, no Obsidian.
-    func abrirNota(_ titulo: String) {
-        pedir { nucleo in
-            let cofre = try await nucleo.pastaDoBrain()
-            var endereco = URLComponents(string: "obsidian://open")!
-            endereco.queryItems = [.init(name: "vault", value: URL(fileURLWithPath: cofre).lastPathComponent), .init(name: "file", value: titulo)]
-            if let url = endereco.url { NSWorkspace.shared.open(url) }
-        }
-    }
+    /// Abre uma nota do Brain pelo título.
+    func abrirNota(_ titulo: String) { brain.abrir(titulo: titulo) }
 
     /// O terminal de uma sessão do Auto ou de um lote, se ela ainda está aberta.
     func verTerminal(_ id: String) {

@@ -76,6 +76,7 @@ struct Raiz: View {
             case .conectores: ConectoresTela(estado: estado)
             case .agentes: AgentesTela(estado: estado)
             case .estudo: EstudoTela(estado: estado)
+            case .brain: BrainTela(estado: estado)
             default: TelaPorVir(estado: estado, tela: estado.tela)
             }
         }
