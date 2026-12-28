@@ -76,7 +76,8 @@ export S1 S2 S3
 S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
 [[ "${METIS_BANCADA_WORKTREES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" worktrees "$TMP/projetos/loja" "$TMP/preferencias" || echo "aviso: worktrees não entraram"
 sleep 1.5
-ARGS=("$@"); [[ " $* " == *" --tela "* ]] || ARGS=(--tela terminal --sessao "$S1" "$@")
+ARGS=("$@"); for i in "${!ARGS[@]}"; do case "${ARGS[$i]}" in @S1) ARGS[$i]=$S1;; @S2) ARGS[$i]=$S2;; @S3) ARGS[$i]=$S3;; esac; done  # as sessões semeadas, pelo nome
+[[ " $* " == *" --tela "* ]] || ARGS=(--tela terminal --sessao "$S1" "$@")
 if [[ "${METIS_BANCADA_KANBAN:-}" == 1 ]]; then python3 "$AQUI/scripts/isolado/semear.py" eventos "$TMP/kanban.jsonl" && ARGS+=(--eventos "$TMP/kanban.jsonl"); fi
 [[ -n "${METIS_BANCADA_ANTES:-}" ]] && (eval "$METIS_BANCADA_ANTES") &
 SAIU=0

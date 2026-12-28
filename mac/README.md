@@ -48,6 +48,14 @@ A paleta (`Paleta.swift`) é uma só para o app: o ⌘K vazio mostra as abas, o 
 - **Sino** (`Sino.swift`, `MetisNucleo/AvisosDoSino.swift`): guarda os 50 últimos avisos. O toque, a notificação e o número no Dock só saem com Ajustes → Este app → Avisos do Mac.
 - **Letras e densidade** (`Fontes.swift`): ficam em cada Mac. Mudar sobe `Tema.variante`, e as telas se redesenham com a letra nova; altura de linha de lista usa `Aparencia.altura(_:)`.
 
+### Worktrees e projetos (etapa 7e)
+
+A coluna dos Terminais (`Terminais/ColunaDeWorktrees.swift`) cria, apaga, renomeia e fixa worktree, e guarda a cor e o apelido. A regra e as rotas moram em `MetisNucleo/Worktrees.swift`. **Novo workspace** (⌘N) parte de um branch novo, de um que já existe ou de um commit, mostra onde a pasta vai nascer e abre o agente com o pedido inicial. **Adicionar projeto** abre uma pasta, clona, cria do zero ou escolhe um repositório achado no Mac. **Apagar** conta antes os terminais abertos e as mudanças sem commit, e só passa por cima do que está escrito na folha: se o núcleo recusar por outro motivo, pede outro clique.
+
+Uma worktree fixada aparece duas vezes na coluna (no alto e no projeto). As duas linhas precisam de `id` diferente (`fixada:<caminho>`), senão a `LazyVStack` reaproveita a linha errada.
+
+Na conversa, a rolagem nasce de novo quando a primeira leitura chega (`.id(blocos.isEmpty)`): numa rolagem montada vazia, a lista preguiçosa pula para o fim e fica em branco até você rolar.
+
 ### Bancada isolada
 
 `mac/scripts/isolado.sh` sobe um núcleo próprio numa pasta temporária, com projetos de mentira e um `claude` falso (`scripts/isolado/claude`) que grava transcript de verdade, e abre o app nele. **É o jeito de conferir tela sem tocar no núcleo de uso.** Rode no máximo duas por vez.
@@ -57,7 +65,7 @@ mac/scripts/montar.sh debug
 mac/scripts/isolado.sh --foto /tmp/conversa.png --espera 7 --mandar "menu"
 ```
 
-`METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_AJUSTES=1` põe duas contas, 30 dias de uso, comandos, atalhos, um tema e skills. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado. `METIS_BANCADA_CONECTORES=1` liga quatro contas de mentira, com os segredos num arquivo da pasta temporária (`scripts/isolado/cofre_de_arquivo.py`) e nunca no Keychain do Mac.
+`METIS_BANCADA_WORKTREES=1` põe três worktrees no projeto `loja` (uma com mudança e terminais, uma fixada com apelido). `@S1`, `@S2` e `@S3` nos argumentos viram as sessões semeadas (`--sessao @S3` é a conversa vazia). `METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_AJUSTES=1` põe duas contas, 30 dias de uso, comandos, atalhos, um tema e skills. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado. `METIS_BANCADA_CONECTORES=1` liga quatro contas de mentira, com os segredos num arquivo da pasta temporária (`scripts/isolado/cofre_de_arquivo.py`) e nunca no Keychain do Mac.
 
 A bancada roda uma cópia do app com outro identificador (`build/bancada/`) e guarda as preferências na própria pasta (`METIS_PREFERENCIAS`): nada dela chega às preferências da MÊTIS nativa instalada. Com a tela do Mac bloqueada, a foto é recusada.
 
@@ -123,7 +131,8 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | Opção | Efeito |
 |---|---|
 | `--tela <tela>` | Abre direto nela: `inicio`, `projetos`, `kanban`, `agentes` (e as outras da barra), `ajustes` ou `ajustes:<seção>` (`ajustes:contas`, `ajustes:agentes`…; ver `SecaoAjustes`), `terminais` (na última worktree), `terminal` (com `--sessao`) e `projeto` (com `--projeto`) |
-| `--dialogo workspace\|projeto\|scripts\|apagar` | Com `--tela terminais`: a folha aberta, sobre a worktree da tela |
+| `--dialogo workspace[:branch\|:commit]\|projeto\|scripts\|apagar\|cores` | Com `--tela terminais`: a folha (ou o balão das cores) aberta, sobre a worktree da tela |
+| `--acao workspace:<nome>` / `--acao apagar-worktree` | Cria uma worktree com o Claude e um pedido, ou apaga a da tela. **Só na bancada isolada** (exige `METIS_PREFERENCIAS`) |
 | `--sessao <id>` / `--projeto <id>` | Com `--tela terminal` ou `--tela projeto`, qual sessão ou projeto mostrar nos Terminais. **Abrir uma sessão do núcleo em uso a tira da MÊTIS atual** (regra do dono): para conferir tela, use um núcleo isolado |
 | `--capa <arquivo.json>` | Mostra a tela da troca de versão com esse estado (o JSON do `aplicar.json`) |
 | `--acao reiniciar` / `--acao perfil:<id>` / `--acao desligar` | Depois de ligar, reinicia o núcleo, troca de perfil ou desliga tudo, sem confirmar. **Age no núcleo em que ligou** |
@@ -181,4 +190,4 @@ python3 prova/medir.py --nome swift -- "build/MÊTIS nativa.app/Contents/MacOS/M
 
 ## O que ainda não existe
 
-Criar, apagar, renomear e fixar worktree pela coluna dos Terminais (etapa 7e); Agentes, Estudo, Brain, Quadros e Automações (etapa 9). A lista completa está na tabela 9.1 do plano.
+Agentes, Estudo, Brain, Quadros e Automações (etapa 9). A lista completa está na tabela 9.1 do plano.

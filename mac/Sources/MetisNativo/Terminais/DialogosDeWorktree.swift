@@ -11,7 +11,7 @@ struct FolhaDeWorktree: View {
     var body: some View {
         Group {
             switch dialogo {
-            case .workspace(let projeto): NovoWorkspaceView(estado: estado, inicial: projeto)
+            case .workspace(let projeto, let origem): NovoWorkspaceView(estado: estado, inicial: projeto, origem: origem)
             case .projeto(let voltar): AdicionarProjeto(estado: estado, voltar: voltar)
             case .scripts(let projeto): ScriptsDoProjeto(estado: estado, projeto: projeto)
             case .apagar(let projeto, let w): ApagarWorktree(estado: estado, projeto: projeto, worktree: w)
@@ -78,6 +78,7 @@ private struct PilulaDeEscolha<Marca: View>: View {
 private struct NovoWorkspaceView: View {
     let estado: EstadoApp
     let inicial: String?
+    let origem: NovoWorkspace.Origem
     @Environment(\.tema) private var tema
     @Environment(\.dismiss) private var fechar
     @State private var novo = NovoWorkspace(abrir: Preferencias.casa.string(forKey: "workspace.abrir") ?? "claude")
@@ -129,6 +130,7 @@ private struct NovoWorkspaceView: View {
         .frame(width: 580, height: novo.origem == .nova ? 610 : 720)
         .task {
             novo.projeto = inicial.flatMap { id in estado.projetos.first { $0.id == id }?.id } ?? estado.projetos.first?.id ?? ""
+            novo.origem = origem
             noNome = true
             if let pasta = try? await estado.nucleo?.pastaDasWorktrees() { raiz = Formato.caminhoCurto(pasta) }
         }

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Os diálogos de projeto e worktree, abertos de qualquer tela (⌘N, a coluna dos Terminais, a paleta).
 enum DialogoDeWorktree: Identifiable, Equatable {
-    case workspace(projeto: String?)
+    case workspace(projeto: String?, origem: NovoWorkspace.Origem = .nova)
     /// `voltar`: veio do Novo workspace, e volta para ele com o projeto que entrou.
     case projeto(voltar: Bool)
     case scripts(Projeto)
@@ -28,7 +28,6 @@ struct ColunaDeWorktrees: View {
     /// O id da sessão ou o caminho da worktree com o nome em edição.
     @State private var renomeando: String?
     @State private var texto = ""
-    @State private var corDe: String?
 
     private var t: TerminaisEstado { estado.terminais }
     private var filtrando: Bool { !t.filtro.vazio || !t.filtroEstado.isEmpty }
@@ -147,11 +146,11 @@ struct ColunaDeWorktrees: View {
             let recolhido = t.recolhidos.contains(projeto.id) && !filtrando
             ComMouse { sobre in
                 HStack(spacing: 7) {
-                    Button { corDe = corDe == projeto.id ? nil : projeto.id } label: {
+                    Button { t.corDe = t.corDe == projeto.id ? nil : projeto.id } label: {
                         RoundedRectangle(cornerRadius: 3).fill(Tema.ns(Worktrees.cor(projeto.id, posicao: posicao, barra: estado.barra)).swiftUI).frame(width: 10, height: 10).padding(4).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).help("Cor do projeto").accessibilityLabel("Cor de \(projeto.name)")
-                    .popover(isPresented: Binding(get: { corDe == projeto.id }, set: { if !$0 { corDe = nil } }), arrowEdge: .bottom) { cores(projeto) }
+                    .popover(isPresented: Binding(get: { t.corDe == projeto.id }, set: { if !$0 { t.corDe = nil } }), arrowEdge: .bottom) { cores(projeto) }
                     Button { if recolhido { t.recolhidos.remove(projeto.id) } else { t.recolhidos.insert(projeto.id) } } label: {
                         HStack(spacing: 6) {
                             Text(projeto.name).font(.metis(12.5, .semibold)).foregroundStyle(tema.cor("tx")).lineLimit(1)
@@ -180,7 +179,7 @@ struct ColunaDeWorktrees: View {
     private func menuDoProjeto(_ projeto: Projeto, _ recolhido: Bool) -> some View {
         Button("Novo workspace neste projeto") { t.dialogo = .workspace(projeto: projeto.id) }
         Button("Scripts da worktree…") { t.dialogo = .scripts(projeto) }
-        Button("Cor do projeto…") { corDe = projeto.id }
+        Button("Cor do projeto…") { t.corDe = projeto.id }
         Divider()
         Button(recolhido ? "Abrir" : "Recolher") { if recolhido { t.recolhidos.remove(projeto.id) } else { t.recolhidos.insert(projeto.id) } }
         Button("Copiar o caminho") { copiar(projeto.path) }
@@ -193,13 +192,13 @@ struct ColunaDeWorktrees: View {
         HStack(spacing: 8) {
             ForEach(Worktrees.cores, id: \.self) { cor in
                 let ligada = estado.barra.cores[projeto.id] == cor
-                Button { t.colorir(projeto, cor); corDe = nil } label: {
+                Button { t.colorir(projeto, cor); t.corDe = nil } label: {
                     Circle().fill(Tema.ns(cor).swiftUI).frame(width: 18, height: 18)
                         .overlay { if ligada { Circle().stroke(tema.cor("tx"), lineWidth: 2).padding(-3) } }.padding(3).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityLabel("Cor \(cor)").accessibilityAddTraits(ligada ? .isSelected : [])
             }
-            BotaoDeSimbolo(simbolo: "xmark", ajuda: "Sem cor própria", tamanho: 22) { t.colorir(projeto, ""); corDe = nil }
+            BotaoDeSimbolo(simbolo: "xmark", ajuda: "Sem cor própria", tamanho: 22) { t.colorir(projeto, ""); t.corDe = nil }
         }
         .padding(12).background(tema.cor("bg"))
     }

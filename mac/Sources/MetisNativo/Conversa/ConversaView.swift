@@ -69,6 +69,9 @@ struct ConversaView: View {
             if m.ateOFim < 48 { if !conversa.noFim { conversa.noFim = true } } else if mexendo { if conversa.noFim { conversa.noFim = false } }
             if mexendo, m.topo < 160, conversa.janela.inicio > 0 { anteriores() }
         }
+        // A rolagem nasce de novo quando a conversa chega: numa que já estava montada vazia, a lista
+        // preguiçosa estima a altura, pula para o fim e deixa a tela em branco até você rolar.
+        .id(blocos.isEmpty)
         .overlay { if blocos.isEmpty { vazia } }
         .overlay(alignment: .bottom) {
             if !conversa.noFim {
