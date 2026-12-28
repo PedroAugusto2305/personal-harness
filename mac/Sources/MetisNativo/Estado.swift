@@ -101,6 +101,8 @@ final class EstadoApp {
     @ObservationIgnored private(set) var painel: PainelEstado!
     /// Etapa 7b: o Kanban (as tarefas, a coluna Auto, os lotes e o cartão aberto).
     @ObservationIgnored private(set) var kanban: KanbanEstado!
+    /// Etapa 9d: os quadros (o aberto, a câmera e a gravação).
+    @ObservationIgnored private(set) var quadros: QuadrosEstado!
     /// Etapa 9c: o Brain (a busca, as notas abertas, o editor e o grafo).
     @ObservationIgnored private(set) var brain: BrainEstado!
     /// Etapa 9b: o Estudo (o plano em foco, o mapa, as conversas com o agente de estudo e o Pomodoro).
@@ -201,6 +203,7 @@ final class EstadoApp {
         casa = CasaEstado(app: self)
         estudo = EstudoEstado(app: self)
         brain = BrainEstado(app: self)
+        quadros = QuadrosEstado(app: self)
         sino = SinoEstado(app: self)
         // No init o `didSet` da tela não roda: o pedido de aba ou de projeto vai direto aos Terminais.
         switch pedido.telaInicial {

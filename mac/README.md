@@ -76,6 +76,10 @@ Uma worktree fixada aparece duas vezes na coluna (no alto e no projeto). As duas
 
 A nota se edita com o mesmo `EditorDeArquivo` dos arquivos (`Documento(.nota)`), gravando pela rota do vault: confere o hash, salva sozinha, avisa se o Obsidian gravou por cima e guarda uma cópia do que não foi. `[[` completa com os títulos.
 
+### Quadros (etapa 9d)
+
+`Quadros/` abre os `.canvas` do Obsidian que moram na pasta de cada projeto. A regra (cartões, ligações, curvas, lugar livre, o que vira contexto) mora em `MetisNucleo/Quadros.swift`; um campo que a MÊTIS não conhece volta para o arquivo como estava. Os cartões são telas de verdade ampliadas pela `Camera` e as ligações são um `Canvas` por baixo. Grava 0,8 s depois da última mudança; se o Obsidian gravou antes, o quadro é relido em vez de passar por cima. Desfazer e refazer (⌘Z, ⇧⌘Z) valem para o quadro aberto.
+
 ### Bancada isolada
 
 `mac/scripts/isolado.sh` sobe um núcleo próprio numa pasta temporária, com projetos de mentira e um `claude` falso (`scripts/isolado/claude`) que grava transcript de verdade, e abre o app nele. **É o jeito de conferir tela sem tocar no núcleo de uso.** Rode no máximo duas por vez.
@@ -85,7 +89,7 @@ mac/scripts/montar.sh debug
 mac/scripts/isolado.sh --foto /tmp/conversa.png --espera 7 --mandar "menu"
 ```
 
-`METIS_BANCADA_NOTAS=1500` enche o vault para medir o grafo. `METIS_BANCADA_ESTUDO=1` semeia dois planos de estudo, conceitos com respostas, uma pergunta e uma proposta (os testes `Estudo` ao vivo pedem). `METIS_BANCADA_LONGA=14` repete a conversa de exemplo 14 vezes. `METIS_BANCADA_AGENTES=1` enche a Casa com nove agentes, poses e efeitos (com `METIS_BANCADA_SPRITES`); quem desenha no estúdio é o `codex` de mentira (`scripts/isolado/codex`), que não gasta o plano. `METIS_BANCADA_WORKTREES=1` põe três worktrees no projeto `loja` (uma com mudança e terminais, uma fixada com apelido). `@S1`, `@S2` e `@S3` nos argumentos viram as sessões semeadas (`--sessao @S3` é a conversa vazia). `METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_AJUSTES=1` põe duas contas, 30 dias de uso, comandos, atalhos, um tema e skills. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado. `METIS_BANCADA_CONECTORES=1` liga quatro contas de mentira, com os segredos num arquivo da pasta temporária (`scripts/isolado/cofre_de_arquivo.py`) e nunca no Keychain do Mac.
+`METIS_BANCADA_NOTAS=1500` enche o vault para medir o grafo. `METIS_BANCADA_QUADROS=1` semeia um quadro com um cartão de cada tipo (`Checkout`) e um vazio. `METIS_BANCADA_ESTUDO=1` semeia dois planos de estudo, conceitos com respostas, uma pergunta e uma proposta (os testes `Estudo` ao vivo pedem). `METIS_BANCADA_LONGA=14` repete a conversa de exemplo 14 vezes. `METIS_BANCADA_AGENTES=1` enche a Casa com nove agentes, poses e efeitos (com `METIS_BANCADA_SPRITES`); quem desenha no estúdio é o `codex` de mentira (`scripts/isolado/codex`), que não gasta o plano. `METIS_BANCADA_WORKTREES=1` põe três worktrees no projeto `loja` (uma com mudança e terminais, uma fixada com apelido). `@S1`, `@S2` e `@S3` nos argumentos viram as sessões semeadas (`--sessao @S3` é a conversa vazia). `METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_AJUSTES=1` põe duas contas, 30 dias de uso, comandos, atalhos, um tema e skills. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado. `METIS_BANCADA_CONECTORES=1` liga quatro contas de mentira, com os segredos num arquivo da pasta temporária (`scripts/isolado/cofre_de_arquivo.py`) e nunca no Keychain do Mac.
 
 A bancada roda uma cópia do app com outro identificador (`build/bancada/`) e guarda as preferências na própria pasta (`METIS_PREFERENCIAS`): nada dela chega às preferências da MÊTIS nativa instalada. Com a tela do Mac bloqueada, a foto é recusada.
 
@@ -153,6 +157,7 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `--tela <tela>` | Abre direto nela: `inicio`, `projetos`, `kanban`, `agentes` (e as outras da barra), `ajustes` ou `ajustes:<seção>` (`ajustes:contas`, `ajustes:agentes`…; ver `SecaoAjustes`), `terminais` (na última worktree), `terminal` (com `--sessao`) e `projeto` (com `--projeto`) |
 | `--doc <nota.md>`, `--modo editar\|conversa\|nomes`, `--buscar <texto>` | Com `--tela brain`: a nota aberta, o editor (com `--escrever`), a conversa ou a busca |
 | `--modo mapa\|planos\|cadernos\|arquivos`, `--doc <nota.md>`, `--mandar conversa\|foco` | Com `--tela estudo`: a aba, uma nota do vault aberta, uma conversa de estudo ou o Pomodoro correndo |
+| `--doc <nome>`, `--cartao <trecho>`, `--modo adicionar` | Com `--tela quadros`: o quadro aberto, o cartão escolhido no meio e o menu de adicionar |
 | `--agente <id>`, `--modo casa\|lista\|papel\|sprite\|novo` | Com `--tela agentes`: quem está escolhido e a vista. No estúdio, `--mandar <pedido>` desenha e `--mandar poses` pinta as poses |
 | `--dialogo workspace[:branch\|:commit]\|projeto\|scripts\|apagar\|cores` | Com `--tela terminais`: a folha (ou o balão das cores) aberta, sobre a worktree da tela |
 | `--acao workspace:<nome>` / `--acao apagar-worktree` | Cria uma worktree com o Claude e um pedido, ou apaga a da tela. **Só na bancada isolada** (exige `METIS_PREFERENCIAS`) |
@@ -213,4 +218,4 @@ python3 prova/medir.py --nome swift -- "build/MÊTIS nativa.app/Contents/MacOS/M
 
 ## O que ainda não existe
 
-Quadros e Automações (etapa 9). A lista completa está na tabela 9.1 do plano.
+Automações (etapa 9e). A lista completa está na tabela 9.1 do plano.

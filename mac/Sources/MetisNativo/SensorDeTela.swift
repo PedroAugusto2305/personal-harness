@@ -24,6 +24,8 @@ struct SensorDeTela: NSViewRepresentable {
     var cursor: NSCursor = .arrow
     /// Onde o sensor deixa o clique passar para o que está embaixo (um cartão com campos, por exemplo).
     var ignora: (CGPoint) -> Bool = { _ in false }
+    /// Com cartões por cima do sensor: a rolagem e a pinça valem também sobre eles, menos no que rola por dentro.
+    var sobreCartoes = false
 
     func makeNSView(context: Context) -> Vista { Vista() }
     func updateNSView(_ v: Vista, context: Context) {
@@ -34,6 +36,36 @@ struct SensorDeTela: NSViewRepresentable {
         var sensor: SensorDeTela?
         private var inicio: CGPoint?
         private var arrastou = false
+        private var vigia: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let vigia { NSEvent.removeMonitor(vigia) }
+            vigia = nil
+            guard window != nil, sensor?.sobreCartoes == true else { return }
+            vigia = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .magnify]) { [weak self] e in
+                let fica = MainActor.assumeIsolated { self?.tomar(e) ?? true }
+                return fica ? e : nil
+            }
+        }
+
+        /// Devolve verdadeiro quando o evento segue para quem está embaixo do cursor.
+        private func tomar(_ e: NSEvent) -> Bool {
+            guard let janela = window, e.window === janela, visibleRect.contains(ponto(e)), let raiz = janela.contentView, let alvo = raiz.hitTest(raiz.superview?.convert(e.locationInWindow, from: nil) ?? e.locationInWindow), alvo !== self else { return true }
+            // Um painel solto por cima da tela (menu, folha) não é cartão.
+            if e.type == .scrollWheel, !e.modifierFlags.contains(.command) {
+                var v: NSView? = alvo
+                while let atual = v {
+                    if let r = atual as? NSScrollView, let d = r.documentView, d.frame.height > r.contentView.bounds.height + 1 {
+                        let y = r.contentView.bounds.origin.y, fim = d.frame.height - r.contentView.bounds.height
+                        if e.scrollingDeltaY > 0 ? y > 0.5 : y < fim - 0.5 { return true }
+                    }
+                    v = atual.superview
+                }
+            }
+            if e.type == .magnify { magnify(with: e) } else { scrollWheel(with: e) }
+            return false
+        }
 
         override var isFlipped: Bool { true }
         override var acceptsFirstResponder: Bool { true }
