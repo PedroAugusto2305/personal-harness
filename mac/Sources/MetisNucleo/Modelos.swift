@@ -95,6 +95,13 @@ public struct NovaSessao: Codable, Sendable {
     public var permissao: String?
     /// Etapa 7e: o pedido que já entra no agente (o núcleo aceita até 8.000 caracteres).
     public var prompt: String?
+    /// Etapa 9a: um agente ainda não salvo ("Testar sem salvar").
+    public var draft: Rascunho?
+
+    public struct Rascunho: Codable, Sendable {
+        public var name: String, cli: String, model: String, folder: String, prompt: String, args: String, env: String
+        public init(_ r: RascunhoDeAgente) { (name, cli, model, folder, prompt, args, env) = (r.name, r.cli, r.model, r.folder, r.prompt, r.args, r.env) }
+    }
 
     public init(kind: String, cwd: String?, cols: Int = 120, rows: Int = 32, title: String? = nil,
                 tag: String? = nil, account: String? = nil, resume: String? = nil,

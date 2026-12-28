@@ -74,6 +74,7 @@ struct Raiz: View {
             case .projetos: ProjetosTela(estado: estado)
             case .artefatos: ArtefatosTela(estado: estado)
             case .conectores: ConectoresTela(estado: estado)
+            case .agentes: AgentesTela(estado: estado)
             default: TelaPorVir(estado: estado, tela: estado.tela)
             }
         }

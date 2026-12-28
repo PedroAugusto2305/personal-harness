@@ -42,6 +42,8 @@ cp "$AQUI/../app/src-tauri/src/browser.js" "$APP/Contents/Resources/navegador.js
 cp "$AQUI/Recursos/mermaid.min.js" "$APP/Contents/Resources/mermaid.min.js"
 # Etapa 7d: as marcas dos Conectores (simple-icons, CC0), geradas por scripts/marcas.mjs.
 cp "$AQUI/Recursos/marcas.json" "$APP/Contents/Resources/marcas.json"
+# Etapa 9a: o Templo de Métis, de dia e de noite (os mesmos desenhos da tela React).
+cp "$AQUI/../app/src/assets/templo-dia.jpg" "$AQUI/../app/src/assets/templo-noite.jpg" "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

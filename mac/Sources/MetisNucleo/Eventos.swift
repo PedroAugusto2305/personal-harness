@@ -34,6 +34,8 @@ public enum Evento: Sendable, Equatable {
     case conectores([ContaDeConector])
     /// Etapa 7a: uma linha nova da atividade dos agentes (`activity.event`).
     case atividade(EventoDeAgente)
+    /// Etapa 9a: um desenho do estúdio andou (`sprite.job`).
+    case sprite(TrabalhoDeSprite)
     /// Etapa 7a: algo mudou no núcleo e quem mostra relê (o tique do `useHarness`).
     case mudou(Assunto)
     /// Etapa 7b: a fila da coluna Auto e os lotes do Kanban, inteiros a cada mudança.
@@ -144,6 +146,9 @@ public enum Evento: Sendable, Equatable {
             struct E: Decodable { var item: EventoDeAgente }
             return ler(E.self).map { .atividade($0.item) }
         case "brain.changed", "kanban.tarefa": return .mudou(.brain)
+        case "sprite.job":
+            struct E: Decodable { var job: TrabalhoDeSprite }
+            return ler(E.self).map { .sprite($0.job) }
         case "routines", "routine.run", "study": return .mudou(.rotinas)
         case "suggestions": return .mudou(.precedentes)
         case "artefatos": return .mudou(.artefatos)

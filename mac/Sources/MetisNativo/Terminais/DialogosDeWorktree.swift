@@ -49,7 +49,7 @@ private struct Campo<Conteudo: View>: View {
 }
 
 /// Uma escolha entre várias, em pílula.
-private struct PilulaDeEscolha<Marca: View>: View {
+struct PilulaDeEscolha<Marca: View>: View {
     let rotulo: String
     let ligada: Bool
     var dica = ""

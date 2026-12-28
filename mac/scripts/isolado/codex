@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""O `codex` de mentira da bancada (etapa 9a): só o `codex exec` do estúdio da sprite, sem rede e sem gastar o
+plano. Devolve, onde o gerador guardaria, a sprite de um agente sobre o fundo magenta que o núcleo pede (ou a
+folha 3 × 2 das poses). O resto vai para o `codex` de verdade, se houver, com o HOME isolado da bancada."""
+import os
+import shutil
+import sys
+import time
+import uuid
+from pathlib import Path
+
+args = sys.argv[1:]
+aqui = Path(sys.argv[0]).resolve().parent
+if args[:1] != ["exec"] or "-o" not in args:
+    caminho = os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if Path(p).resolve() != aqui)
+    real = shutil.which("codex", path=caminho)
+    sys.exit("codex de mentira: só o estúdio da sprite") if not real else os.execv(real, [real, *args])
+
+from PIL import Image  # noqa: E402  (o Python do núcleo tem o Pillow)
+
+pasta, resposta, pedido = Path(args[args.index("-C") + 1]), Path(args[args.index("-o") + 1]), args[-1]
+time.sleep(float(os.environ.get("METIS_BANCADA_DESENHO", "2")))
+if "falha" in pedido:
+    resposta.write_text("O gerador recusou o pedido.", encoding="utf-8")
+    sys.exit(0)
+sprites = Path(os.environ.get("METIS_BANCADA_SPRITES", "/nao/existe")).expanduser()
+anexos = [args[i + 1] for i, a in enumerate(args) if a == "-i"]
+
+
+def figura(caminho: Path, lado: int) -> Image.Image:
+    return Image.open(caminho).convert("RGBA").resize((lado, lado), Image.LANCZOS)
+
+
+if (pasta / "sprite-atual.png").exists() and "poses" in pedido.lower():
+    dono = next((p.stem for p in sprites.glob("*.png") if "-pose-" not in p.stem and p.read_bytes() == (pasta / "sprite-atual.png").read_bytes()), "")
+    folha = Image.new("RGBA", (1536, 1024), (255, 0, 255, 255))
+    for i, estado in enumerate(["idle", "working", "waiting", "sleeping", "done", "error"]):
+        pose = sprites / f"{dono}-pose-{estado}.png"
+        f = figura(pose if pose.exists() else pasta / "sprite-atual.png", 440)
+        folha.alpha_composite(f, (36 + (i % 3) * 512, 36 + (i // 3) * 512))
+    imagem = folha
+else:
+    outras = sorted(p for p in sprites.glob("*.png") if "-pose-" not in p.stem)
+    escolhida = outras[len(pedido) % len(outras)] if outras else Path(anexos[0])
+    imagem = Image.new("RGBA", (1024, 1024), (255, 0, 255, 255))
+    imagem.alpha_composite(figura(escolhida, 900), (62, 80))
+saida = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "generated_images" / uuid.uuid4().hex
+saida.mkdir(parents=True, exist_ok=True)
+imagem.convert("RGB").save(saida / "ig_0.png")
+resposta.write_text("Mantive o personagem e troquei só o que você pediu.", encoding="utf-8")

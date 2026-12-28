@@ -157,7 +157,7 @@ private struct Ator: View {
 
     var body: some View {
         Button {
-            if let s = mesa.sessao, s.viva { estado.tela = .terminal(s.id) } else { estado.tela = .agentes }
+            if let s = mesa.sessao, s.viva { estado.tela = .terminal(s.id) } else { estado.casa.ver(mesa.agente) }
         } label: {
             VStack(spacing: 6) {
                 Text(mesa.balao).font(.metis(11)).foregroundStyle(tema.cor(mesa.estado == "waiting" ? "onacc" : "tx")).lineLimit(2).multilineTextAlignment(.center)
@@ -180,24 +180,6 @@ private struct Ator: View {
 }
 
 func corDaPose(_ estado: String) -> String { ["waiting": "wait", "working": "run", "done": "ok", "error": "err"][estado] ?? "fnt" }
-
-/// O agente de corpo inteiro na pose do estado (v1.12.0). Os efeitos vivos em volta chegam com a tela de
-/// Agentes (etapa 9). Sem sprite, o busto.
-struct SpriteDoAgente: View {
-    let agente: Agente
-    let estado: EstadoApp
-    let pose: String
-    let tamanho: CGFloat
-
-    var body: some View {
-        if let url = estado.nucleo?.sprite(agente: agente, estado: pose) {
-            AsyncImage(url: url) { $0.resizable().interpolation(.high).scaledToFit() } placeholder: { Color.clear }
-                .frame(width: tamanho, height: tamanho, alignment: .bottom)
-        } else {
-            Busto(agente: agente, estado: estado, tamanho: tamanho * 0.72).frame(width: tamanho, height: tamanho, alignment: .bottom)
-        }
-    }
-}
 
 struct BotaoDeEnviar: View {
     let ligado: Bool

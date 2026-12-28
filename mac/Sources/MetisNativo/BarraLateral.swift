@@ -314,41 +314,6 @@ struct PontoDeEstado: View {
     }
 }
 
-/// O busto do agente: a sprite pintada que o núcleo guarda; sem ela, as iniciais na cor dele.
-struct Busto: View {
-    @Environment(\.tema) private var tema
-    let agente: Agente
-    let estado: EstadoApp
-    var tamanho: CGFloat = 34
-    var apagado = false
-
-    var body: some View {
-        let cor = agente.color.flatMap { Tema.rgb($0) != nil ? Tema.ns($0).swiftUI : nil } ?? tema.cor("acc")
-        ZStack {
-            RoundedRectangle(cornerRadius: tamanho * 0.3).fill(cor.opacity(0.22))
-            if let url = estado.nucleo?.sprite(agente: agente) {
-                AsyncImage(url: url) { fase in
-                    if let imagem = fase.image {
-                        imagem.resizable().interpolation(.none).scaledToFill()
-                    } else {
-                        iniciais(cor)
-                    }
-                }
-            } else {
-                iniciais(cor)
-            }
-        }
-        .frame(width: tamanho, height: tamanho)
-        .clipShape(RoundedRectangle(cornerRadius: tamanho * 0.3))
-        .overlay { RoundedRectangle(cornerRadius: tamanho * 0.3).stroke(tema.cor("bar"), lineWidth: apagado ? 2 : 0) }
-        .opacity(apagado ? 0.55 : 1)
-    }
-
-    private func iniciais(_ cor: Color) -> some View {
-        Text(String(agente.name.prefix(1)).uppercased()).font(.metisTitulo(tamanho * 0.45, .bold)).foregroundStyle(cor)
-    }
-}
-
 /// Uso dos planos na janela de 5 horas, da conta em uso de cada CLI (o `UsageCard` da tela React).
 struct CartaoDeUso: View {
     @Environment(\.tema) private var tema
