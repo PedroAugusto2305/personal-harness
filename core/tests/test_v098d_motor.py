@@ -170,7 +170,7 @@ def test_brain_note_event_after_the_first_index(core, settings):
 
 def fake_agent_session(manager, session_id: str, kind: str = "claude") -> SimpleNamespace:
     session = SimpleNamespace(
-        id=session_id, kind=kind, title="Claude 1", cwd="/tmp/projeto", status="working", atencao=None, status_desde=time.time(),
+        id=session_id, kind=kind, title="Claude 1", cwd="/tmp/projeto", status="working", atencao=None, pergunta_abertura=False, status_desde=time.time(),
         exit_code=None, statusline=None, created_at=time.time(), account=None, tag=None, hibernando=False, agent=None,
     )  # fmt: skip
     manager.sessions[session_id] = session
@@ -288,7 +288,7 @@ def agent_spy(core, monkeypatch):
         session_id = f"ag{len(created) + 1}"
         created.append({"id": session_id, "kind": kind, "cwd": cwd, "title": title, "tag": tag, "agent": agent, "prompt": prompt, "extra": extra_args})
         session = SimpleNamespace(
-            id=session_id, title=title or "Agente", pty=SimpleNamespace(write=lambda _b: None), statusline=None, kind=kind, cwd=cwd or "/tmp",
+            id=session_id, title=title or "Agente", pty=SimpleNamespace(write=lambda _b: None), statusline=None, pergunta_abertura=False, kind=kind, cwd=cwd or "/tmp",
             status="working", atencao=None, status_desde=time.time(), exit_code=None, created_at=time.time(), account=None, tag=tag,
             hibernando=False, agent=None,
         )  # fmt: skip
