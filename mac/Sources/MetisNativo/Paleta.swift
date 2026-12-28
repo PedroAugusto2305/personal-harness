@@ -18,6 +18,8 @@ struct ItemDaPaleta: Identifiable {
     var soNaBusca = false
     /// Texto que também acha o item, sem aparecer (os rótulos da tarefa).
     var chaves: String = ""
+    /// A dica só diz onde vai abrir: buscar pelo nome da worktree não traz todo agente que abriria nela.
+    var dicaDeLugar = false
     var acao: () -> Void
 }
 
@@ -54,17 +56,20 @@ struct Paleta: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(itens.enumerated()), id: \.element.id) { i, item in
-                            if i == 0 || itens[i - 1].grupo != item.grupo {
-                                Text(item.grupo).font(.metis(11.5, .medium)).foregroundStyle(tema.cor("fnt")).padding(.horizontal, 10).padding(.top, i == 0 ? 4 : 12).padding(.bottom, 4)
+                            // Título e linha juntos, com o id do item: soltos na lista preguiçosa, o título de um item que saiu ficava na tela.
+                            VStack(alignment: .leading, spacing: 0) {
+                                if i == 0 || itens[i - 1].grupo != item.grupo {
+                                    Text(item.grupo).font(.metis(11.5, .medium)).foregroundStyle(tema.cor("fnt")).padding(.horizontal, 10).padding(.top, i == 0 ? 4 : 12).padding(.bottom, 4)
+                                }
+                                linha(item, ligado: i == indice).onTapGesture { abrir(itens, i) }
                             }
-                            linha(item, ligado: i == indice).id(i).onTapGesture { abrir(itens, i) }
                         }
                         if itens.isEmpty { Text("Nada com “\(busca)”.").font(.metis(13)).foregroundStyle(tema.cor("mut")).padding(14) }
                     }
                     .padding(8)
                 }
                 .frame(height: altura(itens))
-                .onChange(of: indice) { _, novo in rolagem.scrollTo(novo) }
+                .onChange(of: indice) { _, novo in if itens.indices.contains(novo) { rolagem.scrollTo(itens[novo].id) } }
             }
             Rectangle().fill(tema.hair).frame(height: 1)
             HStack(spacing: 14) {
@@ -151,7 +156,7 @@ struct Paleta: View {
         let palavras = Kanban.dobrar(busca).split(separator: " ")
         guard !palavras.isEmpty else { return todos.filter { !$0.soNaBusca } }
         return Array(todos.lazy.filter { item in
-            let alvo = Kanban.dobrar("\(item.rotulo) \(item.dica) \(item.grupo) \(item.chaves)")
+            let alvo = Kanban.dobrar("\(item.rotulo) \(item.dicaDeLugar ? "" : item.dica) \(item.grupo) \(item.chaves)")
             return palavras.allSatisfy { alvo.contains($0) }
         }.prefix(Self.teto))
     }
@@ -224,12 +229,12 @@ struct Paleta: View {
     private var itensDeAbrir: [ItemDaPaleta] {
         let aqui = t.rotuloDoLugar, grupo = "Abrir"
         let agentes = estado.agentes.map { a in
-            ItemDaPaleta(id: "agente-\(a.id)", grupo: grupo, rotulo: "Abrir \(a.name)", dica: aqui, agente: a) { estado.kanban.abrirAgente(a) }
+            ItemDaPaleta(id: "agente-\(a.id)", grupo: grupo, rotulo: "Abrir \(a.name)", dica: aqui, agente: a, dicaDeLugar: true) { estado.kanban.abrirAgente(a) }
         }
         return agentes + [
-            ItemDaPaleta(id: "novo-claude", grupo: grupo, rotulo: "Novo Claude", dica: aqui, tipo: "claude") { t.criar("claude") },
-            ItemDaPaleta(id: "novo-codex", grupo: grupo, rotulo: "Novo Codex", dica: aqui, tipo: "codex") { t.criar("codex") },
-            ItemDaPaleta(id: "novo-shell", grupo: grupo, rotulo: "Novo terminal", dica: aqui, tecla: tecla(de: "terminal.novo"), tipo: "shell") { t.criar("shell") },
+            ItemDaPaleta(id: "novo-claude", grupo: grupo, rotulo: "Novo Claude", dica: aqui, tipo: "claude", dicaDeLugar: true) { t.criar("claude") },
+            ItemDaPaleta(id: "novo-codex", grupo: grupo, rotulo: "Novo Codex", dica: aqui, tipo: "codex", dicaDeLugar: true) { t.criar("codex") },
+            ItemDaPaleta(id: "novo-shell", grupo: grupo, rotulo: "Novo terminal", dica: aqui, tecla: tecla(de: "terminal.novo"), tipo: "shell", dicaDeLugar: true) { t.criar("shell") },
             ItemDaPaleta(id: "workspace", grupo: grupo, rotulo: "Novo workspace…", dica: "uma worktree com o agente já aberto", tecla: tecla(de: "workspace.novo"), simbolo: "arrow.triangle.branch") { estado.fazer("workspace.novo") },
             ItemDaPaleta(id: "pomodoro", grupo: grupo, rotulo: estado.estudo.pomodoro.correndo ? "Parar o Pomodoro" : "Começar um Pomodoro de \(estado.estudo.pomodoro.foco) minutos", dica: estado.estudo.resumo?.foco ?? "", simbolo: "timer") {
                 if estado.estudo.pomodoro.correndo { estado.estudo.pararFoco() } else { estado.estudo.comecarFoco(); estado.tela = .estudo }
@@ -323,7 +328,7 @@ struct PainelDoHistorico: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if itens == nil { ProgressView().padding(20).frame(maxWidth: .infinity) }
                         ForEach(Array(lista.enumerated()), id: \.element.id) { i, item in
-                            linha(item, ligado: i == indice).id(i)
+                            linha(item, ligado: i == indice)
                                 .onTapGesture { indice = i; Task { await retomar(lista) } }
                         }
                         if itens != nil && lista.isEmpty {
@@ -332,7 +337,7 @@ struct PainelDoHistorico: View {
                     }
                 }
                 .frame(maxHeight: 420)
-                .onChange(of: indice) { _, novo in rolagem.scrollTo(novo) }
+                .onChange(of: indice) { _, novo in if lista.indices.contains(novo) { rolagem.scrollTo(lista[novo].id) } }
             }
             if let erro {
                 Text(erro).font(.metis(12)).foregroundStyle(tema.cor("err")).padding(12)

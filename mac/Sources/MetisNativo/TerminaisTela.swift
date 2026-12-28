@@ -396,13 +396,17 @@ struct Painel: View {
     private func cabecalho(_ s: Sessao) -> some View {
         let lugar = t.lugarDe(s.cwd)
         return HStack(spacing: 8) {
-            IconeDoTipo(tipo: s.kind)
+            if let agente = estado.agentes.first(where: { $0.id == s.agent }) { Busto(agente: agente, estado: estado, tamanho: 20) } else { IconeDoTipo(tipo: s.kind) }
             Text(s.title).font(.metis(12.5, .medium)).foregroundStyle(tema.cor("tx")).lineLimit(1)
             Text(lugar.map { "\($0.projeto.name) · \(estado.barra.nomes[$0.worktree.path] ?? $0.worktree.rotulo)" } ?? Formato.caminhoCurto(s.cwd))
                 .font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .background(tema.cor("bg"), in: Capsule())
                 .help(s.cwd)
+            ForEach((s.ports ?? []).prefix(3), id: \.self) { porta in
+                Button { if let u = URL(string: "http://localhost:\(porta)") { estado.abrirNaMetis(u) } } label: { Text(verbatim: ":\(porta)").font(.metisMono(10.5)).foregroundStyle(tema.cor("acct")).fixedSize() }
+                    .buttonStyle(.plain).help("Abrir localhost:\(porta) no navegador da MÊTIS")
+            }
             Spacer(minLength: 6)
             if s.hibernando == true {
                 Text("hibernando").font(.metis(11)).foregroundStyle(tema.cor("fnt"))
