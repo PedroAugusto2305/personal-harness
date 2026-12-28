@@ -253,6 +253,15 @@ public struct Divisao: Equatable, Sendable, Codable {
         return (caixas, divisorias)
     }
 
+    /// O menor painel que ainda dá para ler e escrever, em pontos.
+    public static let minimo = (largura: 230.0, altura: 200.0)
+
+    /// Dá para dividir esta folha? As duas metades têm de ficar no mínimo; área desconhecida (zero) deixa passar.
+    public static func cabe(_ no: NoDePainel, folha: String, lado: Lado, largura: Double, altura: Double) -> Bool {
+        guard largura > 0, altura > 0, let c = medir(no).caixas[folha] else { return true }
+        return lado == .esquerda || lado == .direita ? c.w * largura / 2 >= minimo.largura : c.h * altura / 2 >= minimo.altura
+    }
+
     /// O painel vizinho na direção pedida (o que mais encosta no atual), para ⌘⌥ e as setas.
     public static func vizinho(_ no: NoDePainel, de folha: String, lado: Lado) -> String? {
         let caixas = medir(no).caixas

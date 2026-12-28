@@ -57,6 +57,7 @@ final class TerminaisEstado {
     var aparencia: AparenciaDoTerminal
 
     @ObservationIgnored private(set) var hospedes: [String: HospedeDoTerminal] = [:]
+    @ObservationIgnored private var areaDosPaineis: CGSize = .zero
     /// Etapa 6: a conversa e a barra de entrada de cada agente, guardadas enquanto a sessão existe.
     @ObservationIgnored private var conversas: [String: ConversaDaSessao] = [:]
     @ObservationIgnored private var barras: [String: BarraDoAgente] = [:]
@@ -342,7 +343,30 @@ final class TerminaisEstado {
     }
 
     /// Divide o painel em foco; o novo puxa a aba mais nova desta worktree que não está à vista.
+    /// O tamanho da área dos painéis na tela, para não dividir um painel que ficaria pequeno demais.
+    func medirArea(_ area: CGSize) { areaDosPaineis = area }
+
+    private func cabe(_ raiz: NoDePainel, _ folha: String, _ lado: Lado) -> Bool {
+        Divisao.cabe(raiz, folha: folha, lado: lado, largura: areaDosPaineis.width, altura: areaDosPaineis.height)
+    }
+
+    /// A sessão nova já nasce com as colunas do painel em foco, onde ela vai aparecer: nascendo com 120, o shell escreve o
+    /// primeiro prompt na largura errada e o repete quando o painel ajusta (um `%` solto e linhas dobradas).
+    func noTamanhoDaqui(_ nova: NovaSessao) -> NovaSessao {
+        guard areaDosPaineis.width > 0, let c = Divisao.medir(atual.raiz).caixas[atual.foco] else { return nova }
+        let folga = Divisao.folhas(atual.raiz).count > 1 ? 6.0 : 0
+        // As margens do terminal, o alto do painel e, no agente, a barra de entrada.
+        let area = CGSize(width: c.w * areaDosPaineis.width - folga - 14, height: c.h * areaDosPaineis.height - folga - 42 - (nova.kind == "shell" ? 0 : 102))
+        guard let (cols, rows) = hospedes.values.lazy.compactMap({ $0.caberia(em: area) }).first else { return nova }
+        var n = nova
+        (n.cols, n.rows) = (min(500, max(20, cols)), min(300, max(5, rows)))
+        return n
+    }
+
     func dividir(_ lado: Lado) {
+        guard cabe(atual.raiz, atual.foco, lado) else {
+            return app.avisarAqui("Este painel ficaria pequeno demais. Feche um painel ou divida um maior.")
+        }
         mudar(lugar) { d in
             let proxima = maisNova(em: lugar, exceto: Set(Divisao.abasVisiveis(d.raiz)))
             let (raiz, criada) = Divisao.dividir(d.raiz, folha: d.foco, lado: lado, aba: proxima)
@@ -382,6 +406,8 @@ final class TerminaisEstado {
             guard let lado else { return Divisao(raiz: Divisao.porAba(d.raiz, folha: folha, aba), foco: folha) }
             let base = propria.flatMap { Divisao.tirar(d.raiz, folha: $0) } ?? d.raiz
             guard Divisao.temFolha(base, folha) else { return d }
+            // Sem espaço para mais um painel, a aba entra no lugar da que estava.
+            guard cabe(base, folha, lado) else { return Divisao(raiz: Divisao.porAba(base, folha: folha, aba), foco: folha) }
             let (raiz, criada) = Divisao.dividir(base, folha: folha, lado: lado, aba: aba)
             return Divisao(raiz: raiz, foco: criada)
         }
@@ -409,7 +435,7 @@ final class TerminaisEstado {
         let pasta = pastaAqui
         Task {
             do {
-                let sessao = try await nucleo.criarSessao(NovaSessao(kind: tipo, cwd: pasta))
+                let sessao = try await nucleo.criarSessao(noTamanhoDaqui(NovaSessao(kind: tipo, cwd: pasta)))
                 app.sessoes[sessao.id] = sessao
                 selecionar(sessao.id, lugar: onde)
             } catch {
@@ -560,8 +586,8 @@ final class TerminaisEstado {
         guard let nucleo = app.nucleo else { return "O núcleo está fora do ar." }
         let titulo = item.titulo.count > 32 ? String(item.titulo.prefix(31)).trimmingCharacters(in: .whitespaces) + "…" : item.titulo
         do {
-            let sessao = try await nucleo.criarSessao(NovaSessao(kind: item.cli, cwd: item.cwd, title: titulo.isEmpty ? nil : titulo,
-                                                                 account: contaDe(item), resume: item.id))
+            let sessao = try await nucleo.criarSessao(noTamanhoDaqui(NovaSessao(kind: item.cli, cwd: item.cwd, title: titulo.isEmpty ? nil : titulo,
+                                                                                account: contaDe(item), resume: item.id)))
             app.sessoes[sessao.id] = sessao
             selecionar(sessao.id, lugar: lugarDe(sessao.cwd)?.worktree.path ?? "")
             return nil
@@ -688,6 +714,10 @@ final class TerminaisEstado {
                 return Divisao(raiz: Divisao.porAba(atual.raiz, folha: foco.id, d.id), foco: foco.id)
             }
             if let outro = Divisao.folhas(atual.raiz).first(where: { artefato($0.aba) }) { return Divisao(raiz: Divisao.porAba(atual.raiz, folha: outro.id, d.id), foco: atual.foco) }
+            guard cabe(atual.raiz, ancora ?? atual.foco, .direita) else {
+                // Sem espaço ao lado: aberto por você, entra no painel em foco; sozinho, fica só na barra de abas.
+                return quieto ? atual : Divisao(raiz: Divisao.porAba(atual.raiz, folha: atual.foco, d.id), foco: atual.foco)
+            }
             return Divisao(raiz: Divisao.dividir(atual.raiz, folha: ancora ?? atual.foco, lado: .direita, aba: d.id).raiz, foco: atual.foco)
         }
         if quieto { return }

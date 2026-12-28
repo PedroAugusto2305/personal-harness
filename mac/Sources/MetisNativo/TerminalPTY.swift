@@ -75,7 +75,12 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
         if ProcessInfo.processInfo.environment["METIS_METAL"] != "0" { try? vista.setUseMetal(true) }
         // Coberta por outra janela, a view não gasta desenho. Na foto da bancada a janela costuma nascer
         // coberta (o Mac em uso), e o terminal sairia em branco.
-        if CommandLine.arguments.contains("--foto") { vista.suspendsRenderingWhenNotVisible = false }
+        if CommandLine.arguments.contains("--foto") {
+            vista.suspendsRenderingWhenNotVisible = false
+            NotificationCenter.default.addObserver(forName: Foto.vaiTirar, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.desenharPendente() }
+            }
+        }
     }
 
     // MARK: - Ligação
@@ -178,6 +183,23 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
     /// A MÊTIS atual largou a sessão (evento `session.dono`): religa sem tomar.
     func outroAppLargou() {
         if case .noOutroApp = situacao { ligar(tomar: false) }
+    }
+
+    /// Quantas colunas e linhas cabem numa área, com a letra e a barra de rolagem deste terminal.
+    func caberia(em area: CGSize) -> (cols: Int, rows: Int)? {
+        guard let tamanho, tamanho.cols > 0, tamanho.rows > 0 else { return nil }
+        let justo = vista.getOptimalFrameSize(), escala = vista.window?.backingScaleFactor ?? 2
+        // A célula é um múltiplo do pixel; o que sobra na largura é a barra de rolagem.
+        let celula = floor(justo.width / CGFloat(tamanho.cols) * escala) / escala
+        guard celula > 0, justo.height > 0 else { return nil }
+        let barra = justo.width - celula * CGFloat(tamanho.cols)
+        return (Int((area.width - barra) / celula), Int(area.height / (justo.height / CGFloat(tamanho.rows))))
+    }
+
+    /// Só na foto da bancada: com a janela coberta o macOS não dispara o relógio de quadros, e a última linha ficaria
+    /// esperando.
+    private func desenharPendente() {
+        vista.drawMetalFrameNow()
     }
 
     // MARK: - Dados

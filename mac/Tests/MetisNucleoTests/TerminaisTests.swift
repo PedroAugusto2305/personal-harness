@@ -74,6 +74,24 @@ import Testing
         #expect(Divisao.vizinho(r2, de: d.foco, lado: .esquerda) == nil)
     }
 
+    @Test("não divide um painel que ficaria pequeno demais para usar")
+    func cabeMaisUmPainel() {
+        let d = Divisao.uma("a", id: "f0")
+        let cabe = { (r: NoDePainel, f: String, l: Lado, w: Double, h: Double) in Divisao.cabe(r, folha: f, lado: l, largura: w, altura: h) }
+        #expect(cabe(d.raiz, "f0", .direita, 460, 300))
+        #expect(!cabe(d.raiz, "f0", .direita, 459, 300))
+        #expect(!cabe(d.raiz, "f0", .baixo, 520, 399))
+        #expect(cabe(d.raiz, "f0", .cima, 100, 400))
+        // Metade da tela: só cabe mais um ao lado se a tela tiver o dobro.
+        let (raiz, criada) = Divisao.dividir(d.raiz, folha: "f0", lado: .direita, aba: "b")
+        #expect(!cabe(raiz, criada, .direita, 919, 800))
+        #expect(cabe(raiz, criada, .direita, 920, 800))
+        #expect(cabe(raiz, criada, .baixo, 1000, 800))
+        // Antes de a tela dizer o tamanho, e numa folha que não existe, não atrapalha.
+        #expect(cabe(d.raiz, "f0", .direita, 0, 0))
+        #expect(cabe(d.raiz, "nada", .direita, 100, 100))
+    }
+
     @Test func zonaDeSoltar() {
         #expect(Divisao.zonaDeSoltar(largura: 100, altura: 100, x: 5, y: 50) == .esquerda)
         #expect(Divisao.zonaDeSoltar(largura: 100, altura: 100, x: 50, y: 95) == .baixo)

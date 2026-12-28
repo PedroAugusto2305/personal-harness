@@ -194,6 +194,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
                     }
                 }
             }
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0.6, pedido.espera - 0.4)) { NotificationCenter.default.post(name: Foto.vaiTirar, object: nil) }
             DispatchQueue.main.asyncAfter(deadline: .now() + pedido.espera) {
                 Task { @MainActor in
                     Foto.tirar(para: URL(fileURLWithPath: foto), paginas: await Foto.paginas())
@@ -213,6 +214,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
 /// saiu do SDK no macOS 15, mas continua no sistema; é chamado pelo nome. Se faltar, cai no
 /// desenho das camadas da janela (que perde parte do SwiftUI).
 enum Foto {
+    /// Pouco antes de fotografar: quem desenha por conta própria termina o que está pendente.
+    static let vaiTirar = Notification.Name("metis.foto.vaiTirar")
     private typealias CriarImagem = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
 
     /// O retrato de cada página à vista: com a janela coberta o WebKit para de pintar e a captura traz só o fundo.
