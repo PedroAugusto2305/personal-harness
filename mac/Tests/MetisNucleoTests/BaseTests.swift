@@ -107,7 +107,7 @@ private func pastaTemporaria() -> URL {
         #expect(ler(#"{"type": "barra", "barra": {"fixados": [], "nomes": {}, "cores": {"p1": "3"}}}"#) == .barra(BarraLateral(cores: ["p1": "3"])))
         #expect(ler(#"{"type": "aplicar", "aplicar": {"estado": "aplicando", "passo": "trocando", "para": "v1.20.0"}}"#)
             == .aplicar(Aplicar(estado: "aplicando", passo: "trocando", para: "v1.20.0")))
-        #expect(ler(#"{"type": "automation.step", "rodando": 1}"#) == .outro("automation.step"))
+        #expect(ler(#"{"type": "de.amanha", "rodando": 1}"#) == .outro("de.amanha"))
         #expect(ler(#"{"sem": "tipo"}"#) == nil)
     }
 }

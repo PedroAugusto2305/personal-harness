@@ -34,15 +34,6 @@ enum Tela: Hashable {
         default: Tela.navegacao.first { $0.tela == self }?.rotulo ?? ""
         }
     }
-
-    /// Em que fase do plano (docs/MIGRACAO-SWIFT.md, seção 6) a tela chega ao app nativo.
-    var fase: String {
-        switch self {
-        case .terminais, .terminal, .projeto: "F2"
-        case .inicio, .projetos, .kanban, .artefatos, .conectores: "F3"
-        default: "F4"
-        }
-    }
 }
 
 enum Conexao: Equatable {
@@ -103,6 +94,8 @@ final class EstadoApp {
     @ObservationIgnored private(set) var kanban: KanbanEstado!
     /// Etapa 9d: os quadros (o aberto, a câmera e a gravação).
     @ObservationIgnored private(set) var quadros: QuadrosEstado!
+    /// Etapa 9e: as automações (a aberta, o rascunho e as execuções).
+    @ObservationIgnored private(set) var automacoes: AutomacoesEstado!
     /// Etapa 9c: o Brain (a busca, as notas abertas, o editor e o grafo).
     @ObservationIgnored private(set) var brain: BrainEstado!
     /// Etapa 9b: o Estudo (o plano em foco, o mapa, as conversas com o agente de estudo e o Pomodoro).
@@ -204,6 +197,7 @@ final class EstadoApp {
         estudo = EstudoEstado(app: self)
         brain = BrainEstado(app: self)
         quadros = QuadrosEstado(app: self)
+        automacoes = AutomacoesEstado(app: self)
         sino = SinoEstado(app: self)
         // No init o `didSet` da tela não roda: o pedido de aba ou de projeto vai direto aos Terminais.
         switch pedido.telaInicial {
@@ -370,7 +364,11 @@ final class EstadoApp {
                 sino.avisar(AvisoDoSino(.versao, titulo, texto), mac: TextoDoAviso(titulo: titulo, subtitulo: "Atualização da MÊTIS", texto: texto))
             }
         case .lancamento(let l): sino.lancamento(l, aoVivo: true)
-        case .automacaoComErro(let id, let erro): sino.avisarAutomacao(id, erro: erro)
+        case .execucao(_, let id, let como, let erro):
+            automacoes.chegou(evento)
+            if como == "erro" { sino.avisarAutomacao(id, erro: erro ?? "") }
+        case .passoDaExecucao, .automacaoPublicada: automacoes.chegou(evento)
+        case .automacaoQuebrada(let id, let erro): sino.avisarAutomacao(id, erro: erro)
         case .atalhos: Task { await lerAtalhos() }
         case .comandos: Task { await lerComandos() }
         case .aprovacaoDecidida(let id): aprovacoes.removeAll { $0.id == id }

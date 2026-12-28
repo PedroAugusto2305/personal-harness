@@ -53,7 +53,11 @@ public enum Evento: Sendable, Equatable {
     /// A versão nova sendo montada em segundo plano, e o fim de um lançamento.
     case preparo(InfoVersao.Preparo)
     case lancamento(Lancamento)
-    case automacaoComErro(id: String, erro: String)
+    /// Etapa 9e: uma execução começou ou acabou, um passo dela andou, uma versão entrou no ar, ou o YAML não abre.
+    case execucao(Int, automacao: String, estado: String, erro: String?)
+    case passoDaExecucao(Int)
+    case automacaoPublicada(String)
+    case automacaoQuebrada(String, erro: String)
     /// F2: um agente pede o navegador pela central (`browser.command`).
     case navegadorComando(ComandoNavegador)
     /// F2: o `metis web <endereço>` de um terminal (`open-web`).
@@ -178,8 +182,17 @@ public enum Evento: Sendable, Equatable {
             struct E: Decodable { var lancamento: Lancamento }
             return ler(E.self).map { .lancamento($0.lancamento) }
         case "automation.run":
-            struct E: Decodable { var automation: String; var status: String; var error: String? }
-            return ler(E.self).map { $0.status == "erro" ? .automacaoComErro(id: $0.automation, erro: $0.error ?? "") : .outro(tipo) }
+            struct E: Decodable { var run: Int; var automation: String; var status: String; var error: String? }
+            return ler(E.self).map { .execucao($0.run, automacao: $0.automation, estado: $0.status, erro: $0.error) }
+        case "automation.step":
+            struct E: Decodable { var run: Int }
+            return ler(E.self).map { .passoDaExecucao($0.run) }
+        case "automation.published":
+            struct E: Decodable { var automation: String }
+            return ler(E.self).map { .automacaoPublicada($0.automation) }
+        case "automation.error":
+            struct E: Decodable { var automation: String; var error: String? }
+            return ler(E.self).map { .automacaoQuebrada($0.automation, erro: $0.error ?? "") }
         case "browser.command":
             return ler(ComandoNavegador.self).map { .navegadorComando($0) }
         case "open-web":
