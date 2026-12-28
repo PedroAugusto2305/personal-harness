@@ -57,7 +57,8 @@ Só conta o que dá para medir ou apontar na tela:
 
 | O quê | Orca | MÊTIS nativa | Situação |
 |---|---|---|---|
-| Memória | cerca de 1,7 GB somados (1.4.321, uma amostra por `ps`) | a medir com 8 sessões | falta medir |
+| Memória | 1.122 MB em 8 processos (1.4.321, `ps`, 2026-12-28, com duas conversas abertas e em uso; em 23/12 foram cerca de 1,7 GB) | 334 MB: 238 do app e 96 do núcleo, em release, com 8 terminais à vista (4 conversas e 4 shells com 6.000 linhas cada) | medido; os Claudes da bancada são de mentira e o navegador estava fechado |
+| CPU parada | não medida | 0,45% do app e 0,7% do núcleo, na mesma cena | medido |
 | Motor | Electron | AppKit, SwiftUI e Metal | feito |
 | Terminal, divisão, worktrees, navegador para o agente | tem | tem | feito |
 | Conversa desenhada, com diff, plano e diagrama | tem | tem | feito nesta etapa |
@@ -78,6 +79,8 @@ Feita de dois jeitos: comparando as rotas do núcleo que cada app usa, e procura
 | **Token pessoal do ClickUp** | A coluna do ClickUp pede quando ele recusa o login (vai para o Keychain) |
 
 O ⌘K ganhou os arquivos da worktree, as notas do Brain, as conversas anteriores, o endereço digitado, as páginas visitadas, as portas abertas, a troca de conta e as ações com atalho.
+
+A medição com 8 painéis achou o que as fotos de uma tela só não mostravam: um painel menor que o conteúdo era desenhado por cima do vizinho, e o layout se refazia sem parar (8% de CPU parado). Agora cada painel se contém, o cabeçalho e a barra se recolhem conforme a largura, dividir respeita um mínimo de 230 x 200 pontos, e o terminal novo nasce com as colunas do painel.
 
 O teclado kitty, que na MÊTIS atual espera o xterm 6.1, já vem no SwiftTerm (lido no código dele, ainda sem prova com um programa que o use).
 
