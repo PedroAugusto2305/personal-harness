@@ -179,7 +179,7 @@ struct BarraDeAbas: View {
                 .padding(.leading, curta ? 10 : 0)
             }
             // A aba em uso fica sempre à vista, mesmo com a barra estreita.
-            .task(id: "\(t.focada ?? "")|\(daqui.count)|\(t.documentosDaqui.count)|\(outras.count)") {
+            .task(id: "\(t.focada ?? "")|\(daqui.count)|\(t.documentosDaqui.count)|\(outras.count)|\(visiveis.count)|\(Int(largura / 40))") {
                 guard let f = t.focada else { return }
                 try? await Task.sleep(for: .milliseconds(60))
                 withAnimation(.easeOut(duration: 0.15)) { rolagem.scrollTo(f) }
@@ -296,6 +296,7 @@ struct AreaDePaineis: View {
             }
             .coordinateSpace(.named("paineis"))
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { t.medirArea($0) }
         .padding(dividida ? 3 : 0)
         .background(tema.cor(dividida ? "bar" : "term"))
     }
@@ -358,6 +359,8 @@ struct Painel: View {
                 vazio
             }
         }
+        // O painel tem sempre o tamanho dele: o que não couber é cortado aqui, e não desenhado por cima do vizinho.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         .background(tema.cor("term"))
         .clipShape(RoundedRectangle(cornerRadius: dividida ? 8 : 0))
         .overlay {
@@ -393,33 +396,42 @@ struct Painel: View {
         .allowsHitTesting(false)
     }
 
-    private func cabecalho(_ s: Sessao) -> some View {
+    /// A worktree da sessão e as portas que ela abriu.
+    @ViewBuilder
+    private func ondeFica(_ s: Sessao, _ largura: CGFloat) -> some View {
         let lugar = t.lugarDe(s.cwd)
-        return HStack(spacing: 8) {
+        Text(lugar.map { "\($0.projeto.name) · \(estado.barra.nomes[$0.worktree.path] ?? $0.worktree.rotulo)" } ?? Formato.caminhoCurto(s.cwd))
+            .font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(tema.cor("bg"), in: Capsule())
+            .help(s.cwd)
+        ForEach((s.ports ?? []).prefix(largura >= 720 ? 3 : 1), id: \.self) { porta in
+            Button { if let u = URL(string: "http://localhost:\(porta)") { estado.abrirNaMetis(u) } } label: { Text(verbatim: ":\(porta)").font(.metisMono(10.5)).foregroundStyle(tema.cor("acct")).fixedSize() }
+                .buttonStyle(.plain).help("Abrir localhost:\(porta) no navegador da MÊTIS")
+        }
+    }
+
+    private func cabecalho(_ s: Sessao) -> some View {
+        // Num painel estreito sai primeiro o que se lê em outro lugar: a pasta, as portas, o estado por extenso e a busca (⌘F).
+        let largura = tamanho.width, situacao = EstadoSessao.token(s.status)
+        return HStack(spacing: largura < 420 ? 5 : 8) {
             if let agente = estado.agentes.first(where: { $0.id == s.agent }) { Busto(agente: agente, estado: estado, tamanho: 20) } else { IconeDoTipo(tipo: s.kind) }
-            Text(s.title).font(.metis(12.5, .medium)).foregroundStyle(tema.cor("tx")).lineLimit(1)
-            Text(lugar.map { "\($0.projeto.name) · \(estado.barra.nomes[$0.worktree.path] ?? $0.worktree.rotulo)" } ?? Formato.caminhoCurto(s.cwd))
-                .font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(tema.cor("bg"), in: Capsule())
-                .help(s.cwd)
-            ForEach((s.ports ?? []).prefix(3), id: \.self) { porta in
-                Button { if let u = URL(string: "http://localhost:\(porta)") { estado.abrirNaMetis(u) } } label: { Text(verbatim: ":\(porta)").font(.metisMono(10.5)).foregroundStyle(tema.cor("acct")).fixedSize() }
-                    .buttonStyle(.plain).help("Abrir localhost:\(porta) no navegador da MÊTIS")
-            }
-            Spacer(minLength: 6)
+            Text(s.title).font(.metis(12.5, .medium)).foregroundStyle(tema.cor("tx")).lineLimit(1).help(s.title)
+            if largura >= 620 { ondeFica(s, largura) }
+            Spacer(minLength: 4)
             if s.hibernando == true {
-                Text("hibernando").font(.metis(11)).foregroundStyle(tema.cor("fnt"))
+                Group { if largura >= 500 { Text("hibernando").font(.metis(11)).fixedSize() } else { Image(systemName: "moon.zzz").font(.system(size: 11)) } }.foregroundStyle(tema.cor("fnt"))
                     .help("Pausado por estar parado há muito tempo (Ajustes → Agentes e avisos). Acorda ao focar ou escrever.")
             } else {
                 HStack(spacing: 5) {
-                    Circle().fill(tema.cor(EstadoSessao.token(s.status))).frame(width: 6, height: 6)
-                    Text(EstadoSessao.rotulo(s.status)).font(.metis(11)).foregroundStyle(tema.cor(EstadoSessao.token(s.status)))
+                    Circle().fill(tema.cor(situacao)).frame(width: 6, height: 6)
+                    if largura >= 500 { Text(EstadoSessao.rotulo(s.status)).font(.metis(11)).foregroundStyle(tema.cor(situacao)).lineLimit(1).fixedSize() }
                 }
+                .help(EstadoSessao.rotulo(s.status)).accessibilityElement(children: .ignore).accessibilityLabel(EstadoSessao.rotulo(s.status))
             }
             if s.kind != "shell" { AlternaVista(conversa: t.mostraConversa(s.id)) { t.mostrar($0, em: s.id) } }
-            BotaoDePassar(estado: estado, sessao: s)
-            BotaoIcone(simbolo: "magnifyingglass", ajuda: t.mostraConversa(s.id) ? "Buscar na conversa\(teclas("buscar"))" : "Buscar no terminal\(teclas("buscar"))") { t.buscar(s.id) }
+            if largura >= 360 || t.passando == s.id { BotaoDePassar(estado: estado, sessao: s, curto: largura < 560) }
+            if largura >= 360 { BotaoIcone(simbolo: "magnifyingglass", ajuda: t.mostraConversa(s.id) ? "Buscar na conversa\(teclas("buscar"))" : "Buscar no terminal\(teclas("buscar"))") { t.buscar(s.id) } }
             Menu { MenuDaSessao(estado: estado, sessao: s) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 22)
             if dividida {
@@ -449,7 +461,7 @@ struct Painel: View {
                         .padding(.bottom, 12)
                     }
                 }
-            if agente, s.viva { BarraView(estado: estado, sessao: s, barra: barra, ver: { visto = $0 }, aoFocar: { t.focouTerminal(s.id) }).id(ObjectIdentifier(barra)) }
+            if agente, s.viva { BarraView(estado: estado, sessao: s, barra: barra, apertada: tamanho.width < 340, ver: { visto = $0 }, aoFocar: { t.focouTerminal(s.id) }).id(ObjectIdentifier(barra)) }
         }
         .overlay { if let visto { Visor(visto: visto) { self.visto = nil } } }
         .onChange(of: aba) { visto = nil }

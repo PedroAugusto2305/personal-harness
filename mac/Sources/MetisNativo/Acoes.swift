@@ -230,7 +230,7 @@ extension EstadoApp {
         }
         let pasta = t.pastaAqui, lugar = t.lugar
         pedir { nucleo in
-            let sessao = try await nucleo.criarSessao(NovaSessao(kind: "shell", cwd: pasta, title: c.nome))
+            let sessao = try await nucleo.criarSessao(t.noTamanhoDaqui(NovaSessao(kind: "shell", cwd: pasta, title: c.nome)))
             self.sessoes[sessao.id] = sessao
             t.selecionar(sessao.id, lugar: lugar)
             t.hospede(sessao.id).digitarQuandoPronto(c.texto + "\r")

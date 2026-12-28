@@ -346,10 +346,12 @@ final class TextoDaConversa: NSTextView, NSTextViewDelegate {
         super.viewWillDraw()
     }
 
-    /// O SwiftUI mede em várias larguras; a que vale na hora de desenhar é a da view.
+    /// O SwiftUI mede em várias larguras; a que vale na hora de desenhar é a da view, do jeito que foi medida: ela chega
+    /// arredondada ao pixel, e essa fração já fez um parágrafo quebrar em outro lugar (uma linha a mais ou cortada).
     private func acertarLargura() {
         guard !medindo, bounds.width > 1 else { return }
-        let largura = semQuebra ? CGFloat.greatestFiniteMagnitude : bounds.width
+        let medida = medidas.filter { abs($0.key - bounds.width) < 1 && abs($0.value.height - bounds.height) < 1 }.keys.min { abs($0 - bounds.width) < abs($1 - bounds.width) }
+        let largura = semQuebra ? CGFloat.greatestFiniteMagnitude : medida ?? bounds.width
         if textContainer?.size.width != largura { textContainer?.size = NSSize(width: largura, height: .greatestFiniteMagnitude) }
     }
 

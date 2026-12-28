@@ -7,6 +7,8 @@ import SwiftUI
 struct BotaoDePassar: View {
     let estado: EstadoApp
     let sessao: Sessao
+    /// Num painel estreito, o aviso do limite fica só na cor e na dica.
+    var curto = false
     @Environment(\.tema) private var tema
 
     private var t: TerminaisEstado { estado.terminais }
@@ -16,7 +18,7 @@ struct BotaoDePassar: View {
             let aviso = Passagem.aviso(sessao, uso: estado.uso, contas: estado.contas)
             Button { t.passando = t.passando == sessao.id ? nil : sessao.id } label: { rotulo(para, aviso) }
                 .buttonStyle(.plain)
-                .help("Passar para o \(Passagem.nome(para)): sessão nova na mesma pasta, com a conversa desta (que continua aberta)")
+                .help((aviso.map { "\($0). " } ?? "") + "Passar para o \(Passagem.nome(para)): sessão nova na mesma pasta, com a conversa desta (que continua aberta)")
                 .accessibilityLabel("Passar para o \(Passagem.nome(para))")
                 .popover(isPresented: Binding(get: { t.passando == sessao.id }, set: { if !$0, t.passando == sessao.id { t.passando = nil } }), arrowEdge: .bottom) {
                     FolhaDePassar(estado: estado, sessao: sessao, para: para).environment(\.tema, tema)
@@ -28,7 +30,7 @@ struct BotaoDePassar: View {
         HStack(spacing: 5) {
             Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(tema.cor(aviso == nil ? "mut" : "warn"))
             IconeDoTipo(tipo: para)
-            if let aviso { Text("\(aviso) · passar").font(.metis(11.5, .medium)).foregroundStyle(tema.cor("tx")).lineLimit(1).fixedSize() }
+            if let aviso, !curto { Text("\(aviso) · passar").font(.metis(11.5, .medium)).foregroundStyle(tema.cor("tx")).lineLimit(1).fixedSize() }
         }
         .padding(.horizontal, aviso == nil ? 4 : 8).frame(height: 22)
         .background(aviso == nil ? .clear : tema.cor("warn").opacity(0.16), in: Capsule())

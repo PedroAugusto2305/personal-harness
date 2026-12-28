@@ -7,6 +7,8 @@ struct BarraView: View {
     let estado: EstadoApp
     let sessao: Sessao
     let barra: BarraDoAgente
+    /// Num painel pequeno, as margens encolhem.
+    var apertada = false
     let ver: (Visto) -> Void
     let aoFocar: () -> Void
     @Environment(\.tema) private var tema
@@ -33,7 +35,7 @@ struct BarraView: View {
                 }
                 linha
             }
-            .padding(.horizontal, 14).padding(.top, 11).padding(.bottom, 9)
+            .padding(.horizontal, apertada ? 9 : 14).padding(.top, 11).padding(.bottom, 9)
             .background(tema.cor("side"), in: RoundedRectangle(cornerRadius: 17))
             .overlay { RoundedRectangle(cornerRadius: 17).stroke(tema.cor(arrastando ? "acc" : "line2"), lineWidth: arrastando ? 2 : 1) }
             .overlay(alignment: .topLeading) {
@@ -46,7 +48,7 @@ struct BarraView: View {
         }
         .frame(maxWidth: 860)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 12)
+        .padding(.horizontal, apertada ? 8 : 16).padding(.top, 6).padding(.bottom, apertada ? 8 : 12)
         .background(tema.cor("bg"))
         .dropDestination(for: URL.self) { urls, _ in
             let arquivos = urls.filter(\.isFileURL).map(\.path)
@@ -95,15 +97,16 @@ struct BarraView: View {
 
     // MARK: - A linha de baixo
 
-    /// Num painel estreito (terminais divididos, o Estudo) os botões ficam só com o símbolo.
+    /// Num painel estreito (terminais divididos, o Estudo) os botões ficam só com o símbolo; no menor deles, o modelo e a força também.
     private var linha: some View {
         ViewThatFits(in: .horizontal) {
             botoes(estreita: false)
             botoes(estreita: true)
+            botoes(estreita: true, minima: true)
         }
     }
 
-    private func botoes(estreita: Bool) -> some View {
+    private func botoes(estreita: Bool, minima: Bool = false) -> some View {
         HStack(spacing: estreita ? 0 : 4) {
             switch barra.ditado.fase {
             case .gravando:
@@ -116,8 +119,8 @@ struct BarraView: View {
             }
             Pilula(simbolo: "paperclip", rotulo: estreita ? "" : "Anexar", ajuda: "Anexar arquivos (ou colar um print com ⌘V, ou arrastar do Finder)") { barra.escolherArquivos() }
             Pilula(simbolo: "at", rotulo: estreita ? "" : "Nota", ajuda: "Citar uma nota do Brain (o mesmo que digitar @)") { barra.citarNota() }
-            escolhas
-            Spacer(minLength: 6)
+            escolhas(so: minima)
+            Spacer(minLength: minima ? 0 : 6)
             if !estreita {
                 BotaoIcone(simbolo: "keyboard", ajuda: "Atalhos da barra") { atalhos.toggle() }
                     .popover(isPresented: $atalhos, arrowEdge: .top) { AtalhosDaBarra(agente: sessao.kind == "codex" ? "Codex" : "Claude").environment(\.tema, tema) }
@@ -139,7 +142,7 @@ struct BarraView: View {
     }
 
     @ViewBuilder
-    private var escolhas: some View {
+    private func escolhas(so simbolo: Bool) -> some View {
         let (modelo, forca) = RegrasDaBarra.escolha(sessao, barra.modelos)
         let trava = barra.travaDoModelo
         Menu {
@@ -151,8 +154,8 @@ struct BarraView: View {
                     item(x.nome, ligado: sessao.modelo == x.id) { barra.escolherModelo(x.id) }
                 }
             }
-        } label: { rotulo("cpu", modelo.isEmpty ? "Modelo" : modelo) }
-            .modifier(MenuDePilula(ajuda: trava ?? "Modelo desta conversa (vale a partir da próxima resposta)", ligado: trava == nil))
+        } label: { rotulo("cpu", simbolo ? "" : modelo.isEmpty ? "Modelo" : modelo) }
+            .modifier(MenuDePilula(ajuda: trava ?? "Modelo desta conversa\(simbolo && !modelo.isEmpty ? ": \(modelo)" : "") (vale a partir da próxima resposta)", ligado: trava == nil))
         Menu {
             if let m = barra.modelos {
                 item("Padrão" + (m.padrao.esforco.map { " (\(RegrasDaBarra.nomeDaForca($0).lowercased()))" } ?? ""), ligado: sessao.esforco == nil) { barra.escolherForca(nil) }
@@ -162,8 +165,8 @@ struct BarraView: View {
                     item(RegrasDaBarra.nomeDaForca(f) + (dica.map { ": \($0)" } ?? ""), ligado: sessao.esforco == f) { barra.escolherForca(f) }
                 }
             }
-        } label: { rotulo("gauge.with.needle", forca.isEmpty ? "Força" : forca) }
-            .modifier(MenuDePilula(ajuda: trava ?? "Força do raciocínio desta conversa", ligado: trava == nil))
+        } label: { rotulo("gauge.with.needle", simbolo ? "" : forca.isEmpty ? "Força" : forca) }
+            .modifier(MenuDePilula(ajuda: trava ?? "Força do raciocínio desta conversa\(simbolo && !forca.isEmpty ? ": \(forca)" : "")", ligado: trava == nil))
     }
 
     private func item(_ titulo: String, ligado: Bool, _ acao: @escaping () -> Void) -> some View {
@@ -173,7 +176,7 @@ struct BarraView: View {
     private func rotulo(_ simbolo: String, _ texto: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: simbolo).font(.system(size: 11.5))
-            Text(texto).font(.metis(12, .medium)).lineLimit(1)
+            if !texto.isEmpty { Text(texto).font(.metis(12, .medium)).lineLimit(1) }
         }
     }
 }
