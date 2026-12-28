@@ -121,6 +121,7 @@ final class SinoEstado {
         case "automacao": app.tela = .automacoes
         case "kanban": app.tela = .kanban
         case "versao": app.tela = .ajustes(.sobre)
+        case "estudo": app.tela = .estudo
         default: break
         }
     }
@@ -246,6 +247,7 @@ extension AvisoDoSino.Tipo {
         case .aprovacao: "hand.raised"
         case .erro: "exclamationmark"
         case .versao: "arrow.up"
+        case .estudo: "timer"
         }
     }
 
@@ -254,7 +256,7 @@ extension AvisoDoSino.Tipo {
         case .terminou: "ok"
         case .espera, .aprovacao: "wait"
         case .erro: "err"
-        case .versao: "acct"
+        case .versao, .estudo: "acct"
         }
     }
 }

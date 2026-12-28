@@ -422,7 +422,7 @@ struct FichaDoAgente: View {
         let viva = mesa.sessao?.viva == true, estudo = casa.noEstudo(mesa)
         return HStack(spacing: 8) {
             Button(viva ? (mesa.estado == "waiting" ? "Responder agora" : "Ir para a conversa") : estudo ? "Conversar no Estudo" : "Abrir a conversa") {
-                if viva, let s = mesa.sessao { estado.tela = .terminal(s.id) } else { casa.chamar(mesa.agente) }
+                if viva, let s = mesa.sessao { casa.ir(s) } else { casa.chamar(mesa.agente) }
             }
             .buttonStyle(BotaoMetis(papel: .primario))
             Button("Editar") { casa.editar(mesa.agente) }.buttonStyle(BotaoMetis(papel: .normal))

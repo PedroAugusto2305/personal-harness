@@ -8,6 +8,8 @@ import SwiftUI
 final class ConversaDaSessao {
     private(set) var janela = JanelaDaConversa()
     private(set) var blocos: [BlocoDaConversa] = []
+    /// Quantos blocos do começo são montados só ao rolar até eles.
+    private(set) var corte = 0
     private(set) var ultimoPlano: String?
     /// O cartão de cada artefato, na primeira vez que ele aparece (id do bloco → artefatos).
     private(set) var artefatos: [String: [ArtefatoCitado]] = [:]
@@ -74,7 +76,9 @@ final class ConversaDaSessao {
         janela = nova
         if let e = enviada, nova.itens.contains(where: { $0.n >= e.depoisDe && ($0.tipo == "voce" || $0.tipo == "evento") }) { enviada = nil }
         guard itensMudaram else { return }
+        let ancora = blocos.indices.contains(corte) ? blocos[corte].id : nil
         blocos = BlocoDaConversa.agrupar(nova.itens)
+        corte = CorteDaConversa.novo(blocos.map(\.id), noFim: noFim, ancora: ancora)
         ultimoPlano = nova.itens.last { $0.tipo == "plano" }?.id
         acharArtefatos()
         if !busca.isEmpty { procurar() }

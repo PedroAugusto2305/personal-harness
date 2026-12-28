@@ -91,18 +91,20 @@ final class CasaEstado {
 
     func abrir(_ mesa: MesaDoAgente) {
         // A conversa de estudo encerrada não volta: o agente de estudo abre outra.
-        if let s = mesa.sessao, s.viva || mesa.agente.tipoDele == .trabalho { app.tela = .terminal(s.id); return }
-        chamar(mesa.agente)
+        if let s = mesa.sessao, s.viva || mesa.agente.tipoDele == .trabalho { ir(s) } else { chamar(mesa.agente) }
     }
+
+    /// A conversa de estudo aberta fica no Estudo; o resto, nos Terminais.
+    func ir(_ s: Sessao) { if s.tag == "estudo", s.viva { app.estudo.mostrar(s) } else { app.tela = .terminal(s.id) } }
 
     /// Uma sessão nova com o agente: o de estudo numa conversa de estudo; o de trabalho, na pasta dele ou
     /// na worktree escolhida.
     func chamar(_ a: Agente) {
-        app.pedir { [app] nucleo in
-            let sessao = a.tipoDele == .estudo ? try await nucleo.conversarNoEstudo(agente: a.id)
+        app.pedir { [self] nucleo in
+            let sessao = a.tipoDele == .estudo ? try await nucleo.estudar(.conversa, agente: a.id)
                 : try await nucleo.criarSessao(NovaSessao(kind: a.outraCLI ? "shell" : a.cli ?? "claude", cwd: a.folder?.nadaSeVazio == nil ? app.terminais.pastaAqui : nil, agent: a.id))
             app.sessoes[sessao.id] = sessao
-            app.tela = .terminal(sessao.id)
+            ir(sessao)
         }
     }
 

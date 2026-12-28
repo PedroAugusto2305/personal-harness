@@ -514,7 +514,4 @@ extension Nucleo {
     public func modeloDaSprite() -> URL? { endereco("/sprites/modelo") }
     public func imagem(doTrabalho id: String) -> URL? { endereco("/sprites/jobs/\(Nucleo.codificar(id))/image") }
     public func imagem(daPose estado: String, doTrabalho id: String) -> URL? { endereco("/sprites/jobs/\(Nucleo.codificar(id))/pose/\(estado)") }
-
-    /// A conversa de estudo com um agente (v1.5.0): abre com a etiqueta `estudo`.
-    public func conversarNoEstudo(agente: String) async throws -> Sessao { try await enviar("POST", "/estudo/sessao", json: ["tipo": "conversa", "agente": agente]) }
 }

@@ -54,8 +54,6 @@ A coluna dos Terminais (`Terminais/ColunaDeWorktrees.swift`) cria, apaga, renome
 
 Uma worktree fixada aparece duas vezes na coluna (no alto e no projeto). As duas linhas precisam de `id` diferente (`fixada:<caminho>`), senão a `LazyVStack` reaproveita a linha errada.
 
-Na conversa, a rolagem nasce de novo quando a primeira leitura chega (`.id(blocos.isEmpty)`): numa rolagem montada vazia, a lista preguiçosa pula para o fim e fica em branco até você rolar.
-
 ### A Casa dos agentes e o estúdio da sprite (etapa 9a)
 
 `Agentes/` tem o Templo de Métis (dia e noite, câmera, arrastar de posto), a lista, a ficha e o editor, com uma aba para o papel e outra para a sprite. A regra mora em `MetisNucleo/Agentes.swift` (postos, câmera, rascunho, rotas) e `LeituraDaSprite.swift` (contorno e partes acesas da pintura, raios, busto greco-romano).
@@ -63,6 +61,14 @@ Na conversa, a rolagem nasce de novo quando a primeira leitura chega (`.id(bloco
 **Quem anima é o Core Animation** (`SpriteViva.swift`): a respiração, a aura e o brilho são animações de camada, e o app acorda duas vezes por segundo só para sortear os próximos raios e faíscas das sprites à vista. Com nove agentes no Templo, o app fica em 1 a 2% de um núcleo. Animação do SwiftUI que não acaba (`phaseAnimator`, `repeatForever`) refaz o layout da janela a cada quadro: um pontinho pulsando custava 16%. Use `PontoVivo`, que já é de camada.
 
 `EstanteDeSprites` baixa cada imagem uma vez, no tamanho em que aparece (128, 320 ou 640 px), e guarda até 48 MB.
+
+### Estudo (etapa 9b)
+
+`Estudo/` tem o Hoje (cronograma, aula e o que você sabe), o mapa, os planos com a revisão da proposta, as notas com perguntas e o NotebookLM. A regra mora em `MetisNucleo/Estudo.swift` (inclusive o Pomodoro, que segue correndo em qualquer tela e aguenta o Mac dormir) e `Notas.swift`. `Brain/NotaView.swift` e `ArvoreDoVault` são da tela do Brain também.
+
+`ConversaComBarra` põe uma conversa fora dos Terminais sem tomar o terminal de quem o tem aberto: lê o transcript e escreve pelo núcleo.
+
+**O fim da conversa não é preguiçoso** (`CorteDaConversa`): os últimos 24 a 35 blocos são montados inteiros e só o que veio antes fica numa `LazyVStack`. Uma lista toda preguiçosa, presa ao fim, estimava as alturas e às vezes abria em branco.
 
 ### Bancada isolada
 
@@ -73,7 +79,7 @@ mac/scripts/montar.sh debug
 mac/scripts/isolado.sh --foto /tmp/conversa.png --espera 7 --mandar "menu"
 ```
 
-`METIS_BANCADA_AGENTES=1` enche a Casa com nove agentes, poses e efeitos (com `METIS_BANCADA_SPRITES`); quem desenha no estúdio é o `codex` de mentira (`scripts/isolado/codex`), que não gasta o plano. `METIS_BANCADA_WORKTREES=1` põe três worktrees no projeto `loja` (uma com mudança e terminais, uma fixada com apelido). `@S1`, `@S2` e `@S3` nos argumentos viram as sessões semeadas (`--sessao @S3` é a conversa vazia). `METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_AJUSTES=1` põe duas contas, 30 dias de uso, comandos, atalhos, um tema e skills. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado. `METIS_BANCADA_CONECTORES=1` liga quatro contas de mentira, com os segredos num arquivo da pasta temporária (`scripts/isolado/cofre_de_arquivo.py`) e nunca no Keychain do Mac.
+`METIS_BANCADA_ESTUDO=1` semeia dois planos de estudo, conceitos com respostas, uma pergunta e uma proposta (os testes `Estudo` ao vivo pedem). `METIS_BANCADA_LONGA=14` repete a conversa de exemplo 14 vezes. `METIS_BANCADA_AGENTES=1` enche a Casa com nove agentes, poses e efeitos (com `METIS_BANCADA_SPRITES`); quem desenha no estúdio é o `codex` de mentira (`scripts/isolado/codex`), que não gasta o plano. `METIS_BANCADA_WORKTREES=1` põe três worktrees no projeto `loja` (uma com mudança e terminais, uma fixada com apelido). `@S1`, `@S2` e `@S3` nos argumentos viram as sessões semeadas (`--sessao @S3` é a conversa vazia). `METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_AJUSTES=1` põe duas contas, 30 dias de uso, comandos, atalhos, um tema e skills. `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado. `METIS_BANCADA_CONECTORES=1` liga quatro contas de mentira, com os segredos num arquivo da pasta temporária (`scripts/isolado/cofre_de_arquivo.py`) e nunca no Keychain do Mac.
 
 A bancada roda uma cópia do app com outro identificador (`build/bancada/`) e guarda as preferências na própria pasta (`METIS_PREFERENCIAS`): nada dela chega às preferências da MÊTIS nativa instalada. Com a tela do Mac bloqueada, a foto é recusada.
 
@@ -139,6 +145,7 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | Opção | Efeito |
 |---|---|
 | `--tela <tela>` | Abre direto nela: `inicio`, `projetos`, `kanban`, `agentes` (e as outras da barra), `ajustes` ou `ajustes:<seção>` (`ajustes:contas`, `ajustes:agentes`…; ver `SecaoAjustes`), `terminais` (na última worktree), `terminal` (com `--sessao`) e `projeto` (com `--projeto`) |
+| `--modo mapa\|planos\|cadernos\|arquivos`, `--doc <nota.md>`, `--mandar conversa\|foco` | Com `--tela estudo`: a aba, uma nota do vault aberta, uma conversa de estudo ou o Pomodoro correndo |
 | `--agente <id>`, `--modo casa\|lista\|papel\|sprite\|novo` | Com `--tela agentes`: quem está escolhido e a vista. No estúdio, `--mandar <pedido>` desenha e `--mandar poses` pinta as poses |
 | `--dialogo workspace[:branch\|:commit]\|projeto\|scripts\|apagar\|cores` | Com `--tela terminais`: a folha (ou o balão das cores) aberta, sobre a worktree da tela |
 | `--acao workspace:<nome>` / `--acao apagar-worktree` | Cria uma worktree com o Claude e um pedido, ou apaga a da tela. **Só na bancada isolada** (exige `METIS_PREFERENCIAS`) |
@@ -199,4 +206,4 @@ python3 prova/medir.py --nome swift -- "build/MÊTIS nativa.app/Contents/MacOS/M
 
 ## O que ainda não existe
 
-Estudo, Brain, Quadros e Automações (etapa 9). A lista completa está na tabela 9.1 do plano.
+Brain, Quadros e Automações (etapa 9). A lista completa está na tabela 9.1 do plano.

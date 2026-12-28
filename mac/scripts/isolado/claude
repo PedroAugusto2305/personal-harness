@@ -121,7 +121,9 @@ def principal() -> None:
     sys.stdout.write("\x1b[?2004h")
     exemplo = AQUI / "conversa.jsonl"
     if "vazia" not in CWD and exemplo.exists():
-        ARQUIVO.write_text(exemplo.read_text(encoding="utf-8").replace("@CWD@", CWD), encoding="utf-8")
+        # METIS_BANCADA_LONGA=N repete a conversa de exemplo N vezes (a bancada guarda o N num arquivo).
+        vezes = int((AQUI / "longa").read_text()) if (AQUI / "longa").exists() else 1
+        ARQUIVO.write_text(exemplo.read_text(encoding="utf-8").replace("@CWD@", CWD) * vezes, encoding="utf-8")
     try:
         desenhar()
         linha_de_estado()

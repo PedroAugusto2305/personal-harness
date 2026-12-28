@@ -85,7 +85,7 @@ struct AgentesAoVivoTests {
         try await nucleo.fecharSessao(teste.id)
         r.tipo = "estudo"
         let a = try await nucleo.gravar(r)
-        let aula = try await nucleo.conversarNoEstudo(agente: a.id)
+        let aula = try await nucleo.estudar(.conversa, agente: a.id)
         #expect(aula.tag == "estudo" && aula.agent == a.id)
         try await nucleo.fecharSessao(aula.id)
         try await nucleo.apagarAgente(a.id)

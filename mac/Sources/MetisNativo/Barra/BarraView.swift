@@ -95,23 +95,33 @@ struct BarraView: View {
 
     // MARK: - A linha de baixo
 
+    /// Num painel estreito (terminais divididos, o Estudo) os botões ficam só com o símbolo.
     private var linha: some View {
-        HStack(spacing: 4) {
+        ViewThatFits(in: .horizontal) {
+            botoes(estreita: false)
+            botoes(estreita: true)
+        }
+    }
+
+    private func botoes(estreita: Bool) -> some View {
+        HStack(spacing: estreita ? 0 : 4) {
             switch barra.ditado.fase {
             case .gravando:
                 Pilula(simbolo: "stop.fill", rotulo: "Parar", ajuda: "Parar e transcrever\(teclas("ditar"))", cor: "err") { barra.pararDitado() }
                 BotaoIcone(simbolo: "xmark", ajuda: "Descartar (Esc)") { barra.ditado.descartar() }
-            case .parado: Pilula(simbolo: "mic", rotulo: "Ditar", ajuda: "Ditar\(teclas("ditar")): o áudio é transcrito no seu Mac") { barra.alternarDitado() }
+            case .parado: Pilula(simbolo: "mic", rotulo: estreita ? "" : "Ditar", ajuda: "Ditar\(teclas("ditar")): o áudio é transcrito no seu Mac") { barra.alternarDitado() }
             default:
                 HStack(spacing: 6) { ProgressView().controlSize(.mini); Text(barra.ditado.fase == .abrindo ? "Abrindo…" : "Transcrevendo…") }
                     .font(.metis(12)).foregroundStyle(tema.cor("mut")).padding(.horizontal, 9)
             }
-            Pilula(simbolo: "paperclip", rotulo: "Anexar", ajuda: "Anexar arquivos (ou colar um print com ⌘V, ou arrastar do Finder)") { barra.escolherArquivos() }
-            Pilula(simbolo: "at", rotulo: "Nota", ajuda: "Citar uma nota do Brain (o mesmo que digitar @)") { barra.citarNota() }
+            Pilula(simbolo: "paperclip", rotulo: estreita ? "" : "Anexar", ajuda: "Anexar arquivos (ou colar um print com ⌘V, ou arrastar do Finder)") { barra.escolherArquivos() }
+            Pilula(simbolo: "at", rotulo: estreita ? "" : "Nota", ajuda: "Citar uma nota do Brain (o mesmo que digitar @)") { barra.citarNota() }
             escolhas
             Spacer(minLength: 6)
-            BotaoIcone(simbolo: "keyboard", ajuda: "Atalhos da barra") { atalhos.toggle() }
-                .popover(isPresented: $atalhos, arrowEdge: .top) { AtalhosDaBarra(agente: sessao.kind == "codex" ? "Codex" : "Claude").environment(\.tema, tema) }
+            if !estreita {
+                BotaoIcone(simbolo: "keyboard", ajuda: "Atalhos da barra") { atalhos.toggle() }
+                    .popover(isPresented: $atalhos, arrowEdge: .top) { AtalhosDaBarra(agente: sessao.kind == "codex" ? "Codex" : "Claude").environment(\.tema, tema) }
+            }
             if sessao.status == "working", barra.vazia {
                 Button { estado.terminais.hospedes[sessao.id]?.digitar("\u{1b}") } label: { redondo("stop.fill", ligado: true, cor: "elev", tinta: "tx") }
                     .buttonStyle(.plain).help("Interromper o agente (Esc)")
@@ -194,14 +204,14 @@ struct Pilula: View {
         Button(action: acao) {
             HStack(spacing: 5) {
                 Image(systemName: simbolo).font(.system(size: 12))
-                Text(rotulo).font(.metis(12, .medium))
+                if !rotulo.isEmpty { Text(rotulo).font(.metis(12, .medium)) }
             }
             .foregroundStyle(tema.cor(sobre && cor == "mut" ? "tx" : cor))
             .padding(.horizontal, 9).frame(height: 28)
             .background(sobre ? tema.cor("elev") : .clear, in: Capsule())
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain).fixedSize().onHover { sobre = $0 }.help(ajuda)
+        .buttonStyle(.plain).fixedSize().onHover { sobre = $0 }.help(ajuda).accessibilityLabel(rotulo.isEmpty ? ajuda : rotulo)
     }
 }
 

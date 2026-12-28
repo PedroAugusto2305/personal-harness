@@ -93,6 +93,18 @@ public struct PaginaDaConversa: Codable, Sendable {
     public var itens: [ItemDaConversa]
 }
 
+/// Onde a conversa se divide na tela: o que veio antes é montado só quando rola para lá; o fim, inteiro.
+/// Uma lista toda preguiçosa estima as alturas, e presa ao fim ela pula para um lugar sem nada desenhado.
+public enum CorteDaConversa {
+    static let inteiros = 24, passo = 12
+
+    /// Lendo mais acima (`noFim` falso), o corte fica no mesmo bloco, para nada pular debaixo dos olhos.
+    public static func novo(_ ids: [String], noFim: Bool, ancora: String?) -> Int {
+        if !noFim, let ancora, let i = ids.firstIndex(of: ancora) { return i }
+        return max(0, (ids.count - inteiros) / passo * passo)
+    }
+}
+
 /// A janela da conversa que a tela tem na mão, e como cada resposta do núcleo entra nela.
 public struct JanelaDaConversa: Sendable, Equatable {
     public var fonte = ""

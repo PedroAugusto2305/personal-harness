@@ -25,33 +25,33 @@ struct ConversaView: View {
         let blocos = conversa.blocos
         let trabalhando = sessao.status == "working"
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 4) {
-                if conversa.janela.inicio > 0 {
-                    Button { anteriores() } label: {
-                        Text(conversa.lendoAnteriores ? "Carregando…" : "Carregar \(min(ConversaDaSessao.pagina, conversa.janela.inicio)) anteriores")
-                            .font(.metis(12, .medium)).foregroundStyle(tema.cor("mut")).frame(maxWidth: .infinity).padding(.vertical, 8)
-                    }
-                    .buttonStyle(.plain)
-                }
-                ForEach(blocos) { bloco in
-                    VStack(alignment: .leading, spacing: 6) {
-                        blocoView(bloco, aoVivo: trabalhando && bloco.id == blocos.last?.id)
-                        ForEach(conversa.artefatos[bloco.id] ?? []) { a in
-                            CartaoDeArtefato(artefato: a) { fora in if let u = URL(string: a.url) { acoes.abrirLink(u, fora) } }
+            VStack(alignment: .leading, spacing: 4) {
+                if conversa.janela.inicio > 0 || conversa.corte > 0 {
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        if conversa.janela.inicio > 0 {
+                            Button { anteriores() } label: {
+                                Text(conversa.lendoAnteriores ? "Carregando…" : "Carregar \(min(ConversaDaSessao.pagina, conversa.janela.inicio)) anteriores")
+                                    .font(.metis(12, .medium)).foregroundStyle(tema.cor("mut")).frame(maxWidth: .infinity).padding(.vertical, 8)
+                            }
+                            .buttonStyle(.plain)
                         }
+                        ForEach(blocos.prefix(conversa.corte)) { linha($0, aoVivo: false) }
                     }
-                    .id(bloco.id)
+                    .scrollTargetLayout()
                 }
-                if let e = conversa.enviada {
-                    MensagemSua(item: ItemDaConversa(id: "enviada", n: -1, tipo: "voce", texto: e.texto), fonte: "", nucleo: nil).opacity(0.55)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(blocos.dropFirst(conversa.corte)) { linha($0, aoVivo: trabalhando && $0.id == blocos.last?.id) }
+                    if let e = conversa.enviada {
+                        MensagemSua(item: ItemDaConversa(id: "enviada", n: -1, tipo: "voce", texto: e.texto), fonte: "", nucleo: nil).opacity(0.55)
+                    }
+                    PeDaConversa(sessao: sessao, agente: estado.agentes.first { $0.id == sessao.agent }, estado: estado,
+                                 fazendo: trabalhando ? fazendoAgora : nil, mostrarTerminal: acoes.mostrarTerminal)
+                    if let erro = conversa.erro {
+                        Text("Não deu para ler a conversa: \(erro)").font(.metis(12)).foregroundStyle(tema.cor("err")).padding(.vertical, 6)
+                    }
                 }
-                PeDaConversa(sessao: sessao, agente: estado.agentes.first { $0.id == sessao.agent }, estado: estado,
-                             fazendo: trabalhando ? fazendoAgora : nil, mostrarTerminal: acoes.mostrarTerminal)
-                if let erro = conversa.erro {
-                    Text("Não deu para ler a conversa: \(erro)").font(.metis(12)).foregroundStyle(tema.cor("err")).padding(.vertical, 6)
-                }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
             .padding(.horizontal, 28).padding(.top, 16).padding(.bottom, 18)
             .frame(maxWidth: 880)
             .frame(maxWidth: .infinity)
@@ -69,8 +69,7 @@ struct ConversaView: View {
             if m.ateOFim < 48 { if !conversa.noFim { conversa.noFim = true } } else if mexendo { if conversa.noFim { conversa.noFim = false } }
             if mexendo, m.topo < 160, conversa.janela.inicio > 0 { anteriores() }
         }
-        // A rolagem nasce de novo quando a conversa chega: numa que já estava montada vazia, a lista
-        // preguiçosa estima a altura, pula para o fim e deixa a tela em branco até você rolar.
+        // A rolagem nasce de novo quando a conversa chega: a medida de quando estava vazia não serve mais.
         .id(blocos.isEmpty)
         .overlay { if blocos.isEmpty { vazia } }
         .overlay(alignment: .bottom) {
@@ -97,6 +96,16 @@ struct ConversaView: View {
     }
 
     private struct AlvoDaBusca: Equatable { var busca: String, atual: Int }
+
+    private func linha(_ bloco: BlocoDaConversa, aoVivo: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            blocoView(bloco, aoVivo: aoVivo)
+            ForEach(conversa.artefatos[bloco.id] ?? []) { a in
+                CartaoDeArtefato(artefato: a) { fora in if let u = URL(string: a.url) { acoes.abrirLink(u, fora) } }
+            }
+        }
+        .id(bloco.id)
+    }
 
     @ViewBuilder
     private func blocoView(_ bloco: BlocoDaConversa, aoVivo: Bool) -> some View {
