@@ -306,3 +306,19 @@ extension Nucleo {
     public func contexto(_ sessao: String) async throws -> JanelaDeContexto { try await get("/sessions/\(Nucleo.codificar(sessao))/contexto") }
     public func lugarNoBrain(_ pasta: String) async throws -> LugarNoBrain { try await get(consulta("/brain/place", [("cwd", pasta)])) }
 }
+
+/// Achar um arquivo pelo nome no ⌘K: todas as palavras no caminho; o nome que começa com a busca vem antes, depois o que
+/// a contém, depois os que só batem pela pasta. Empate: o caminho mais curto.
+public enum BuscaDeArquivo {
+    public static func achar(_ busca: String, em caminhos: [String], maximo: Int) -> [String] {
+        let palavras = busca.lowercased().split(separator: " ").map(String.init)
+        guard let primeira = palavras.first else { return [] }
+        let achados = caminhos.compactMap { c -> (peso: Int, caminho: String)? in
+            let baixo = c.lowercased()
+            guard palavras.allSatisfy({ baixo.contains($0) }) else { return nil }
+            let nome = baixo.split(separator: "/").last.map(String.init) ?? baixo
+            return (nome.hasPrefix(primeira) ? 0 : nome.contains(primeira) ? 1 : 2, c)
+        }
+        return achados.sorted { ($0.peso, $0.caminho.count, $0.caminho) < ($1.peso, $1.caminho.count, $1.caminho) }.prefix(maximo).map(\.caminho)
+    }
+}

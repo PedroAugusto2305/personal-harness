@@ -396,6 +396,18 @@ struct AparenciaDoTerminal: Equatable {
 /// vira o caminho colado (o `registerForDraggedTypes` é feito por quem cria).
 final class TerminalDaMetis: TerminalView {
     var aoSoltarArquivos: ([String]) -> Void = { _ in }
+    /// O menu do botão direito, com o link que estiver sob o mouse.
+    var aoPedirMenu: (URL?) -> NSMenu? = { _ in nil }
+
+    override func menu(for evento: NSEvent) -> NSMenu? { aoPedirMenu(link(sob: convert(evento.locationInWindow, from: nil))) }
+
+    /// O endereço escrito na linha sob o ponto. A célula tem a largura da fonte (é monoespaçada).
+    private func link(sob ponto: NSPoint) -> URL? {
+        let linhas = visibleRowsText(0..<200), altura = getOptimalFrameSize().height / CGFloat(max(1, linhas.count)), largura = ("0" as NSString).size(withAttributes: [.font: font]).width
+        guard altura > 0, largura > 0 else { return nil }
+        let linha = Int((isFlipped ? ponto.y : bounds.height - ponto.y) / altura)
+        return linhas.indices.contains(linha) ? LinkNaLinha.em(linhas[linha], coluna: Int(ponto.x / largura)) : nil
+    }
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) ? .copy : []

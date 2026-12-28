@@ -61,9 +61,27 @@ Só conta o que dá para medir ou apontar na tela:
 | Motor | Electron | AppKit, SwiftUI e Metal | feito |
 | Terminal, divisão, worktrees, navegador para o agente | tem | tem | feito |
 | Conversa desenhada, com diff, plano e diagrama | tem | tem | feito nesta etapa |
-| Kanban com coluna Auto e lote | não tem | falta portar | etapa 7 |
-| Segundo cérebro, Estudo, agentes com papel | não tem | falta portar | etapa 9 |
-| Funções do Orca que faltam | ver [`PARIDADE-ORCA.md`](PARIDADE-ORCA.md) | | revisar no corte (etapa 8) |
+| Kanban com coluna Auto e lote | não tem | tem | feito (7b) |
+| Segundo cérebro, Estudo, agentes com papel, Quadros, Automações | não tem | tem | feito (9a a 9e) |
+| Um ⌘K para tudo | abas, arquivos, endereços, agentes e histórico | o mesmo, mais tarefas, notas do Brain, ajustes, contas, temas e todas as ações com atalho | feito (paridade) |
+| Funções do Orca marcadas para a 1.0 | ver [`PARIDADE-ORCA.md`](PARIDADE-ORCA.md) | conferidas uma a uma, abaixo | feito |
+
+### Conferência com a lista 1.0 do Orca (2026-12-28)
+
+Feita de dois jeitos: comparando as rotas do núcleo que cada app usa, e procurando na nativa cada linha da lista marcada "1.0". Quatro coisas tinham ficado para trás e entraram em `nativa/paridade`:
+
+| Faltava | Onde está agora |
+|---|---|
+| **Passar o trabalho** Claude ↔ Codex | Botão no alto do painel do agente e no menu da sessão, com recado opcional. Acima de 80% da janela de 5 horas, com a outra CLI folgada, ele diz "Claude a 86%" |
+| **Copiar da conversa** (id, transcript, últimas mensagens) | Menu da sessão |
+| **Menu do botão direito no terminal** | Copiar, colar, selecionar tudo, o link sob o mouse, buscar, mostrar a conversa, dividir e fechar |
+| **Token pessoal do ClickUp** | A coluna do ClickUp pede quando ele recusa o login (vai para o Keychain) |
+
+O ⌘K ganhou os arquivos da worktree, as notas do Brain, as conversas anteriores, o endereço digitado, as páginas visitadas, as portas abertas, a troca de conta e as ações com atalho.
+
+O teclado kitty, que na MÊTIS atual espera o xterm 6.1, já vem no SwiftTerm (lido no código dele, ainda sem prova com um programa que o use).
+
+Fica de fora, como na MÊTIS atual: o Jupyter com kernel, os PRs empilhados e tudo o que a lista marca "Depois" ou "Fora".
 
 **Sobre o núcleo em Swift.** São 38 mil linhas com boa cobertura de teste, e ele não desenha nada: a troca não deixa a tela mais rápida. A ordem recomendada serve para os dois casos: primeiro o app, depois (F7) o núcleo, módulo a módulo, com os testes atuais como contrato. Falta o Pedro dizer se o núcleo em Swift é condição para considerar terminado.
 
@@ -97,5 +115,6 @@ main                    intocada; é a MÊTIS que o Pedro usa
 | 9c | Brain (nota, grafo, editor) | **pronta** em `nativa/brain` |
 | 9d | Quadros | **pronta** em `nativa/quadros` |
 | 9e | Automações | **pronta** em `nativa/automacoes` |
+| 9f | Paridade: o que a conferência com a lista do Orca achou (seção 5) | **pronta** em `nativa/paridade` |
 | 10 | Troca do app, `v2.0.0` | falta |
 | F7 | Núcleo em Swift | aberta |

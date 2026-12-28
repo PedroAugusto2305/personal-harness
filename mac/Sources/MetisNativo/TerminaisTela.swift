@@ -114,8 +114,14 @@ struct MenuDaSessao: View {
             Button("Abrir embaixo") { t.soltar(sessao.id, em: t.atual.foco, lado: .baixo) }
         }
         if let renomear { Button("Renomear…", action: renomear) }
-        Button("Copiar o caminho") { copiar(sessao.cwd) }
-        Button("Copiar o id da sessão") { copiar(sessao.id) }
+        if let para = Passagem.outra(sessao.kind) {
+            Button("Passar para o \(Passagem.nome(para))…") { t.selecionar(sessao.id); t.passando = sessao.id }
+        }
+        Divider()
+        Button("Copiar o caminho da pasta") { copiar(sessao.cwd) }
+        if Passagem.outra(sessao.kind) != nil {
+            ForEach(ConversaParaCopiar.Parte.allCases, id: \.self) { parte in Button(parte.rotulo) { t.copiar(parte, de: sessao.id) } }
+        } else { Button("Copiar o id da sessão") { copiar(sessao.id) } }
         Divider()
         if t.hospedes[sessao.id] != nil {
             Button("Devolver à MÊTIS atual") { t.devolver(sessao.id) }
@@ -390,13 +396,17 @@ struct Painel: View {
     private func cabecalho(_ s: Sessao) -> some View {
         let lugar = t.lugarDe(s.cwd)
         return HStack(spacing: 8) {
-            IconeDoTipo(tipo: s.kind)
+            if let agente = estado.agentes.first(where: { $0.id == s.agent }) { Busto(agente: agente, estado: estado, tamanho: 20) } else { IconeDoTipo(tipo: s.kind) }
             Text(s.title).font(.metis(12.5, .medium)).foregroundStyle(tema.cor("tx")).lineLimit(1)
             Text(lugar.map { "\($0.projeto.name) · \(estado.barra.nomes[$0.worktree.path] ?? $0.worktree.rotulo)" } ?? Formato.caminhoCurto(s.cwd))
                 .font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt")).lineLimit(1)
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .background(tema.cor("bg"), in: Capsule())
                 .help(s.cwd)
+            ForEach((s.ports ?? []).prefix(3), id: \.self) { porta in
+                Button { if let u = URL(string: "http://localhost:\(porta)") { estado.abrirNaMetis(u) } } label: { Text(verbatim: ":\(porta)").font(.metisMono(10.5)).foregroundStyle(tema.cor("acct")).fixedSize() }
+                    .buttonStyle(.plain).help("Abrir localhost:\(porta) no navegador da MÊTIS")
+            }
             Spacer(minLength: 6)
             if s.hibernando == true {
                 Text("hibernando").font(.metis(11)).foregroundStyle(tema.cor("fnt"))
@@ -408,6 +418,7 @@ struct Painel: View {
                 }
             }
             if s.kind != "shell" { AlternaVista(conversa: t.mostraConversa(s.id)) { t.mostrar($0, em: s.id) } }
+            BotaoDePassar(estado: estado, sessao: s)
             BotaoIcone(simbolo: "magnifyingglass", ajuda: t.mostraConversa(s.id) ? "Buscar na conversa\(teclas("buscar"))" : "Buscar no terminal\(teclas("buscar"))") { t.buscar(s.id) }
             Menu { MenuDaSessao(estado: estado, sessao: s) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 22)

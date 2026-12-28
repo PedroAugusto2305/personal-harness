@@ -18,6 +18,8 @@ struct ItemDaPaleta: Identifiable {
     var soNaBusca = false
     /// Texto que também acha o item, sem aparecer (os rótulos da tarefa).
     var chaves: String = ""
+    /// A dica só diz onde vai abrir: buscar pelo nome da worktree não traz todo agente que abriria nela.
+    var dicaDeLugar = false
     var acao: () -> Void
 }
 
@@ -31,12 +33,15 @@ struct Paleta: View {
     @State private var indice = 0
     /// Montados ao abrir: digitar só filtra.
     @State private var todos: [ItemDaPaleta] = []
+    /// O que o núcleo achou para o texto (arquivos, notas, conversas, páginas), depois da lista pronta.
+    @State private var achados: [ItemDaPaleta] = []
+    @State private var arquivos: [String] = []
     @FocusState private var focado: Bool
 
     private var t: TerminaisEstado { estado.terminais }
 
     var body: some View {
-        let itens = filtrados
+        let itens = filtrados + (busca.vazio ? [] : achados)
         CaixaFlutuante(largura: 640) {
             HStack(spacing: 11) {
                 Image(systemName: modo == .pular ? "arrow.uturn.right" : modo == .comandos ? "terminal" : "magnifyingglass").font(.system(size: 15)).foregroundStyle(tema.cor("fnt"))
@@ -51,17 +56,20 @@ struct Paleta: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(itens.enumerated()), id: \.element.id) { i, item in
-                            if i == 0 || itens[i - 1].grupo != item.grupo {
-                                Text(item.grupo).font(.metis(11.5, .medium)).foregroundStyle(tema.cor("fnt")).padding(.horizontal, 10).padding(.top, i == 0 ? 4 : 12).padding(.bottom, 4)
+                            // Título e linha juntos, com o id do item: soltos na lista preguiçosa, o título de um item que saiu ficava na tela.
+                            VStack(alignment: .leading, spacing: 0) {
+                                if i == 0 || itens[i - 1].grupo != item.grupo {
+                                    Text(item.grupo).font(.metis(11.5, .medium)).foregroundStyle(tema.cor("fnt")).padding(.horizontal, 10).padding(.top, i == 0 ? 4 : 12).padding(.bottom, 4)
+                                }
+                                linha(item, ligado: i == indice).onTapGesture { abrir(itens, i) }
                             }
-                            linha(item, ligado: i == indice).id(i).onTapGesture { abrir(itens, i) }
                         }
                         if itens.isEmpty { Text("Nada com “\(busca)”.").font(.metis(13)).foregroundStyle(tema.cor("mut")).padding(14) }
                     }
                     .padding(8)
                 }
                 .frame(height: altura(itens))
-                .onChange(of: indice) { _, novo in rolagem.scrollTo(novo) }
+                .onChange(of: indice) { _, novo in if itens.indices.contains(novo) { rolagem.scrollTo(itens[novo].id) } }
             }
             Rectangle().fill(tema.hair).frame(height: 1)
             HStack(spacing: 14) {
@@ -82,6 +90,17 @@ struct Paleta: View {
             guard modo == .tudo, !estado.kanban.lido else { return }
             await estado.kanban.ler()
             todos = itensDeTudo
+        }
+        .task {
+            let raiz = AchadosDaPaleta.raiz(estado)
+            if modo == .tudo, !raiz.isEmpty { arquivos = (try? await estado.nucleo?.arquivos(raiz)) ?? [] }
+        }
+        .task(id: "\(modo)|\(busca)|\(arquivos.count)") {
+            guard modo == .tudo else { achados = []; return }
+            try? await Task.sleep(for: .milliseconds(170))
+            guard !Task.isCancelled else { return }
+            let novos = await AchadosDaPaleta.buscar(busca, estado: estado, arquivos: arquivos)
+            if !Task.isCancelled { achados = novos }
         }
         .onChange(of: modo) { _, novo in todos = montar(novo); busca = ""; indice = 0 }
         .onChange(of: busca) { indice = 0 }
@@ -137,7 +156,7 @@ struct Paleta: View {
         let palavras = Kanban.dobrar(busca).split(separator: " ")
         guard !palavras.isEmpty else { return todos.filter { !$0.soNaBusca } }
         return Array(todos.lazy.filter { item in
-            let alvo = Kanban.dobrar("\(item.rotulo) \(item.dica) \(item.grupo) \(item.chaves)")
+            let alvo = Kanban.dobrar("\(item.rotulo) \(item.dicaDeLugar ? "" : item.dica) \(item.grupo) \(item.chaves)")
             return palavras.allSatisfy { alvo.contains($0) }
         }.prefix(Self.teto))
     }
@@ -148,7 +167,7 @@ struct Paleta: View {
         switch modo {
         case .pular: "Pular para uma aba, worktree ou tela"
         case .comandos: "Rodar um comando ou mandar um prompt salvo"
-        case .tudo: "Pular para um terminal, uma tarefa ou fazer algo…"
+        case .tudo: "Um terminal, uma tarefa, um arquivo, uma nota, um endereço ou uma ação…"
         }
     }
 
@@ -204,18 +223,18 @@ struct Paleta: View {
 
     /// ⌘K: as abas, o que dá para abrir, as telas; e, com texto, também as tarefas, as worktrees, os ajustes e os temas.
     private var itensDeTudo: [ItemDaPaleta] {
-        t.abas.map { itemDaAba($0, grupo: "Abas") } + itensDeAbrir + itensDeDivisao + itensDoKanban + itensDeTelas + itensDeTarefas + itensDeWorktrees(soNaBusca: true) + itensDeComandos(soNaBusca: true) + itensDeAjustes
+        t.abas.map { itemDaAba($0, grupo: "Abas") } + itensDeAbrir + itensDeDivisao + itensDoKanban + itensDeTelas + itensDeTarefas + itensDeWorktrees(soNaBusca: true) + itensDeComandos(soNaBusca: true) + AchadosDaPaleta.comandos(estado) + itensDeAjustes
     }
 
     private var itensDeAbrir: [ItemDaPaleta] {
         let aqui = t.rotuloDoLugar, grupo = "Abrir"
         let agentes = estado.agentes.map { a in
-            ItemDaPaleta(id: "agente-\(a.id)", grupo: grupo, rotulo: "Abrir \(a.name)", dica: aqui, agente: a) { estado.kanban.abrirAgente(a) }
+            ItemDaPaleta(id: "agente-\(a.id)", grupo: grupo, rotulo: "Abrir \(a.name)", dica: aqui, agente: a, dicaDeLugar: true) { estado.kanban.abrirAgente(a) }
         }
         return agentes + [
-            ItemDaPaleta(id: "novo-claude", grupo: grupo, rotulo: "Novo Claude", dica: aqui, tipo: "claude") { t.criar("claude") },
-            ItemDaPaleta(id: "novo-codex", grupo: grupo, rotulo: "Novo Codex", dica: aqui, tipo: "codex") { t.criar("codex") },
-            ItemDaPaleta(id: "novo-shell", grupo: grupo, rotulo: "Novo terminal", dica: aqui, tecla: tecla(de: "terminal.novo"), tipo: "shell") { t.criar("shell") },
+            ItemDaPaleta(id: "novo-claude", grupo: grupo, rotulo: "Novo Claude", dica: aqui, tipo: "claude", dicaDeLugar: true) { t.criar("claude") },
+            ItemDaPaleta(id: "novo-codex", grupo: grupo, rotulo: "Novo Codex", dica: aqui, tipo: "codex", dicaDeLugar: true) { t.criar("codex") },
+            ItemDaPaleta(id: "novo-shell", grupo: grupo, rotulo: "Novo terminal", dica: aqui, tecla: tecla(de: "terminal.novo"), tipo: "shell", dicaDeLugar: true) { t.criar("shell") },
             ItemDaPaleta(id: "workspace", grupo: grupo, rotulo: "Novo workspace…", dica: "uma worktree com o agente já aberto", tecla: tecla(de: "workspace.novo"), simbolo: "arrow.triangle.branch") { estado.fazer("workspace.novo") },
             ItemDaPaleta(id: "pomodoro", grupo: grupo, rotulo: estado.estudo.pomodoro.correndo ? "Parar o Pomodoro" : "Começar um Pomodoro de \(estado.estudo.pomodoro.foco) minutos", dica: estado.estudo.resumo?.foco ?? "", simbolo: "timer") {
                 if estado.estudo.pomodoro.correndo { estado.estudo.pararFoco() } else { estado.estudo.comecarFoco(); estado.tela = .estudo }
@@ -309,7 +328,7 @@ struct PainelDoHistorico: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if itens == nil { ProgressView().padding(20).frame(maxWidth: .infinity) }
                         ForEach(Array(lista.enumerated()), id: \.element.id) { i, item in
-                            linha(item, ligado: i == indice).id(i)
+                            linha(item, ligado: i == indice)
                                 .onTapGesture { indice = i; Task { await retomar(lista) } }
                         }
                         if itens != nil && lista.isEmpty {
@@ -318,7 +337,7 @@ struct PainelDoHistorico: View {
                     }
                 }
                 .frame(maxHeight: 420)
-                .onChange(of: indice) { _, novo in rolagem.scrollTo(novo) }
+                .onChange(of: indice) { _, novo in if lista.indices.contains(novo) { rolagem.scrollTo(lista[novo].id) } }
             }
             if let erro {
                 Text(erro).font(.metis(12)).foregroundStyle(tema.cor("err")).padding(12)

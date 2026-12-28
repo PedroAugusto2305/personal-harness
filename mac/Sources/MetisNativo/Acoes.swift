@@ -43,6 +43,17 @@ final class AtalhosEstado {
         return KeyboardShortcut(tecla, modifiers: m)
     }
 
+    /// O mesmo, para um menu do AppKit.
+    func menuDoMac(_ id: String) -> (String, NSEvent.ModifierFlags)? {
+        guard let (mods, codigo) = Atalhos.partes(vale[id] ?? ""), let tecla = Self.tecla(codigo) else { return nil }
+        var m: NSEvent.ModifierFlags = []
+        if mods.contains(.command) { m.insert(.command) }
+        if mods.contains(.control) { m.insert(.control) }
+        if mods.contains(.option) { m.insert(.option) }
+        if mods.contains(.shift) { m.insert(.shift) }
+        return (String(tecla.character), m)
+    }
+
     private static let especiais: [String: KeyEquivalent] = [
         "ArrowLeft": .leftArrow, "ArrowRight": .rightArrow, "ArrowUp": .upArrow, "ArrowDown": .downArrow, "Space": .space, "Enter": .return, "Escape": .escape,
         "Tab": .tab, "Backspace": .delete, "Delete": .deleteForward, "Home": .home, "End": .end, "PageUp": .pageUp, "PageDown": .pageDown,

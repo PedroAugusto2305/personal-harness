@@ -51,6 +51,8 @@ final class TerminaisEstado {
     var filtro = ""
     var filtroEstado: Set<String> = []
     var aviso: String?
+    /// A sessão com a folha de "Passar para o Codex/Claude" aberta.
+    var passando: String?
     /// Mudou o tema ou a letra: os hóspedes se repintam.
     var aparencia: AparenciaDoTerminal
 
@@ -153,6 +155,7 @@ final class TerminaisEstado {
             if h.tipo == "shell" { h.colar(Caminhos.citar(caminhos) + " ") } else { barra(id).anexar(caminhos) }
         }
         h.aoAbrirLink = { [weak self] url in self?.abrirLink(url, fora: false) }
+        h.vista.aoPedirMenu = { [weak self, weak h] link in h.flatMap { self?.menuDoTerminal(id, $0, link: link) } }
         hospedes[id] = h
         h.ligar(tomar: true)
         soltarAntigos(mantendo: id)
@@ -578,7 +581,7 @@ final class TerminaisEstado {
 
     /// O que a linha de comando pediu para o agente em foco (`Pedido`), uma vez, com a tela já montada.
     func atender(_ pedido: Pedido) {
-        // Etapa 7e, com `--tela terminais`: `--dialogo workspace[:branch|:commit]|projeto|scripts|apagar|cores`, da worktree aberta.
+        // Etapa 7e, com `--tela terminais`: `--dialogo workspace[:branch|:commit]|projeto|scripts|apagar|cores|passar`, da worktree aberta.
         if !atendeuDialogo, let nome = pedido.dialogo, app.tela == .terminais {
             atendeuDialogo = true
             Task {
@@ -592,6 +595,7 @@ final class TerminaisEstado {
                 case ("cores", let l?): corDe = l.projeto.id
                 case ("scripts", let l?): dialogo = .scripts(l.projeto)
                 case ("apagar", let l?): dialogo = .apagar(l.projeto, l.worktree)
+                case ("passar", _): passando = focada
                 default: break
                 }
             }
