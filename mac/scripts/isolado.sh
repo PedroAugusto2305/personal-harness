@@ -78,6 +78,7 @@ pedir GET "/artefatos?atualizar=true" >/dev/null || echo "aviso: artefatos não 
 criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"${4:+,\"agent\":\"$4\"}}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
 export S1 S2 S3
 S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
+[[ "${METIS_BANCADA_QUADROS:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" quadros "$TMP/Brain" || echo "aviso: os quadros não entraram"
 [[ "${METIS_BANCADA_ESTUDO:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" estudo "$TMP/Brain" "$CASA" || echo "aviso: o estudo não entrou"
 [[ "${METIS_BANCADA_WORKTREES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" worktrees "$TMP/projetos/loja" "$TMP/preferencias" || echo "aviso: worktrees não entraram"
 sleep 1.5

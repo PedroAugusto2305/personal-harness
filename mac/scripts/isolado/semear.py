@@ -104,7 +104,7 @@ def cofre(pasta: Path) -> None:
             (d / f"{titulo}.md").write_text(f"---\ntipo: {sorte.choice(['decisao', 'aprendizado', 'entrega'])}\nprojeto: \"[[{nome}]]\"\nstatus: aceita\ndata: 2026-12-01\n---\n# {titulo}\n\nLigada a [[{citada[1]}]] e a [[{nome}]].\n", encoding="utf-8")
     # METIS_BANCADA_NOTAS=1500: um vault do tamanho do de verdade, para medir o grafo.
     tipos = {"decisoes": "decisao", "aprendizados": "aprendizado", "entregas": "entrega", "incidentes": "incidente", "conceitos": "permanente"}
-    for i in range(int(os.environ.get("METIS_BANCADA_NOTAS", "0"))):
+    for i in range(int(os.environ.get("METIS_BANCADA_NOTAS") or 0)):
         nome, (sub, tipo) = sorte.choice(list(PROJETOS)), sorte.choice(list(tipos.items()))
         titulo = f"{sorte.choice(['A fila', 'O cache', 'O login', 'O aviso', 'O relatório', 'A troca de versão', 'O índice', 'A barra'])} {sorte.choice(['espera a confirmação', 'guarda só o último', 'cai quando o token vence', 'sai pelo núcleo', 'mede antes de mudar'])} {i}"
         do_projeto = [t for n, t in notas if n == nome] or [nome]
@@ -197,6 +197,32 @@ create index on notas using hnsw (vetor vector_cosine_ops) with (m = 16, ef_cons
     novas = [{**base[2], "entrega": "resposta com fonte citada e teste"}, {**base[3], "foco": "Avaliação com perguntas reais", "entrega": "30 perguntas com gabarito"}, {**base[4], "foco": "Reranking e busca híbrida", "entrega": "ganho medido no gabarito"}]
     proposta = {"autor": "Sócrates", "criada": time.time(), "pedido": "quero medir antes de otimizar", "resumo": "Puxei a avaliação para antes do reranking: sem gabarito, não dá para saber se a mudança ajudou.", "semanas": novas, "base": base}
     (pasta / "IA aplicada.json").write_text(json.dumps({"proposta": proposta, "do_agente": {base[3]["inicio"]: base[3]}}, ensure_ascii=False), encoding="utf-8")
+
+
+def quadros(vault: Path) -> None:
+    """Etapa 9d: um quadro com um cartão de cada tipo, no projeto Loja, com a conversa S1 viva e uma que já acabou."""
+    d = vault / "01-PROJETOS" / "Loja"
+    tarefa = next(t for t in pedir("GET", "/kanban/tarefas") if t["projeto"] == "Loja")
+    marca = lambda m: "%%metis " + json.dumps(m, ensure_ascii=False) + "%%"  # noqa: E731
+    sessao = lambda i, t, k="claude", **m: f"✻ **{t}**\n\nSessão da MÊTIS.\n\n{marca({'tipo': 'sessao', 'sessao': i, 'titulo': t, 'kind': k, 'cwd': str(vault.parent / 'projetos/loja'), **m})}"  # noqa: E731
+    nota = next(p for p in sorted(d.glob("*.md")) if p.stem.startswith("Entrega da mensagem"))
+    fora = next(p for p in sorted((vault / "01-PROJETOS" / "Funis").glob("*.md")) if p.stem != "Funis" and "Roadmap" not in p.stem)
+    nos = [
+        {"id": "a" * 16, "type": "group", "x": -40, "y": -60, "width": 780, "height": 560, "label": "Checkout novo", "color": "5"},
+        {"id": "b" * 16, "type": "file", "file": str(nota.relative_to(vault)), "x": 0, "y": 0, "width": 320, "height": 150},
+        {"id": "c" * 16, "type": "file", "file": str(fora.relative_to(vault)), "x": 0, "y": 200, "width": 320, "height": 150},
+        {"id": "d" * 16, "type": "text", "text": sessao(os.environ["S1"], "Entrega da mensagem", agente="aurora"), "x": 860, "y": 0, "width": 440, "height": 360},
+        {"id": "e" * 16, "type": "text", "text": f"**Tarefa** · Loja\n\n- [ ] {tarefa['text']}\n\n{marca({'tipo': 'tarefa', 'projeto': 'Loja', 'id': tarefa['id']})}", "x": 380, "y": 0, "width": 320, "height": 150},
+        {"id": "f" * 16, "type": "text", "text": "## A dúvida\n\nPedir o **CEP** antes ou depois do frete?\n\n- antes: mostra o prazo cedo\n- depois: menos um campo no começo", "x": 380, "y": 200, "width": 320, "height": 220, "color": "3"},
+        {"id": "1" * 16, "type": "link", "url": "http://localhost:3000/checkout?passo=2", "x": 860, "y": 420, "width": 340, "height": 120},
+        {"id": "2" * 16, "type": "text", "text": sessao("sumiu", "Investigar o cupom"), "x": 1380, "y": 0, "width": 340, "height": 230},
+    ]
+    ligacoes = [
+        {"id": "l1", "fromNode": "b" * 16, "fromSide": "right", "toNode": "e" * 16, "toSide": "left", "label": "define"},
+        {"id": "l2", "fromNode": "c" * 16, "toNode": "f" * 16}, {"id": "l3", "fromNode": "e" * 16, "toNode": "d" * 16, "label": "quem faz"}, {"id": "l4", "fromNode": "f" * 16, "toNode": "1" * 16, "color": "3"},
+    ]
+    (d / "Checkout.canvas").write_text(json.dumps({"nodes": nos, "edges": ligacoes}, ensure_ascii=False, indent="\t"), encoding="utf-8")
+    pedir("POST", "/quadros", {"projeto": "Funis", "nome": "Ideias"})
 
 
 def eventos(arquivo: Path) -> None:
@@ -371,6 +397,8 @@ if sys.argv[1] == "cofre":
     cofre(Path(sys.argv[2]))
 elif sys.argv[1] == "artefatos":
     artefatos(Path(sys.argv[2]), sys.argv[3])
+elif sys.argv[1] == "quadros":
+    quadros(Path(sys.argv[2]))
 elif sys.argv[1] == "estudo":
     estudo(Path(sys.argv[2]), Path(sys.argv[3]))
 elif sys.argv[1] == "ajustes":
