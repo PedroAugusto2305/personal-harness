@@ -96,6 +96,6 @@ main                    intocada; é a MÊTIS que o Pedro usa
 | 9b | Estudo | **pronta** em `nativa/estudo` |
 | 9c | Brain (nota, grafo, editor) | **pronta** em `nativa/brain` |
 | 9d | Quadros | **pronta** em `nativa/quadros` |
-| 9e | Automações | falta |
+| 9e | Automações | **pronta** em `nativa/automacoes` |
 | 10 | Troca do app, `v2.0.0` | falta |
 | F7 | Núcleo em Swift | aberta |

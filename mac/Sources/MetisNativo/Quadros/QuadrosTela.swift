@@ -223,8 +223,8 @@ private struct QuadroView: View {
             }
             Spacer(minLength: 0)
             if q.info != nil {
-                BotaoDeSimbolo(simbolo: "arrow.uturn.backward", ajuda: "Desfazer (⌘Z)", tamanho: 27) { q.desfazer() }.disabled(!q.podeDesfazer).keyboardShortcut("z", modifiers: .command)
-                BotaoDeSimbolo(simbolo: "arrow.uturn.forward", ajuda: "Refazer (⇧⌘Z)", tamanho: 27) { q.refazer() }.disabled(!q.podeRefazer).keyboardShortcut("z", modifiers: [.command, .shift])
+                BotaoDeSimbolo(simbolo: "arrow.uturn.backward", ajuda: "Desfazer (⌘Z)", tamanho: 27) { if !desfazerNoTexto() { q.desfazer() } }.disabled(!q.podeDesfazer).keyboardShortcut("z", modifiers: .command)
+                BotaoDeSimbolo(simbolo: "arrow.uturn.forward", ajuda: "Refazer (⇧⌘Z)", tamanho: 27) { if !desfazerNoTexto(refazer: true) { q.refazer() } }.disabled(!q.podeRefazer).keyboardShortcut("z", modifiers: [.command, .shift])
                 MenuDeSimbolo(simbolo: "ellipsis", ajuda: "Mais", tamanho: 27) {
                     Button("Abrir no Obsidian") { if let p = q.aberto { estado.pedir { try await $0.abrirNoObsidian(p) } } }
                     Button("Enquadrar tudo") { withAnimation(.smooth(duration: 0.35)) { q.enquadrar() } }
@@ -415,7 +415,7 @@ enum CoresDoQuadro {
     }
 }
 
-private struct PontosDeFundo: View {
+struct PontosDeFundo: View {
     let camera: Camera
     @Environment(\.tema) private var tema
 

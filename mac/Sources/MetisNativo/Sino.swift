@@ -61,7 +61,9 @@ final class SinoEstado {
     }
 
     /// Só um aviso por erro: o nome da automação vem do núcleo, se ele responder.
+    /// Com a automação aberta na frente, a faixa do canvas já conta o erro.
     func avisarAutomacao(_ id: String, erro: String) {
+        if NSApp.isActive, app.tela == .automacoes, app.automacoes.aberta == id { return }
         Task {
             let nome = (try? await app.nucleo?.nomesDasAutomacoes())?[id] ?? id
             avisar(AvisoDoSino(.erro, "Automação \(nome) deu erro", erro.nadaSeVazio ?? "veja em Automações → Execuções", automacao: id),
@@ -118,7 +120,7 @@ final class SinoEstado {
         // O cartão da aprovação aparece por cima dos Terminais: basta ir ao agente que pediu.
         case "aprovacao":
             if let sessao, app.sessoes[sessao] != nil, app.aprovacoes.contains(where: { $0.id == id }) { app.tela = .terminal(sessao) } else { app.tela = .conectores }
-        case "automacao": app.tela = .automacoes
+        case "automacao": app.tela = .automacoes; if !id.isEmpty { app.automacoes.mostrarErro(de: id) }
         case "kanban": app.tela = .kanban
         case "versao": app.tela = .ajustes(.sobre)
         case "estudo": app.tela = .estudo

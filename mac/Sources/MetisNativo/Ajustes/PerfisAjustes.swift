@@ -24,7 +24,7 @@ struct PerfisAjustes: View {
             FaixaDeResultado(resultado: resultado)
             Bloco(titulo: "Perfis") {
                 if let p = estado.perfis {
-                    if p.travado { AvisoDeFase(texto: "Esta MÊTIS foi aberta com uma pasta imposta (a de desenvolvimento): dá para ver e criar, não para trocar.").padding(.bottom, 12) }
+                    if p.travado { NotaDeAviso(texto: "Esta MÊTIS foi aberta com uma pasta imposta (a de desenvolvimento): dá para ver e criar, não para trocar.").padding(.bottom, 12) }
                     Cartao {
                         ForEach(p.perfis) { linha($0, p) }
                         novo(p)

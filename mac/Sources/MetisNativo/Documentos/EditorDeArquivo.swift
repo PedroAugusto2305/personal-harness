@@ -447,7 +447,7 @@ final class MolduraDoEditor: NSView {
 }
 
 /// O AppKit só usa as cores passageiras quando acha que desenha na tela, e dentro das camadas do SwiftUI ele acha que não.
-private final class CoresDaTela: NSObject, NSLayoutManagerDelegate {
+final class CoresDaTela: NSObject, NSLayoutManagerDelegate {
     func layoutManager(_ l: NSLayoutManager, shouldUseTemporaryAttributes cores: [NSAttributedString.Key: Any], forDrawingToScreen naTela: Bool, atCharacterIndex i: Int, effectiveRange: NSRangePointer?) -> [NSAttributedString.Key: Any]? { cores }
 }
 

@@ -141,8 +141,8 @@ import Testing
 
     @Test func osEventosNovos() {
         #expect(Evento.ler(Data(#"{"type":"atalhos"}"#.utf8)) == .atalhos && Evento.ler(Data(#"{"type":"comandos"}"#.utf8)) == .comandos)
-        #expect(Evento.ler(Data(#"{"type":"automation.run","automation":"a1","run":"r","status":"erro","error":"caiu"}"#.utf8)) == .automacaoComErro(id: "a1", erro: "caiu"))
-        #expect(Evento.ler(Data(#"{"type":"automation.run","automation":"a1","run":"r","status":"rodando"}"#.utf8)) == .outro("automation.run"))
+        #expect(Evento.ler(Data(#"{"type":"automation.run","automation":"a1","run":7,"status":"erro","error":"caiu"}"#.utf8)) == .execucao(7, automacao: "a1", estado: "erro", erro: "caiu"))
+        #expect(Evento.ler(Data(#"{"type":"automation.run","automation":"a1","run":8,"status":"rodando"}"#.utf8)) == .execucao(8, automacao: "a1", estado: "rodando", erro: nil))
     }
 }
 

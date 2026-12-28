@@ -225,6 +225,63 @@ def quadros(vault: Path) -> None:
     pedir("POST", "/quadros", {"projeto": "Funis", "nome": "Ideias"})
 
 
+def automacoes(casa: Path) -> None:
+    """Etapa 9e: uma automação publicada e ativa com o rascunho adiantado, uma parada na aprovação, uma com erro no teste,
+    uma sem passos e uma que não abre. O passo do agente tem a saída fixada: nenhum agente roda de verdade."""
+    p = lambda i, tipo, titulo, x, y, **m: {"id": i, "tipo": tipo, "titulo": titulo, "x": x, "y": y, **m}  # noqa: E731
+    l = lambda de, para, ramo=None: {"de": de, "para": para, **({"ramo": ramo} if ramo else {})}  # noqa: E731
+
+    def criar(nome, gatilho, passos, ligacoes, notas=(), descricao=""):
+        a = pedir("POST", "/automacoes", {"nome": nome})
+        desenho = {"nome": nome, "descricao": descricao, "gatilho": {"x": 0, "y": 0, **gatilho}, "passos": passos, "ligacoes": ligacoes, "notas": list(notas)}
+        pedir("PUT", f"/automacoes/{a['id']}", {"desenho": desenho})
+        return a["id"], desenho
+
+    def testar(ident, fim=("ok", "erro")):
+        n = pedir("POST", f"/automacoes/{ident}/testar", {})["execucao"]
+        for _ in range(80):
+            r = pedir("GET", f"/execucoes/{n}")
+            if r["status"] in fim or any(x["status"] == "esperando" for x in r["steps"].values()):
+                return r["status"]
+            time.sleep(0.15)
+        return "demorou"
+
+    contar = "por_coluna = {}\nfor t in entrada:\n    por_coluna[t['state']] = por_coluna.get(t['state'], 0) + 1\n\nsaida = {'total': len(entrada), 'por_coluna': [{'coluna': c, 'tarefas': n} for c, n in sorted(por_coluna.items())]}\n"
+    dia = [
+        p("tarefas", "brain", "Tarefas do dia", 230, 0, acao="tarefas", projeto="Loja"),
+        p("contar", "codigo", "Contar por coluna", 444, 0, linguagem="python", descricao="Contar as tarefas abertas de cada coluna", codigo=contar, tempo_limite_s=30),
+        p("tem", "condicao", "Tem tarefa?", 658, 0, regra="{{Contar por coluna.total}} > 0"),
+        p("resumo", "agente", "Escrever o resumo", 872, -90, cli="claude", agente="aurora", pedido="Com {{Tarefas do dia}}, escreva o que importa hoje em três linhas.", saida={"resumo": "texto", "urgentes": "numero"},
+          fixado={"resumo": "Três entregas na Loja e uma revisão nos Funis. Comece pelo frete, que trava o checkout.", "urgentes": 1}),
+        p("diario", "brain", "Anotar no diário", 1242, -90, acao="diario", texto="{{Escrever o resumo.resumo}}"),
+        p("livre", "brain", "Dia livre no diário", 872, 130, acao="diario", texto="Nenhuma tarefa aberta."),
+    ]
+    ligar = [l("gatilho", "tarefas"), l("tarefas", "contar"), l("contar", "tem"), l("tem", "resumo", "sim"), l("tem", "livre", "não"), l("resumo", "diario")]
+    nota = {"id": "n1", "titulo": "Por que às oito", "texto": "Antes da reunião das nove, para chegar sabendo o que trava.", "x": 230, "y": 190, "w": 260}
+    bom, desenho = criar("Bom dia do kanban", {"tipo": "agendado", "dias": [0, 1, 2, 3, 4], "hora": "08:00", "recupera_min": 120}, dia, ligar, [nota])
+    pedir("POST", f"/automacoes/{bom}/publicar", {})
+    desenho["gatilho"]["hora"] = "07:45"
+    desenho["passos"][3]["pedido"] += " Diga o que trava primeiro."
+    pedir("PUT", f"/automacoes/{bom}", {"desenho": desenho})
+    pedir("PUT", f"/automacoes/{bom}/ativa", {"ativa": True})
+    print("automações:", bom, testar(bom), testar(bom))
+
+    semana, _ = criar("Fechar a semana", {"tipo": "agendado", "dias": [4], "hora": "17:30"}, [
+        p("feitas", "brain", "O que saiu", 230, 0, acao="buscar", termos="entrega", limite=5),
+        p("ok", "aprovacao", "Aprovar o texto", 444, 0, mensagem="Mando o resumo da semana para o diário?", prazo_min=60),
+        p("grava", "brain", "Gravar no diário", 658, 0, acao="diario", texto="Semana fechada."),
+    ], [l("gatilho", "feitas"), l("feitas", "ok"), l("ok", "grava")])
+    pedir("POST", f"/automacoes/{semana}/publicar", {})
+    estoque, _ = criar("Conferir o estoque", {"tipo": "manual"}, [
+        p("ler", "codigo", "Ler a planilha", 230, 0, linguagem="python", codigo="saida = [{'sku': 'CAM-01', 'saldo': 12}, {'sku': 'CAM-02', 'saldo': 0}]\n", tempo_limite_s=30),
+        p("somar", "codigo", "Somar o saldo", 444, 0, linguagem="python", codigo="saida = sum(x['quantidade'] for x in entrada)\n", tempo_limite_s=30),
+    ], [l("gatilho", "ler"), l("ler", "somar")])
+    print("automações:", estoque, testar(estoque))
+    criar("Triagem das capturas", {"tipo": "evento", "evento": "captura"}, [], [])
+    quebrada, _ = criar("Backup do vault", {"tipo": "manual"}, [], [])
+    (casa / ".harness/automacoes" / f"{quebrada}.yaml").write_text("nome: Backup do vault\npassos:\n  - {id: copiar, tipo: codgo\n", encoding="utf-8")
+
+
 def eventos(arquivo: Path) -> None:
     """Os eventos `kanban.auto` e `kanban.lotes`, com os ids das tarefas do cofre: a tela os recebe por `--eventos`."""
     lidas = json.loads(urllib.request.urlopen(urllib.request.Request(os.environ["URL"] + "/kanban/tarefas", headers={"X-Harness-Token": os.environ["TOKEN"]}), timeout=10).read())
@@ -399,6 +456,8 @@ elif sys.argv[1] == "artefatos":
     artefatos(Path(sys.argv[2]), sys.argv[3])
 elif sys.argv[1] == "quadros":
     quadros(Path(sys.argv[2]))
+elif sys.argv[1] == "automacoes":
+    automacoes(Path(sys.argv[2]))
 elif sys.argv[1] == "estudo":
     estudo(Path(sys.argv[2]), Path(sys.argv[3]))
 elif sys.argv[1] == "ajustes":

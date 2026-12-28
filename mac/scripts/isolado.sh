@@ -10,6 +10,7 @@
 #   METIS_BANCADA_GIT=mudancas|conflito mac/scripts/isolado.sh --painel mudancas    # o git da worktree com o que mostrar
 #   METIS_BANCADA_AJUSTES=1 mac/scripts/isolado.sh --tela ajustes:contas            # com contas, 30 dias de uso, comandos e skills
 #   METIS_BANCADA_WORKTREES=1 mac/scripts/isolado.sh --tela terminais                # com worktrees: fixada, apelido, cor, mudança sem commit
+#   METIS_BANCADA_AUTOMACOES=1 mac/scripts/isolado.sh --tela automacoes               # com automações: publicada, na aprovação, com erro
 #   METIS_BANCADA_ANTES='curl …' mac/scripts/isolado.sh …    # roda depois de criar as sessões ($URL, $TOKEN, $S1)
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
@@ -79,6 +80,7 @@ criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"
 export S1 S2 S3
 S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
 [[ "${METIS_BANCADA_QUADROS:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" quadros "$TMP/Brain" || echo "aviso: os quadros não entraram"
+[[ "${METIS_BANCADA_AUTOMACOES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" automacoes "$CASA" || echo "aviso: as automações não entraram"
 [[ "${METIS_BANCADA_ESTUDO:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" estudo "$TMP/Brain" "$CASA" || echo "aviso: o estudo não entrou"
 [[ "${METIS_BANCADA_WORKTREES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" worktrees "$TMP/projetos/loja" "$TMP/preferencias" || echo "aviso: worktrees não entraram"
 sleep 1.5

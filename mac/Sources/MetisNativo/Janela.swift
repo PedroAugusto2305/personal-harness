@@ -78,7 +78,7 @@ struct Raiz: View {
             case .estudo: EstudoTela(estado: estado)
             case .brain: BrainTela(estado: estado)
             case .quadros: QuadrosTela(estado: estado)
-            default: TelaPorVir(estado: estado, tela: estado.tela)
+            case .automacoes: AutomacoesTela(estado: estado)
             }
         }
     }
@@ -210,30 +210,14 @@ struct LinhaDeSessao: View {
     }
 }
 
-/// As telas que ainda não estão no app nativo: de que fase elas são e o atalho para a MÊTIS atual.
-struct TelaPorVir: View {
-    let estado: EstadoApp
-    let tela: Tela
-    @Environment(\.tema) private var tema
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Text(tela.rotulo).font(.metisTitulo(26)).foregroundStyle(tema.cor("tx"))
-            Text("Esta tela chega ao app nativo na \(tela.fase) (docs/MIGRACAO-SWIFT.md, seção 6). Até lá, ela segue na MÊTIS atual, ligada ao mesmo núcleo.")
-                .font(.metis(13.5)).foregroundStyle(tema.cor("mut")).multilineTextAlignment(.center).frame(maxWidth: 460)
-            Button("Abrir a MÊTIS atual") { Janelas.abrirMetisAtual() }.buttonStyle(BotaoMetis(papel: .primario)).padding(.top, 6)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-struct AvisoDeFase: View {
+/// Uma explicação em destaque, dentro de uma página.
+struct NotaDeAviso: View {
     @Environment(\.tema) private var tema
     let texto: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "hammer").font(.system(size: 12)).foregroundStyle(tema.cor("acc"))
+            Image(systemName: "info.circle").font(.system(size: 12)).foregroundStyle(tema.cor("acc"))
             Text(texto).font(.metis(12.5)).foregroundStyle(tema.cor("mut"))
         }
         .padding(12)

@@ -142,8 +142,7 @@ public enum Toque {
 extension Nucleo {
     /// O nome de cada automação, para o aviso do erro dizer qual foi.
     public func nomesDasAutomacoes() async throws -> [String: String] {
-        struct A: Decodable { var id: String; var name: String? }
-        return Dictionary(try await get("/automations", como: [A].self).map { ($0.id, $0.name ?? $0.id) }) { a, _ in a }
+        Dictionary(try await automacoes().map { ($0.id, $0.nome) }) { a, _ in a }
     }
 
     public func lancamento() async throws -> Lancamento { try await get("/sistema/lancamento") }
