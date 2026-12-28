@@ -23,6 +23,19 @@ public struct Agente: Codable, Sendable, Identifiable, Hashable {
     public var model: String?
     /// As contas da central que ele usa: vazio, todas; `nenhum`; ou os ids separados por vírgula.
     public var connectors: String?
+    /// Etapa 9a: a dor que ele resolve, a conta da CLI, o papel e o que vai na linha de comando.
+    public var pain: String?
+    public var account: String?
+    public var prompt: String?
+    public var args: String?
+    public var env: String?
+    public var command: String?
+    /// Quadros da sprite antiga em pixel art (0 ou 1: um quadro só).
+    public var sprite_frames: Int?
+    /// Os efeitos vivos em volta da sprite (v1.13.0), a cor (vazia: automática) e a força.
+    public var effects: [String]?
+    public var effect_color: String?
+    public var effect_strength: String?
 
     public init(id: String, name: String, color: String? = nil, sprite: Bool? = nil) {
         self.id = id

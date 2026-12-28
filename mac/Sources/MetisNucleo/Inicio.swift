@@ -220,8 +220,10 @@ public struct MesaDoAgente: Sendable, Equatable, Identifiable {
         let rotina = rotinas.first { $0.active && ($0.agent == agente.id || $0.agent == agente.name) }
         let fala = ultimo.map { Texto.corrido($0.preview, 160) } ?? ""
         let proxima = Texto.quando(rotina?.next, agora: agora)
+        // Com a conversa aberta e sem nenhuma fala guardada, diz qual é ela.
+        let aberta = sessao.flatMap { $0.viva ? ($0.status == "waiting" ? "Espera uma resposta sua em “\($0.title)”." : "Conversa aberta: \($0.title).") : nil }
         var mesa = MesaDoAgente(estado: "idle", agente: agente, sessao: sessao, situacao: "parado", balao: fala.isEmpty ? "livre agora" : Texto.corrido(fala, 26),
-                                mensagem: !fala.isEmpty ? fala : rotina.map { "Dormindo até \(proxima ?? $0.time): \($0.name)." } ?? "Sem conversa ainda. Abra o terminal para chamar.")
+                                mensagem: !fala.isEmpty ? fala : aberta ?? rotina.map { "Dormindo até \(proxima ?? $0.time): \($0.name)." } ?? "Sem conversa ainda. Abra uma para chamar.")
         switch sessao?.status {
         case "waiting":
             mesa.estado = "waiting"

@@ -40,6 +40,8 @@ PORTA=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); p
 export URL="http://127.0.0.1:$PORTA"
 mkdir -p "$CASA/.harness" "$TMP/Brain/01-PROJETOS/Loja" "$TMP/worktrees" "$TMP/projetos/loja/Sources" "$TMP/projetos/vazia" "$TMP/perfis" "$TMP/bin"
 cp "$AQUI/scripts/isolado/claude" "$AQUI/scripts/isolado/conversa.jsonl" "$TMP/bin/"
+# Etapa 9a: o estúdio da sprite pede ao `codex` de mentira, com o Python do núcleo (ele usa o Pillow).
+sed "1s|.*|#!$(dirname "$CORE")/python|" "$AQUI/scripts/isolado/codex" > "$TMP/bin/codex" && chmod +x "$TMP/bin/codex"
 printf 'import Foundation\n\nstruct Barra {\n    var texto = ""\n}\n' > "$TMP/projetos/loja/Sources/Barra.swift"
 python3 "$AQUI/scripts/isolado/semear.py" cofre "$TMP/Brain"
 python3 "$AQUI/scripts/isolado/semear.py" artefatos "$CASA" "$TMP/projetos/loja"
@@ -55,6 +57,7 @@ AMBIENTE=(env -u HARNESS_SESSION_ID -u HARNESS_CORE_URL "HOME=$CASA" "HARNESS_HO
   "HARNESS_CLAUDE_JSON=$CASA/.claude.json" "BRAIN_VAULT=$TMP/Brain" METIS_TESTE_RAPIDO=1 "PATH=$TMP/bin:$PATH"
   # O cofre dos conectores é um arquivo daqui, nunca o Keychain do Mac.
   "PYTHONPATH=$AQUI/scripts/isolado" PYTHON_KEYRING_BACKEND=cofre_de_arquivo.Cofre "METIS_BANCADA_COFRE=$TMP/cofre.json")
+export METIS_BANCADA_SPRITES="${METIS_BANCADA_SPRITES:-}" POSES="$CASA/.harness/agentes/sprites"
 "${AMBIENTE[@]}" "$CORE" > "$TMP/nucleo.log" 2>&1 &
 NUCLEO=$!
 fim() {

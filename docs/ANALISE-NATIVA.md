@@ -92,7 +92,7 @@ main                    intocada; é a MÊTIS que o Pedro usa
 | 7d | Conectores, Ajustes, sino e atalhos remapeáveis | **pronta** em `nativa/conectores` |
 | 7e | Criar, apagar, renomear e fixar worktree, e a cor e o apelido do projeto, na coluna dos Terminais (falta achada na 7d) | **pronta** em `nativa/worktrees` |
 | 8 | Corte: a MÊTIS atual passa a receber só correção | decisão do Pedro |
-| 9a | Agentes (Templo, sprites, estúdio) | falta |
+| 9a | Agentes (Templo, sprites, estúdio) | **pronta** em `nativa/agentes` |
 | 9b | Estudo | falta |
 | 9c | Brain (nota, grafo, editor) | falta |
 | 9d | Quadros e Automações | falta |

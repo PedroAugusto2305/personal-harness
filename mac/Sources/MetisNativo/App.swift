@@ -18,6 +18,8 @@ import WebKit
 struct Pedido {
     var tela = "inicio"
     var projeto: String?
+    /// Etapa 9a, com `--tela agentes`: o agente escolhido; `--modo lista|papel|sprite|novo` abre a lista ou o editor.
+    var agente: String?
     var capa: String?
     var semAbertura = false
     var acao: String?
@@ -91,6 +93,7 @@ struct Pedido {
             case "--linha": pedido.linha = proximo()
             case "--fazer": if let id = proximo() { pedido.fazer.append(id) }
             case "--projeto": pedido.projeto = proximo()
+            case "--agente": pedido.agente = proximo()
             case "--capa": pedido.capa = proximo()
             case "--sem-abertura": pedido.semAbertura = true
             case "--acao": pedido.acao = proximo()

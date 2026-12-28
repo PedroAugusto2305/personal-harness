@@ -10,6 +10,7 @@ METIS_BANCADA_SPRITES=<pasta> usa as sprites `<id do agente>.png` dela; sem isso
 import json
 import os
 import random
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -60,6 +61,9 @@ body{margin:0;font:16px/1.5 -apple-system,sans-serif;background:#f6f3ec;color:#2
 <script>document.getElementById("c").textContent=(742/18240*100).toFixed(1).replace(".",",")+"%"</script></html>"""
 AGENTES = [("Aurora", "Interface e design", "#bd93f9"), ("Dédalo", "Constrói e refatora", "#82a0ff"), ("Paladino", "Revisa e testa", "#7ee2a8"),
            ("Sócrates", "Estudo", "#ffb86c"), ("Hermes", "Recados e tarefas", "#ff79c6")]
+#: Etapa 9a (METIS_BANCADA_AGENTES=1): a Casa cheia, com poses e efeitos.
+MAIS_AGENTES = [("Agamenon", "Vendas e planilhas", "#ffb86c"), ("Imu", "Segurança", "#ff5555"), ("Platao", "Estudo", "#8be9fd"), ("Ronda", "Vigia da produção", "#f1fa8c")]
+EFEITOS = {"Aurora": ["aura", "brilho"], "Dédalo": ["brilho", "faiscas"], "Imu": ["raios", "aura", "brilho"], "Agamenon": ["faiscas"], "Hermes": ["raios"]}
 
 
 def artefatos(casa: Path, projeto: str) -> None:
@@ -110,12 +114,24 @@ def pedir(metodo: str, caminho: str, corpo=None, tipo="application/json"):
 
 
 def nucleo() -> None:
-    pasta = os.environ.get("METIS_BANCADA_SPRITES")
+    pasta = Path(os.environ["METIS_BANCADA_SPRITES"]).expanduser() if os.environ.get("METIS_BANCADA_SPRITES") else None
     modelo = AQUI.parents[2] / "core/src/harness_core/assets/sprite-modelo.png"
-    for nome, papel, cor in AGENTES:
-        a = pedir("POST", "/agents", {"name": nome, "description": papel, "color": cor, "prompt": f"{papel}."})
-        sprite = Path(pasta).expanduser() / f"{a['id']}.png" if pasta else modelo
-        pedir("POST", f"/agents/{a['id']}/sprite", (sprite if sprite.exists() else modelo).read_bytes(), "image/png")
+    muitos = os.environ.get("METIS_BANCADA_AGENTES") == "1"
+    for nome, papel, cor in AGENTES + (MAIS_AGENTES if muitos else []):
+        corpo = {"name": nome, "description": papel, "color": cor, "prompt": f"{papel}."}
+        if muitos:
+            corpo |= {"pain": "O que ficava para depois e nunca saía.", "model": "opus" if nome == "Dédalo" else "", "tipo": "estudo" if papel == "Estudo" else "trabalho",
+                      "prompt": f"# {nome}\n\nVocê é {nome}, da equipe do Pedro. {papel}, sempre com um resultado que dá para conferir.\n\n## Como trabalha\n\n1. Lê o pedido e o projeto.\n2. Faz o menor passo que resolve.\n3. Confere e conta o que fez.\n"}
+        a = pedir("POST", "/agents", corpo)
+        if muitos and nome == "Ronda":
+            continue  # sem sprite: o busto desenhado
+        sprite = pasta / f"{a['id']}.png" if pasta else modelo
+        pedir("POST", f"/agents/{a['id']}/sprite", next(p for p in (sprite, sprite.with_name("moneta.png"), modelo) if p.exists()).read_bytes(), "image/png")
+        # As poses só saem do estúdio: aqui os arquivos vão direto para a pasta isolada.
+        for pose in pasta.glob(f"{a['id']}-pose-*.png") if pasta else []:
+            shutil.copy(pose, Path(os.environ["POSES"]) / pose.name)
+        if muitos and nome in EFEITOS:
+            pedir("PUT", f"/agents/{a['id']}/effects", {"effects": EFEITOS[nome], "color": "", "strength": "forte" if "raios" in EFEITOS[nome] else "normal"})
     pedir("POST", "/rotinas", {"name": "Check-in de estudo", "agent": "socrates", "days": list(range(7)), "time": "09:00", "prompt": "oi", "notify": False})
     pedir("POST", "/rotinas", {"name": "Fechar o dia", "agent": "hermes", "days": list(range(7)), "time": "23:50", "prompt": "oi", "notify": False})
 

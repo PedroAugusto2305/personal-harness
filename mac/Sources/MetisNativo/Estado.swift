@@ -101,6 +101,8 @@ final class EstadoApp {
     @ObservationIgnored private(set) var painel: PainelEstado!
     /// Etapa 7b: o Kanban (as tarefas, a coluna Auto, os lotes e o cartão aberto).
     @ObservationIgnored private(set) var kanban: KanbanEstado!
+    /// Etapa 9a: a Casa dos agentes (o Templo, a ficha e o editor com o estúdio da sprite).
+    @ObservationIgnored private(set) var casa: CasaEstado!
     /// Etapa 7d: o sino, os atalhos em vigor e os comandos salvos.
     @ObservationIgnored private(set) var sino: SinoEstado!
     let atalhos = AtalhosEstado.casa
@@ -192,6 +194,7 @@ final class EstadoApp {
         terminais = TerminaisEstado(app: self)
         painel = PainelEstado(app: self)
         kanban = KanbanEstado(app: self)
+        casa = CasaEstado(app: self)
         sino = SinoEstado(app: self)
         // No init o `didSet` da tela não roda: o pedido de aba ou de projeto vai direto aos Terminais.
         switch pedido.telaInicial {
@@ -335,7 +338,10 @@ final class EstadoApp {
         case .projetos(let lista):
             projetos = lista
             Task { await terminais.lerWorktrees() }
-        case .agentes(let lista): agentes = lista
+        case .agentes(let lista):
+            agentes = lista
+            casa.editor?.sincronizar(lista)
+        case .sprite(let trabalho): casa.editor?.estudio.andou(trabalho)
         case .barra(let estado): barra = estado
         case .ajustes(let novos): aplicarAjustes(novos)
         case .uso(let novo): uso = novo

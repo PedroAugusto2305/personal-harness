@@ -269,18 +269,52 @@ struct CampoCurto: View {
     }
 }
 
-/// Um ponto que pulsa enquanto o agente trabalha.
+/// Um ponto que pulsa enquanto algo acontece. Quem pulsa é o Core Animation: no SwiftUI, uma animação que
+/// não acaba refaz o layout da janela a cada quadro (um ponto só custava 16% de um núcleo).
 struct PontoVivo: View {
     let cor: Color
     var vivo = false
     @Environment(\.accessibilityReduceMotion) private var semMovimento
 
     var body: some View {
-        if vivo && !semMovimento {
-            Circle().fill(cor).frame(width: 6, height: 6)
-                .phaseAnimator([1, 0.35]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 0.8) }
-        } else {
-            Circle().fill(cor).frame(width: 6, height: 6)
+        if vivo && !semMovimento { Pulso(cor: NSColor(cor)).frame(width: 6, height: 6) } else { Circle().fill(cor).frame(width: 6, height: 6) }
+    }
+
+    private struct Pulso: NSViewRepresentable {
+        let cor: NSColor
+        func makeNSView(context: Context) -> Ponto { Ponto() }
+        func updateNSView(_ v: Ponto, context: Context) { v.ponto.backgroundColor = cor.cgColor }
+
+        final class Ponto: NSView {
+            let ponto = CALayer()
+
+            init() {
+                super.init(frame: .zero)
+                wantsLayer = true
+                layer?.addSublayer(ponto)
+            }
+
+            @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+            override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+            override func layout() {
+                super.layout()
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                ponto.frame = bounds
+                ponto.cornerRadius = bounds.width / 2
+                CATransaction.commit()
+            }
+
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                ponto.removeAllAnimations()
+                guard window != nil else { return }
+                let pulsa = CABasicAnimation(keyPath: "opacity")
+                (pulsa.fromValue, pulsa.toValue, pulsa.duration, pulsa.autoreverses, pulsa.repeatCount) = (1, 0.35, 0.8, true, .infinity)
+                pulsa.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                ponto.add(pulsa, forKey: "pulsa")
+            }
         }
     }
 }
