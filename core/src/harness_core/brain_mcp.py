@@ -7,7 +7,7 @@
 - `metis brain contexto`: hook SessionStart do ~/.claude/settings.json. Imprime os
   precedentes de outros projetos e as sugestões pendentes do projeto da pasta.
 
-Nenhum dos dois carrega o modelo de significado (1,5 GB por processo): usam os vetores já
+Nenhum dos dois carrega o modelo de significado (quem carrega é o núcleo): usam os vetores já
 guardados no brain.db pelo núcleo e, para texto livre, pedem o vetor ao núcleo se ele
 estiver aberto; senão, a busca fica só por palavra.
 """

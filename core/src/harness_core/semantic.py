@@ -5,8 +5,9 @@ um modelo estático (tabela de vetores por pedaço de palavra, sem transformer):
 numpy no Mac Intel e entende português. Cada texto vira 256 números; duas notas parecidas
 no sentido ficam com vetores próximos (cosseno), mesmo sem palavra em comum.
 
-Guardamos uma cópia local em float16 (~260 MB em disco) em ~/.harness/modelos. Carregado,
-ele ocupa ~1,5 GB de memória (630 MB são o tokenizador de 500 mil pedaços), então:
+Guardamos uma cópia local em float16 (~260 MB em disco) em ~/.harness/modelos. Pela biblioteca
+ele ocupa ~1 GB de memória; o `modelo_leve.py` lê a mesma tabela direto do disco, com o mesmo
+resultado, e soma poucos MB (a biblioteca fica de reserva, se o formato do modelo mudar). Ainda:
 - só o núcleo da MÊTIS carrega o modelo, sob demanda, e solta depois de 20 min parado;
 - os vetores das notas ficam no brain.db, e o MCP e o hook de fora da MÊTIS usam esses
   vetores sem carregar nada (texto livre vai ao núcleo, se estiver aberto).
@@ -27,6 +28,8 @@ from pathlib import Path
 from typing import Callable
 
 import numpy as np
+
+from . import modelo_leve
 
 MODEL_ID = "minishlab/potion-multilingual-128M"
 MODEL_URL = "https://huggingface.co/minishlab/potion-multilingual-128M"
@@ -78,6 +81,7 @@ class Embedder:
         self._used = 0.0
         self.error = ""
         self.loads = 0
+        self.reserva = ""  # por que a leitura leve não serviu e o modelo inteiro subiu para a memória
 
     # --- estado ------------------------------------------------------------------
 
@@ -103,7 +107,7 @@ class Embedder:
         else:
             state = "parado"  # instalado, fora da memória até a próxima consulta
         size = sum(p.stat().st_size for p in self.local.glob("*") if p.is_file()) if self.installed else 0
-        return {"state": state, "model": MODEL_ID, "url": MODEL_URL, "error": self.error, "disk_mb": round(size / 1e6), "loads": self.loads}
+        return {"state": state, "model": MODEL_ID, "url": MODEL_URL, "error": self.error, "disk_mb": round(size / 1e6), "loads": self.loads, "reserva": self.reserva}
 
     # --- download ----------------------------------------------------------------
 
@@ -135,8 +139,13 @@ class Embedder:
 
     # --- carga -------------------------------------------------------------------
 
-    @staticmethod
-    def _load_model(path: Path):
+    def _load_model(self, path: Path):
+        try:
+            model = modelo_leve.load(path)
+            self.reserva = ""
+            return model
+        except Exception as exc:  # formato novo do modelo ou arquivo estragado: a busca continua, só que pesada
+            self.reserva = str(exc) or type(exc).__name__
         from model2vec import StaticModel
 
         return StaticModel.from_pretrained(str(path), force_download=False)
