@@ -63,7 +63,41 @@ public enum RealceDeCodigo {
         }
     }
 
+    /// O Markdown das notas: o frontmatter, os títulos, as caixas do Obsidian, os links, o código e as tarefas.
+    static func markdown(_ texto: String) -> [Pedaco] {
+        var saida: [Pedaco] = []
+        func por(_ tipo: Tipo, _ t: some StringProtocol) {
+            if t.isEmpty { return }
+            if saida.last?.tipo == tipo { saida[saida.count - 1].texto += t } else { saida.append(Pedaco(tipo, String(t))) }
+        }
+        let linhas = texto.split(separator: "\n", omittingEmptySubsequences: false)
+        var cerca = false, cabeca = linhas.first == "---"
+        let miudo = /`[^`]+`|!?\[\[[^\]]*\]\]|!?\[[^\]]*\]\([^)]*\)|\*\*[^*]+\*\*|https?:\/\/\S+/
+        for (i, linha) in linhas.enumerated() {
+            defer { if i < linhas.count - 1 { por(.normal, "\n") } }
+            if cabeca {
+                if linha == "---" { por(.comentario, linha); if i > 0 { cabeca = false } } else if let d = linha.firstIndex(of: ":") { por(.tipo, linha[..<d]); por(.normal, linha[d...]) } else { por(.normal, linha) }
+                continue
+            }
+            let limpa = linha.drop { $0 == " " || $0 == "\t" }
+            if limpa.hasPrefix("```") { cerca.toggle(); por(.comentario, linha); continue }
+            if cerca { por(.texto, linha); continue }
+            let nivel = linha.prefix { $0 == "#" }.count
+            if (1...6).contains(nivel), linha.dropFirst(nivel).first == " " { por(.palavra, linha); continue }
+            var resto = linha[...]
+            if let m = linha.prefixMatch(of: /\s*(>\s*)*(\[![\w-]+\][+-]?|[-*+] \[[ xX]\] |[-*+] |\d+\. |>\s*)/) { por(.marca, linha[m.range]); resto = linha[m.range.upperBound...] }
+            while let m = resto.firstMatch(of: miudo) {
+                por(.normal, resto[..<m.range.lowerBound])
+                por(resto[m.range].hasPrefix("`") ? .texto : resto[m.range].hasPrefix("**") ? .numero : .funcao, resto[m.range])
+                resto = resto[m.range.upperBound...]
+            }
+            por(.normal, resto)
+        }
+        return saida
+    }
+
     public static func pedacos(_ codigo: String, lingua nome: String) -> [Pedaco] {
+        if codigo.utf8.count <= maximo, ["md", "markdown", "mdx"].contains(nome.lowercased()) { return markdown(codigo) }
         guard codigo.utf8.count <= maximo, let l = lingua(nome) else { return [Pedaco(.normal, codigo)] }
         let c = Array(codigo)
         var saida: [Pedaco] = []

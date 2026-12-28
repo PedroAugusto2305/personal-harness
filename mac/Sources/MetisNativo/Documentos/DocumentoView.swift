@@ -7,6 +7,7 @@ extension Documento {
         case .diff: "plus.forwardslash.minus"
         case .conflito: "arrow.triangle.merge"
         case .artefato: "doc.richtext"
+        case .nota: "brain"
         case .arquivo:
             switch TipoDeArquivo.de(caminho) {
             case .imagem: "photo"
@@ -33,7 +34,7 @@ struct DocumentoView: View {
             switch documento.tipo {
             case .diff: DiffDoArquivo(estado: estado, documento: documento, tirar: tirar)
             case .conflito: ConflitoView(estado: estado, documento: documento, tirar: tirar)
-            case .arquivo: ArquivoView(estado: estado, documento: documento, tirar: tirar)
+            case .arquivo, .nota: ArquivoView(estado: estado, documento: documento, tirar: tirar)
             case .artefato: ArtefatoAoLado(estado: estado, documento: documento, tirar: tirar)
             }
         }

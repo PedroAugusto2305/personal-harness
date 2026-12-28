@@ -3,7 +3,8 @@ import Foundation
 /// Uma aba que não é terminal (etapa 7c, `lib/docs.ts`): o diff de um arquivo, um arquivo, um conflito ou um
 /// artefato. Mora na divisão da worktree ao lado dos terminais, pelo `id`.
 public struct Documento: Codable, Sendable, Equatable, Identifiable {
-    public enum Tipo: String, Codable, Sendable { case diff, arquivo, conflito, artefato }
+    /// `nota`: do vault, aberta e gravada pela rota do Brain (o índice acompanha na hora).
+    public enum Tipo: String, Codable, Sendable { case diff, arquivo, conflito, artefato, nota }
     public var tipo: Tipo
     /// A worktree (ou a pasta) do arquivo.
     public var raiz: String
@@ -34,6 +35,7 @@ public struct Documento: Codable, Sendable, Equatable, Identifiable {
         case .conflito: "Conflito · \(nome)"
         case .arquivo: nome
         case .artefato: "Artefato"
+        case .nota: nome.hasSuffix(".md") ? String(nome.dropLast(3)) : nome
         }
     }
 
@@ -75,6 +77,10 @@ public struct TextoDeArquivo: Codable, Sendable, Equatable {
     /// sha256 do arquivo inteiro: o editor só grava se ninguém mudou desde que abriu.
     public var hash: String?
     public var utf8: Bool?
+
+    public init(path: String, size: Int, binary: Bool, truncated: Bool, text: String, hash: String?, utf8: Bool?) {
+        (self.path, self.size, self.binary, self.truncated, self.text, self.hash, self.utf8) = (path, size, binary, truncated, text, hash, utf8)
+    }
 
     /// Por que não dá para editar (nil: dá).
     public var travado: String? {
