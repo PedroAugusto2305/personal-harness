@@ -63,7 +63,7 @@ public enum Evento: Sendable, Equatable {
     case outro(String)
 
     /// O que mudou, para cada tela reler só o que usa.
-    public enum Assunto: Sendable, Hashable { case brain, rotinas, precedentes, artefatos, worktrees }
+    public enum Assunto: Sendable, Hashable { case brain, rotinas, precedentes, artefatos, worktrees, estudo, notebook }
 
     private struct Envelope: Decodable { var type: String }
 
@@ -149,7 +149,9 @@ public enum Evento: Sendable, Equatable {
         case "sprite.job":
             struct E: Decodable { var job: TrabalhoDeSprite }
             return ler(E.self).map { .sprite($0.job) }
-        case "routines", "routine.run", "study": return .mudou(.rotinas)
+        case "routines", "routine.run": return .mudou(.rotinas)
+        case "study", "estudo.mudou", "estudo.agente": return .mudou(.estudo)
+        case "notebooklm", "notebooklm.caderno": return .mudou(.notebook)
         case "suggestions": return .mudou(.precedentes)
         case "artefatos": return .mudou(.artefatos)
         case "worktrees": return .mudou(.worktrees)

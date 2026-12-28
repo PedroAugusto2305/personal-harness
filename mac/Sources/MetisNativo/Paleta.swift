@@ -217,6 +217,9 @@ struct Paleta: View {
             ItemDaPaleta(id: "novo-codex", grupo: grupo, rotulo: "Novo Codex", dica: aqui, tipo: "codex") { t.criar("codex") },
             ItemDaPaleta(id: "novo-shell", grupo: grupo, rotulo: "Novo terminal", dica: aqui, tecla: tecla(de: "terminal.novo"), tipo: "shell") { t.criar("shell") },
             ItemDaPaleta(id: "workspace", grupo: grupo, rotulo: "Novo workspace…", dica: "uma worktree com o agente já aberto", tecla: tecla(de: "workspace.novo"), simbolo: "arrow.triangle.branch") { estado.fazer("workspace.novo") },
+            ItemDaPaleta(id: "pomodoro", grupo: grupo, rotulo: estado.estudo.pomodoro.correndo ? "Parar o Pomodoro" : "Começar um Pomodoro de \(estado.estudo.pomodoro.foco) minutos", dica: estado.estudo.resumo?.foco ?? "", simbolo: "timer") {
+                if estado.estudo.pomodoro.correndo { estado.estudo.pararFoco() } else { estado.estudo.comecarFoco(); estado.tela = .estudo }
+            },
             ItemDaPaleta(id: "novo-agente", grupo: grupo, rotulo: "Novo agente…", dica: "o papel e a sprite", simbolo: "person.badge.plus") { estado.tela = .agentes; estado.casa.editar(nil) },
             ItemDaPaleta(id: "projeto-pasta", grupo: grupo, rotulo: "Adicionar projeto…", dica: "abrir uma pasta, clonar ou criar", simbolo: "folder.badge.plus") { t.dialogo = .projeto(voltar: false) },
             ItemDaPaleta(id: "historico", grupo: grupo, rotulo: "Retomar uma conversa…", dica: "Claude e Codex, todas as contas", simbolo: "clock.arrow.circlepath") {

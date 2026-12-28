@@ -205,7 +205,9 @@ public struct AchadoDoBrain: Codable, Sendable, Equatable, Identifiable {
     public var tipo: String
     public var projeto: String
     public var status: String
+    public var data: String?
     public var resumo: String
+    /// Trecho da busca, com `\u{02}`…`\u{03}` em volta das palavras achadas.
     public var snippet: String?
     public var via: [String]?
     public var id: String { path }

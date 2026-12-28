@@ -101,6 +101,8 @@ final class EstadoApp {
     @ObservationIgnored private(set) var painel: PainelEstado!
     /// Etapa 7b: o Kanban (as tarefas, a coluna Auto, os lotes e o cartão aberto).
     @ObservationIgnored private(set) var kanban: KanbanEstado!
+    /// Etapa 9b: o Estudo (o plano em foco, o mapa, as conversas com o agente de estudo e o Pomodoro).
+    @ObservationIgnored private(set) var estudo: EstudoEstado!
     /// Etapa 9a: a Casa dos agentes (o Templo, a ficha e o editor com o estúdio da sprite).
     @ObservationIgnored private(set) var casa: CasaEstado!
     /// Etapa 7d: o sino, os atalhos em vigor e os comandos salvos.
@@ -195,6 +197,7 @@ final class EstadoApp {
         painel = PainelEstado(app: self)
         kanban = KanbanEstado(app: self)
         casa = CasaEstado(app: self)
+        estudo = EstudoEstado(app: self)
         sino = SinoEstado(app: self)
         // No init o `didSet` da tela não roda: o pedido de aba ou de projeto vai direto aos Terminais.
         switch pedido.telaInicial {
@@ -369,6 +372,8 @@ final class EstadoApp {
         case .atividade(let evento): atividade = Array(([evento] + atividade.filter { $0.id != evento.id }).prefix(300))
         case .mudou(let assunto):
             mudancas[assunto, default: 0] += 1
+            // O placar do estudo também aparece no Início, que relê com as rotinas.
+            if assunto == .estudo { mudancas[.rotinas, default: 0] += 1 }
             if assunto == .artefatos { Task { await artefatosMudaram() } }
             if assunto == .worktrees { Task { await terminais.lerWorktrees() } }
         case .portas(let portas): for (id, lista) in portas where sessoes[id] != nil && sessoes[id]?.ports != lista { sessoes[id]?.ports = lista }

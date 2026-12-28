@@ -2,7 +2,7 @@ import Foundation
 
 /// Um aviso guardado no sino (`inbox.ts`): o que houve, de quem, e o que dá para fazer com ele.
 public struct AvisoDoSino: Codable, Sendable, Equatable, Identifiable {
-    public enum Tipo: String, Codable, Sendable { case terminou, espera, aprovacao, erro, versao }
+    public enum Tipo: String, Codable, Sendable { case terminou, espera, aprovacao, erro, versao, estudo }
     /// Um botão no aviso: publicar a versão lançada ou aplicar agora a que está pronta.
     public enum Acao: Codable, Sendable, Equatable { case publicar(String), atualizar(String) }
 
@@ -38,7 +38,7 @@ public struct AvisoDoSino: Codable, Sendable, Equatable, Identifiable {
         if let aprovacao { return "aprovacao:\(aprovacao)" }
         if let sessao { return "sessao:\(sessao)" }
         if let automacao { return "automacao:\(automacao)" }
-        return tipo == .versao ? "versao:" : ""
+        return tipo == .versao ? "versao:" : tipo == .estudo ? "estudo:" : ""
     }
 
     /// Esperar você e pedir aprovação tocam duas notas; o resto, uma.
@@ -62,7 +62,7 @@ public struct CaixaDeAvisos: Codable, Sendable, Equatable {
             case .espera: regras.espera
             case .aprovacao: regras.aprovacao
             case .erro: regras.erro
-            case .versao: true
+            case .versao, .estudo: true
             }
             if !ligado { return false }
         }

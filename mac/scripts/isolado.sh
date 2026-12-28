@@ -40,6 +40,7 @@ PORTA=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); p
 export URL="http://127.0.0.1:$PORTA"
 mkdir -p "$CASA/.harness" "$TMP/Brain/01-PROJETOS/Loja" "$TMP/worktrees" "$TMP/projetos/loja/Sources" "$TMP/projetos/vazia" "$TMP/perfis" "$TMP/bin"
 cp "$AQUI/scripts/isolado/claude" "$AQUI/scripts/isolado/conversa.jsonl" "$TMP/bin/"
+[[ -z "${METIS_BANCADA_LONGA:-}" ]] || echo "$METIS_BANCADA_LONGA" > "$TMP/bin/longa"
 # Etapa 9a: o estúdio da sprite pede ao `codex` de mentira, com o Python do núcleo (ele usa o Pillow).
 sed "1s|.*|#!$(dirname "$CORE")/python|" "$AQUI/scripts/isolado/codex" > "$TMP/bin/codex" && chmod +x "$TMP/bin/codex"
 printf 'import Foundation\n\nstruct Barra {\n    var texto = ""\n}\n' > "$TMP/projetos/loja/Sources/Barra.swift"
@@ -77,6 +78,7 @@ pedir GET "/artefatos?atualizar=true" >/dev/null || echo "aviso: artefatos não 
 criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"${4:+,\"agent\":\"$4\"}}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
 export S1 S2 S3
 S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
+[[ "${METIS_BANCADA_ESTUDO:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" estudo "$TMP/Brain" "$CASA" || echo "aviso: o estudo não entrou"
 [[ "${METIS_BANCADA_WORKTREES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" worktrees "$TMP/projetos/loja" "$TMP/preferencias" || echo "aviso: worktrees não entraram"
 sleep 1.5
 ARGS=("$@"); for i in "${!ARGS[@]}"; do case "${ARGS[$i]}" in @S1) ARGS[$i]=$S1;; @S2) ARGS[$i]=$S2;; @S3) ARGS[$i]=$S3;; esac; done  # as sessões semeadas, pelo nome

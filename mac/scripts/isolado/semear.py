@@ -136,6 +136,58 @@ def nucleo() -> None:
     pedir("POST", "/rotinas", {"name": "Fechar o dia", "agent": "hermes", "days": list(range(7)), "time": "23:50", "prompt": "oi", "notify": False})
 
 
+def estudo(vault: Path, casa: Path) -> None:
+    """Etapa 9b: um plano com cronograma e proposta, conceitos com respostas e uma pergunta para responder."""
+    hoje = date.today()
+    seg = hoje - timedelta(days=hoje.weekday())
+    dia = lambda semana, d=0: (seg + timedelta(days=7 * semana + d)).isoformat()  # noqa: E731
+    pedir("POST", "/estudo/planos", {"nome": "IA aplicada", "tema": "RAG e agentes", "inicio": dia(-2), "fim": dia(3, 6), "objetivo": "Pôr um **RAG** com avaliação em produção até o fim do período.", "nivel": "já usei APIs de modelos", "horas_semana": "5"})
+    focos = [("Embeddings e busca", "busca funcionando nas notas"), ("Chunking", "comparação de três cortes"), ("RAG com pgvector", "resposta com fonte citada"), ("Avaliação", ""), ("", ""), ("Revisão e entrega", "demo gravada")]
+    pedir("PUT", "/estudo/planos/IA%20aplicada/cronograma", {"semanas": [{"inicio": dia(i - 2), "fim": dia(i - 2, 6), "foco": f, "entrega": e} for i, (f, e) in enumerate(focos)]})
+    pedir("POST", "/estudo/planos", {"nome": "Inglês para entrevistas", "tema": "conversação técnica", "inicio": dia(0), "fim": dia(7, 6), "objetivo": "", "nivel": "", "horas_semana": ""})
+    pedir("PUT", "/estudo/foco", {"plano": "IA aplicada"})
+    pedir("PUT", "/estudo/agente", {"id": "socrates"})
+    for minutos, assunto in ((25, "RAG com pgvector"), (12, "Índices")):
+        pedir("POST", "/estudo/blocos", {"minutos": minutos, "assunto": assunto})
+    conceitos = [("Embeddings", 3, 5, 1, 3.8, 6, 1), ("Chunking", 2, 2, 3, 4.4, -1, 2), ("Índice HNSW", 1, 1, 2, 2.0, 0, 3), ("Reranking", 0, 0, 0, 0, None, 3), ("Avaliação de respostas", 2, 3, 1, 2.0, 4, 4), ("Similaridade de cosseno", 4, 7, 0, 4.6, 12, 1), ("Busca híbrida", 1, 0, 1, 3.0, 2, 3), ("Janela de contexto", 3, 4, 1, 4.0, 8, 2)]
+    for nome, dominio, certas, erradas, confianca, revisao, semana in conceitos:
+        c = pedir("POST", "/estudo/conceitos", {"nome": nome, "resumo": "", "semana": semana})
+        nota = vault / c["caminho"]
+        texto = nota.read_text(encoding="utf-8")
+        campos = {"dominio": dominio, "acertos": certas, "erros": erradas, "confianca_media": confianca, "calibracao": round(abs((confianca - 1) / 4 - certas / max(1, certas + erradas)), 2), "proxima_revisao": (hoje + timedelta(days=revisao)).isoformat() if revisao is not None else ""}
+        for chave, valor in campos.items():
+            texto = "\n".join(f"{chave}: {valor}" if linha.startswith(f"{chave}:") else linha for linha in texto.split("\n"))
+        if nome == "Índice HNSW":
+            texto += """
+## O que é
+
+Um grafo em camadas: a busca começa na de cima, com poucos pontos, e desce até a base. Troca um pouco de precisão por muita velocidade. Compare com [[Similaridade de cosseno]] e com a [[Busca híbrida|busca híbrida]].
+
+> [!tip] Quando usar
+> Acima de uns **50 mil** vetores. Abaixo disso, a busca exata já responde em milissegundos.
+
+```sql
+create index on notas using hnsw (vetor vector_cosine_ops) with (m = 16, ef_construction = 64);
+```
+
+> [!pergunta] Previsão
+> O que acontece com a busca se você aumentar o ef_search?
+> - [ ] Fica mais rápida e menos precisa
+> - [ ] Fica mais lenta e mais precisa
+> - [ ] O índice precisa ser refeito
+
+> [!warning] Cuidado
+> Filtro por coluna depois do índice pode devolver menos linhas que o limite.
+"""
+        nota.write_text(texto, encoding="utf-8")
+    pasta = casa / ".harness" / "estudo" / "propostas"
+    pasta.mkdir(parents=True, exist_ok=True)
+    base = [{"inicio": dia(i - 2), "fim": dia(i - 2, 6), "foco": f, "entrega": e} for i, (f, e) in enumerate(focos)]
+    novas = [{**base[2], "entrega": "resposta com fonte citada e teste"}, {**base[3], "foco": "Avaliação com perguntas reais", "entrega": "30 perguntas com gabarito"}, {**base[4], "foco": "Reranking e busca híbrida", "entrega": "ganho medido no gabarito"}]
+    proposta = {"autor": "Sócrates", "criada": time.time(), "pedido": "quero medir antes de otimizar", "resumo": "Puxei a avaliação para antes do reranking: sem gabarito, não dá para saber se a mudança ajudou.", "semanas": novas, "base": base}
+    (pasta / "IA aplicada.json").write_text(json.dumps({"proposta": proposta, "do_agente": {base[3]["inicio"]: base[3]}}, ensure_ascii=False), encoding="utf-8")
+
+
 def eventos(arquivo: Path) -> None:
     """Os eventos `kanban.auto` e `kanban.lotes`, com os ids das tarefas do cofre: a tela os recebe por `--eventos`."""
     lidas = json.loads(urllib.request.urlopen(urllib.request.Request(os.environ["URL"] + "/kanban/tarefas", headers={"X-Harness-Token": os.environ["TOKEN"]}), timeout=10).read())
@@ -308,6 +360,8 @@ if sys.argv[1] == "cofre":
     cofre(Path(sys.argv[2]))
 elif sys.argv[1] == "artefatos":
     artefatos(Path(sys.argv[2]), sys.argv[3])
+elif sys.argv[1] == "estudo":
+    estudo(Path(sys.argv[2]), Path(sys.argv[3]))
 elif sys.argv[1] == "ajustes":
     ajustes(Path(sys.argv[2]), sys.argv[3])
 elif sys.argv[1] == "conectores":

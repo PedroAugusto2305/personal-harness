@@ -93,7 +93,7 @@ main                    intocada; é a MÊTIS que o Pedro usa
 | 7e | Criar, apagar, renomear e fixar worktree, e a cor e o apelido do projeto, na coluna dos Terminais (falta achada na 7d) | **pronta** em `nativa/worktrees` |
 | 8 | Corte: a MÊTIS atual passa a receber só correção | decisão do Pedro |
 | 9a | Agentes (Templo, sprites, estúdio) | **pronta** em `nativa/agentes` |
-| 9b | Estudo | falta |
+| 9b | Estudo | **pronta** em `nativa/estudo` |
 | 9c | Brain (nota, grafo, editor) | falta |
 | 9d | Quadros e Automações | falta |
 | 10 | Troca do app, `v2.0.0` | falta |

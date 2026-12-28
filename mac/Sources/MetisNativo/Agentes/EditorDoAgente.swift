@@ -58,7 +58,8 @@ private struct Grupo<Conteudo: View>: View {
     }
 }
 
-private struct Rotulado<Conteudo: View>: View {
+/// Um campo com o nome em cima e, se precisar, uma explicação embaixo.
+struct Rotulado<Conteudo: View>: View {
     let rotulo: String
     var texto: String?
     @ViewBuilder let conteudo: Conteudo
