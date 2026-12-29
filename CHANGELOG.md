@@ -2,6 +2,14 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v2.0.1 · 2 correções
+
+Lançada pelo `metis lancar`, com os commits desde a v2.0.0.
+
+- **Correções:**
+  - a barra recolhida cabe os três botões da janela e fica centralizada
+  - a primeira abertura não sobe dois núcleos e o app liga mesmo aberto em segundo plano
+
 ## v2.0.0 · a MÊTIS é um app de Mac nativo, todo em Swift
 
 A janela em Tauri e a tela em React saem; entra o app em Swift ([`mac/`](mac/README.md)), que vinha sendo feito ao lado desde a 1.20.0. O núcleo em Python, os dados, as contas, os terminais e os comandos `metis` são os mesmos. O caminho todo está em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md).
