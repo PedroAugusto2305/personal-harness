@@ -99,6 +99,7 @@ public enum BuscaNosAjustes {
         .init(.aparencia, "Tema", "appearance theme colors dark light cores escuro claro dracula grafite apariencia"),
         .init(.aparencia, "Criar tema com prompt", "prompt theme generate gerar ia ai cores colors crear"),
         .init(.aparencia, "Importar do VS Code ou do Obsidian", "vscode cursor obsidian import theme importar tema"),
+        .init(.aparencia, "Visual dos agentes", "dots sprites arte pintada templo monte chao avatar personagem agents look"),
         .init(.aparencia, "Fonte da interface", "font letra tipografia typography inter sf pro fuente"),
         .init(.aparencia, "Fonte do terminal e do código", "font mono monospace fira code jetbrains menlo editor"),
         .init(.aparencia, "Letra do terminal", "font size tamanho letra tamaño"),

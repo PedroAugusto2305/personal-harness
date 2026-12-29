@@ -29,7 +29,17 @@ private struct Casa: View {
                 cabeca(mesas, dia: casa.eDia(hora.date))
                 if mesas.isEmpty {
                     vazia
-                } else if casa.vista == .casa {
+                } else if Dots.ligados, casa.vista != .lista {
+                    CasaDosDots(mesas: mesas, chao: casa.vista == .chao, escolhido: casa.escolhido, escolher: { casa.escolhido = $0 }, abrir: { casa.abrir($0) })
+                        .overlay(alignment: .topTrailing) {
+                            if let mesa = mesas.first(where: { $0.id == casa.escolhido }) {
+                                FichaDoAgente(estado: estado, casa: casa, mesa: mesa, lugar: casa.vista == .chao ? "O chão" : "O monte") { casa.escolhido = nil }
+                                    .frame(width: 330).frame(maxHeight: .infinity, alignment: .top)
+                                    .background(tema.cor("side"), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .shadow(color: .black.opacity(0.3), radius: 24, y: 8).padding(16).id(mesa.id)
+                            }
+                        }
+                } else if casa.vista != .lista {
                     TemploView(estado: estado, casa: casa, mesas: mesas, dia: casa.eDia(hora.date))
                 } else {
                     ListaDeAgentes(estado: estado, casa: casa, mesas: mesas)
@@ -54,7 +64,8 @@ private struct Casa: View {
         ].filter { $0.0 > 0 }
         return HStack(spacing: 14) {
             Text("Casa dos agentes").font(.metisTitulo(22)).foregroundStyle(tema.cor("tx")).lineLimit(1).layoutPriority(2)
-            Segmentado(opcoes: [(CasaEstado.Vista.casa, "O Templo"), (.lista, "Lista")], escolhida: Binding(get: { casa.vista }, set: { casa.vista = $0 }))
+            Segmentado(opcoes: Dots.ligados ? [(CasaEstado.Vista.chao, "O chão"), (.casa, "O monte"), (.lista, "Lista")] : [(.casa, "O Templo"), (.lista, "Lista")],
+                       escolhida: Binding(get: { !Dots.ligados && casa.vista == .chao ? .casa : casa.vista }, set: { casa.vista = $0 }))
             // Sem espaço, o resumo sai antes dos botões: a cena e a barra lateral já dizem o mesmo.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
@@ -69,7 +80,7 @@ private struct Casa: View {
                 Color.clear.frame(width: 0, height: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if casa.vista == .casa {
+            if casa.vista != .lista, !Dots.ligados {
                 HStack(spacing: 2) {
                     BotaoDeSimbolo(simbolo: dia ? "sun.max.fill" : "sun.max", ajuda: casa.periodo == nil && dia ? "De dia (pela hora agora)" : "De dia", ligado: dia, tamanho: 28) { casa.escolher(dia: true) }
                     BotaoDeSimbolo(simbolo: dia ? "moon" : "moon.fill", ajuda: casa.periodo == nil && !dia ? "De noite (pela hora agora)" : "De noite", ligado: !dia, tamanho: 28) { casa.escolher(dia: false) }
@@ -261,7 +272,7 @@ private struct Morador: View {
     }
 }
 
-private struct Balao: View {
+struct Balao: View {
     let texto: String
     let cor: String?
     @Environment(\.tema) private var tema
@@ -388,9 +399,12 @@ struct FichaDoAgente: View {
                     if let dor = a.pain?.nadaSeVazio { bloco("Dor que resolve", dor) }
                     bloco("Missão", a.missao)
                     HStack(spacing: 10) {
-                        Text(a.sprite == true ? "Sprite pintada pelo GPT no modelo da MÊTIS." : "Sem sprite própria: o busto greco-romano.").font(.metis(12)).foregroundStyle(tema.cor("fnt"))
+                        Text(Dots.ligados ? "Dot: \(Dot.de(a).porque)." : a.sprite == true ? "Sprite pintada pelo GPT no modelo da MÊTIS." : "Sem sprite própria: o busto greco-romano.").font(.metis(12)).foregroundStyle(tema.cor("fnt"))
                         Spacer(minLength: 0)
-                        BotaoDeTexto(texto: a.sprite == true ? "Estúdio" : "Criar a sprite", cor: "acct") { casa.editar(a) }
+                        BotaoDeTexto(texto: Dots.ligados ? "Ver o dot" : a.sprite == true ? "Estúdio" : "Criar a sprite", cor: "acct") {
+                            casa.editar(a)
+                            if Dots.ligados { casa.editor?.aba = .sprite }
+                        }
                     }
                 }
                 .padding(18)
@@ -401,7 +415,7 @@ struct FichaDoAgente: View {
     }
 
     private var heroi: some View {
-        let cor = tema.corDe(mesa.agente)
+        let cor = Dots.ligados ? Tema.ns(Dot.de(mesa.agente).cor ?? tema["mut"]).swiftUI : tema.corDe(mesa.agente)
         return ZStack(alignment: .bottom) {
             LinearGradient(colors: [cor.opacity(0.28), cor.opacity(0.06)], startPoint: .bottom, endPoint: .top)
             Ellipse().fill(.black.opacity(0.3)).frame(width: 96, height: 12).blur(radius: 5).padding(.bottom, 8)

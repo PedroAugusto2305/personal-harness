@@ -6,7 +6,8 @@ import SwiftUI
 /// editor aberto. Fica no app: sair da tela no meio de um desenho não perde o estúdio.
 @MainActor @Observable
 final class CasaEstado {
-    enum Vista: String { case casa, lista }
+    /// `casa` é o Templo na arte pintada e o monte nos dots; `chao` só existe nos dots.
+    enum Vista: String { case casa, chao, lista }
 
     @ObservationIgnored unowned let app: EstadoApp
     var vista: Vista { didSet { Preferencias.casa.set(vista.rawValue, forKey: "casa.vista") } }
@@ -21,7 +22,12 @@ final class CasaEstado {
     init(app: EstadoApp) {
         self.app = app
         let p = Preferencias.casa
-        vista = p.string(forKey: "casa.vista").flatMap(Vista.init(rawValue:)) ?? .casa
+        let guardada = p.string(forKey: "casa.vista").flatMap(Vista.init(rawValue:))
+        // Na primeira vez com os dots, quem estava no Templo começa pelo chão, que mostra o que cada um pede.
+        let estreia = !p.bool(forKey: "casa.dots")
+        let primeira = estreia && guardada != .lista ? .chao : guardada ?? .chao
+        if estreia { p.set(true, forKey: "casa.dots"); p.set(primeira.rawValue, forKey: "casa.vista") }
+        vista = primeira
         periodo = p.string(forKey: "casa.periodo")
         escolhido = p.string(forKey: "casa.escolhido")
         guardados = p.data(forKey: "casa.lugares").flatMap { try? JSONDecoder().decode([String: LugarNoTemplo].self, from: $0) } ?? [:]
@@ -36,6 +42,7 @@ final class CasaEstado {
         switch p.modo {
         case "lista": vista = .lista
         case "casa": vista = .casa
+        case "chao": vista = .chao
         case "novo": editar(nil)
         case "papel", "sprite": if let a { editar(a) }
         default: break

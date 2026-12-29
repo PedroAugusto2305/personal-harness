@@ -6,6 +6,8 @@ OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de v
 
 ## O que já faz
 
+**Na 2.1.0:** os agentes viram **dots**: cada um é uma forma de cor chapada com dois olhos, desenhada pelo app, e os olhos dizem se ele trabalha, espera você, terminou, deu erro ou dorme. A Casa dos agentes ganhou **o chão** (separados pelo que pedem de você) e **o monte** (empilhados, dá para pegar e arrastar). A arte pintada e o Templo continuam guardados e voltam em Ajustes → Aparência → Visual dos agentes.
+
 **Na 2.0.0:** a MÊTIS passa a ser um **app de Mac nativo, todo em Swift** ([`mac/`](mac/README.md)): SwiftUI e AppKit nas telas, SwiftTerm nos terminais e um editor de código próprio. A janela em Tauri e a tela em React saíram do repositório. O núcleo em Python continua o mesmo, com os mesmos dados, terminais, contas e comandos `metis`. Os logins do navegador embutido, a permissão de avisos do Mac e as escolhas feitas na MÊTIS nativa de teste vêm junto. O que é página da web segue no WebKit do macOS: o navegador, os artefatos e as prévias de HTML e de diagrama. Voltar para a 1.21.3 é um botão em Ajustes → Sobre.
 
 **Na 1.18.0:** a **versão nova fica pronta antes de você precisar dela**. Quando aparece uma tag nova (logo depois de lançar, ao abrir e a cada 2 horas), a MÊTIS instalada monta a cópia e o app em segundo plano, com prioridade baixa, e sobe o núcleo novo num teste rápido, isolado dos seus dados, para ver se ele responde. Só a versão **pronta** é oferecida, e atualizar não espera mais o build. A que fica **com erro** não é oferecida: Ajustes → Sobre mostra o motivo, o registro e **Tentar de novo** (`metis preparar`). A versão em uso não muda durante a preparação.

@@ -14,7 +14,7 @@ struct EditorDoAgente: View {
                 Button { editor.voltar() } label: { Label("Casa dos agentes", systemImage: "chevron.left").labelStyle(Junto()) }
                     .buttonStyle(BotaoMetis(papel: .fantasma)).keyboardShortcut("[", modifiers: .command).help("Voltar (⌘[)")
                 Text(editor.rascunho.name.nadaSeVazio ?? "Novo agente").font(.metisTitulo(22)).foregroundStyle(tema.cor("tx")).lineLimit(1)
-                Segmentado(opcoes: [(EditorEstado.Aba.papel, "Papel"), (.sprite, "Sprite")], escolhida: $editor.aba)
+                Segmentado(opcoes: [(EditorEstado.Aba.papel, "Papel"), (.sprite, Dots.ligados ? "Dot" : "Sprite")], escolhida: $editor.aba)
                 Spacer(minLength: 0)
                 if let r = editor.resultado { Text(r.erro ?? r.feito ?? "").font(.metis(12.5)).foregroundStyle(tema.cor(r.erro == nil ? "mut" : "err")).lineLimit(1).truncationMode(.tail).help(r.erro ?? "") }
                 if editor.id == nil || editor.mudou, editor.rascunho.cli != "outra" {
@@ -30,7 +30,7 @@ struct EditorDoAgente: View {
             Rectangle().fill(tema.hair).frame(height: 1)
             switch editor.aba {
             case .papel: PapelDoAgente(estado: estado, editor: editor)
-            case .sprite: EstudioView(estado: estado, editor: editor, estudio: editor.estudio)
+            case .sprite: if Dots.ligados { DotDoAgente(editor: editor) } else { EstudioView(estado: estado, editor: editor, estudio: editor.estudio) }
             }
         }
     }

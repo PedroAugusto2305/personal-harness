@@ -53,6 +53,10 @@ A coluna dos Terminais (`Terminais/ColunaDeWorktrees.swift`) cria, apaga, renome
 
 Uma worktree fixada aparece duas vezes na coluna (no alto e no projeto). As duas linhas precisam de `id` diferente (`fixada:<caminho>`), senão a `LazyVStack` reaproveita a linha errada.
 
+### Os dots (2.1.0)
+
+O padrão desde a 2.1.0. `MetisNucleo/Dot.swift` tem a geometria (forma, rosto, olhos por estado, casca da física) e quem é quem; agente novo tira a forma do id e usa a cor dele. `Dots/` desenha: `DotParado` nos ícones, `DotVivo` no palco e o monte, onde o SpriteKit só faz a conta da física e dorme quando ninguém mexe. Quem escolhe entre dots e arte pintada é `VisualDosAgentes` (preferência `agentes.visual`; `METIS_DOTS=0|1` vale só para aquela abertura). As telas não sabem qual dos dois está ligado: pedem um `Busto` ou uma `SpriteDoAgente`.
+
 ### A Casa dos agentes e o estúdio da sprite (etapa 9a)
 
 `Agentes/` tem o Templo de Métis (dia e noite, câmera, arrastar de posto), a lista, a ficha e o editor, com uma aba para o papel e outra para a sprite. A regra mora em `MetisNucleo/Agentes.swift` (postos, câmera, rascunho, rotas) e `LeituraDaSprite.swift` (contorno e partes acesas da pintura, raios, busto greco-romano).
@@ -164,7 +168,7 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `--doc <nota.md>`, `--modo editar\|conversa\|nomes`, `--buscar <texto>` | Com `--tela brain`: a nota aberta, o editor (com `--escrever`), a conversa ou a busca |
 | `--modo mapa\|planos\|cadernos\|arquivos`, `--doc <nota.md>`, `--mandar conversa\|foco` | Com `--tela estudo`: a aba, uma nota do vault aberta, uma conversa de estudo ou o Pomodoro correndo |
 | `--doc <nome>`, `--cartao <trecho>`, `--modo adicionar` | Com `--tela quadros`: o quadro aberto, o cartão escolhido no meio e o menu de adicionar |
-| `--agente <id>`, `--modo casa\|lista\|papel\|sprite\|novo` | Com `--tela agentes`: quem está escolhido e a vista. No estúdio, `--mandar <pedido>` desenha e `--mandar poses` pinta as poses |
+| `--agente <id>`, `--modo chao\|casa\|lista\|papel\|sprite\|novo` | Com `--tela agentes`: quem está escolhido e a vista (`casa` é o monte nos dots e o Templo na arte pintada). No estúdio, `--mandar <pedido>` desenha e `--mandar poses` pinta as poses |
 | `--dialogo workspace[:branch\|:commit]\|projeto\|scripts\|apagar\|cores\|passar` | Com `--tela terminais`: a folha (ou o balão das cores) aberta, sobre a worktree da tela |
 | `--acao workspace:<nome>` / `--acao apagar-worktree` | Cria uma worktree com o Claude e um pedido, ou apaga a da tela. **Só na bancada isolada** (exige `METIS_PREFERENCIAS`) |
 | `--sessao <id>` / `--projeto <id>` | Com `--tela terminal` ou `--tela projeto`, qual sessão ou projeto mostrar nos Terminais. Para conferir tela, use um núcleo isolado |

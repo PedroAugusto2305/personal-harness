@@ -163,6 +163,8 @@ private struct Ator: View {
                 Text(mesa.balao).font(.metis(11)).foregroundStyle(tema.cor(mesa.estado == "waiting" ? "onacc" : "tx")).lineLimit(2).multilineTextAlignment(.center)
                     .padding(.horizontal, 9).padding(.vertical, 5)
                     .background(tema.cor(mesa.estado == "waiting" ? "wait" : mesa.estado == "error" ? "err" : "elev"), in: RoundedRectangle(cornerRadius: 9))
+                    // O dot é mais baixo que a arte pintada; quem espera pula e precisa do espaço.
+                    .padding(.bottom, Dots.ligados ? (mesa.estado == "waiting" ? -4 : -18) : 0).zIndex(1)
                 SpriteDoAgente(agente: mesa.agente, estado: estado, pose: mesa.estado, tamanho: 104)
                     .scaleEffect(sobre ? 1.04 : 1, anchor: .bottom).animation(.easeOut(duration: 0.15), value: sobre)
                 HStack(spacing: 6) {

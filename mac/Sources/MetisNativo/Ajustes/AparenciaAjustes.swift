@@ -28,6 +28,13 @@ struct AparenciaAjustes: View {
                 if !notas.isEmpty { Text("Ajustes de contraste: \(notas.joined(separator: "; ")).").font(.metis(12)).foregroundStyle(tema.cor("mut")).padding(.top, 8) }
                 importar.padding(.top, 10)
             }
+            Bloco(titulo: "Agentes") {
+                Cartao {
+                    Linha(titulo: "Visual dos agentes", detalhe: "Dots, desenhados pelo app, ou a arte pintada pelo GPT com o Templo. As artes ficam guardadas nos dois casos.", ultima: true) {
+                        Segmentado(opcoes: [(true, "Dots"), (false, "Arte pintada")], escolhida: Bindable(VisualDosAgentes.casa).dots)
+                    }
+                }
+            }
             Bloco(titulo: "Letras e tamanho") { letras }
             TemaDoTerminalAjustes(estado: estado)
         }

@@ -210,11 +210,19 @@ struct Busto: View {
     /// Descansando: sem cor e mais escuro.
     var apagado = false
 
-    var body: some View {
+    var body: some View { if Dots.ligados { dot } else { recorte } }
+
+    /// Até no ícone os olhos dizem como ele está.
+    private var dot: some View {
+        let sessao = estado.sessoesVivas.first { $0.agent == agente.id }
+        return DotParado(dot: Dot.de(agente), estado: apagado ? "sleeping" : ["working": "working", "waiting": "waiting"][sessao?.status ?? ""] ?? "idle", semente: agente.id, tamanho: tamanho)
+    }
+
+    private var recorte: some View {
         let forma = RoundedRectangle(cornerRadius: tamanho * 0.3)
         // A pixel art (tira de quadros) tem a cabeça maior e mais baixa que a arte pintada.
         let tira = (agente.sprite_frames ?? 0) > 1, zoom: CGFloat = tira ? 1.8 : 2.6, alto: CGFloat = tira ? 0.12 : 0.07
-        ZStack(alignment: .top) {
+        return ZStack(alignment: .top) {
             tema.corDe(agente).opacity(0.22)
             if let url = estado.nucleo?.sprite(agente: agente) {
                 ImagemDaSprite(url: url, lado: tamanho * zoom).offset(y: -tamanho * (zoom - 1) * alto)
@@ -244,7 +252,9 @@ struct SpriteDoAgente: View {
     let tamanho: CGFloat
 
     var body: some View {
-        if let nucleo = estado.nucleo, let url = nucleo.sprite(agente: agente, estado: pose) {
+        if Dots.ligados {
+            DotVivo(dot: Dot.de(agente), estado: pose, semente: agente.id).frame(width: tamanho, height: tamanho)
+        } else if let nucleo = estado.nucleo, let url = nucleo.sprite(agente: agente, estado: pose) {
             SpriteViva(url: url, estado: pose, efeitos: EfeitosVivos(agente), cor: agente.color, semente: agente.id).frame(width: tamanho, height: tamanho)
         } else {
             BustoDesenhado(agente: agente, lado: tamanho * 0.5).frame(width: tamanho, height: tamanho, alignment: .bottom)
