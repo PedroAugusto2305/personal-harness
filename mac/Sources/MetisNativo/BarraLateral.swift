@@ -11,11 +11,11 @@ struct BarraLateralView: View {
     private var recolhida: Bool { estado.barraRecolhida }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: recolhida ? .center : .leading, spacing: 0) {
             topo
             navegacao
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: recolhida ? .center : .leading, spacing: 0) {
                     equipe
                     projetos
                 }
@@ -23,7 +23,7 @@ struct BarraLateralView: View {
             .scrollIndicators(.never)
             rodape
         }
-        .frame(width: recolhida ? 68 : 248)
+        .frame(width: recolhida ? 78 : 248)  // 78: os três botões da janela cabem inteiros
         .background(tema.cor("bar"))
         .overlay(alignment: .trailing) { Rectangle().fill(tema.hair).frame(width: 1) }
     }
@@ -91,7 +91,7 @@ struct BarraLateralView: View {
         let lista = time
         let ativos = lista.filter { $0.sessao != nil }
         let descansando = lista.filter { $0.sessao == nil }
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: recolhida ? .center : .leading, spacing: 2) {
             TituloDeSecao(texto: "Equipe · \(estado.agentes.count)", recolhida: recolhida) { estado.tela = .agentes }
             ForEach(ativos, id: \.agente.id) { item in
                 let sessao = item.sessao!
@@ -156,6 +156,7 @@ struct BarraLateralView: View {
                 Button { estado.tela = .projeto(projeto.id) } label: {
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 3).fill(Tema.ns(corDoProjeto(projeto, indice)).swiftUI).frame(width: 10, height: 10)
+                            .frame(maxWidth: recolhida ? .infinity : nil)
                         if !recolhida {
                             Text(estado.barra.nomes[projeto.id] ?? projeto.name).font(.metis(13)).lineLimit(1)
                                 .foregroundStyle(tema.cor(ligado ? "tx" : "mut"))
@@ -245,6 +246,7 @@ struct ItemDaBarra: View {
                     .symbolRenderingMode(.monochrome)
                     .font(.system(size: 14)).frame(width: 20)
                     .foregroundStyle(tema.cor(ligado ? "acc" : "mut"))
+                    .frame(maxWidth: recolhida ? .infinity : nil)
                 if !recolhida {
                     Text(rotulo).font(.metis(13.5, ligado ? .medium : .regular)).foregroundStyle(tema.cor(ligado ? "tx" : "mut"))
                     Spacer(minLength: 0)
