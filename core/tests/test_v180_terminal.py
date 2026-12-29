@@ -160,24 +160,24 @@ def test_message_waits_for_the_menu_on_screen_to_close(settings, tmp_path):
 def test_message_after_a_menu_waits_for_the_cli_to_finish_opening(settings, tmp_path):
     # Teste na janela com o Codex 0.154: fechada a revisão de hooks, ele liga os MCPs com o spinner
     # na tela e o Enter que chegava nesse meio sumia; a mensagem ficava parada na caixa.
-    out = tmp_path / "recebido.bin"
+    out, opened = tmp_path / "recebido.bin", tmp_path / "abriu"
 
-    async def scenario() -> tuple[bytes, bytes]:
+    async def scenario() -> bytes:
         manager = SessionManager(settings)
-        session = _agent(manager, out, wait=0.2, menu=True, kind="codex", extra=("ocupada:1.0:2.0",))
+        session = _agent(manager, out, wait=0.2, menu=True, kind="codex", extra=(f"ocupada:{opened}",))
         manager.note_menu(session.id, 1, True)
         manager.send_text(session.id, "depois do menu")
-        await asyncio.sleep(1.0)
-        manager.note_menu(session.id, 1, False)  # o menu fechou e a CLI começa a abrir
-        await asyncio.sleep(1.8)
-        during = out.read_bytes() if out.exists() else b""
+        deadline = time.monotonic() + 15
+        while "abrindo".encode() not in session.pty._buffer and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+        manager.note_menu(session.id, 1, False)  # o menu fechou e a CLI ainda está abrindo
+        await asyncio.sleep(1.5)  # a mensagem que saísse agora se perderia
+        opened.touch()
         got = await _until(out, _pasted("depois do menu"))
         await session.pty.terminate()
-        return during, got
+        return got
 
-    during, got = asyncio.run(scenario())
-    assert during == b""
-    assert got == _pasted("depois do menu")
+    assert asyncio.run(scenario()) == _pasted("depois do menu")
 
 
 def test_menu_of_a_window_that_disconnects_does_not_hold_messages(settings, tmp_path):
