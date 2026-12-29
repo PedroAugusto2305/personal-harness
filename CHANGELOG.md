@@ -2,6 +2,12 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v2.3.0 · o kanban e o Notion ficam na mesma etapa, nos dois sentidos
+
+Lançada pelo `metis lancar`, com os commits desde a v2.2.0.
+
+- **Novidades:** o kanban e o Notion ficam na mesma etapa, nos dois sentidos.
+
 ## v2.2.0 · o GPT faz e ajusta os dots dos agentes, em pelúcia
 
 Lançada pelo `metis lancar`, com os commits desde a v2.1.0.
