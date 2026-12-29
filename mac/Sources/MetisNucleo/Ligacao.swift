@@ -67,10 +67,15 @@ public enum Ligacao {
         return pedir(runtime, "GET", "/sessions", limite: 3)?.codigo == 200 ? runtime : nil
     }
 
+    /// Quanto um núcleo vivo que ainda não responde tem antes de ser trocado. É longo porque, na primeira abertura de uma
+    /// versão, o macOS segura o núcleo até você responder se a MÊTIS pode ler a pasta Documentos (é onde mora o Brain).
+    public static let esperaDoVivo: TimeInterval = 180
+
     /// Liga ao núcleo: o do ambiente (`HARNESS_CORE_URL` e `HARNESS_TOKEN`), o que está no ar, ou um
     /// novo. `subiu` diz se foi este app que subiu.
     public static func ligar(_ perfil: Perfil = .ativo(),
-                             ambiente: [String: String] = ProcessInfo.processInfo.environment) throws -> (runtime: Runtime, subiu: Bool) {
+                             ambiente: [String: String] = ProcessInfo.processInfo.environment,
+                             espera: TimeInterval = esperaDoVivo) throws -> (runtime: Runtime, subiu: Bool) {
         // Só se esse núcleo está no ar e aceita o token (F1): senão, o de sempre (achar ou subir).
         if let url = ambiente["HARNESS_CORE_URL"], let token = ambiente["HARNESS_TOKEN"],
            pedir(Runtime(url: url, token: token), "GET", "/sessions", limite: 3)?.codigo == 200 {
@@ -78,13 +83,15 @@ public enum Ligacao {
         }
         if let runtime = noAr(perfil) { return (runtime, false) }
         // O do runtime.json está vivo mas não respondeu (subindo, ou ocupado): espera por ele em vez
-        // de subir um segundo núcleo no mesmo perfil.
-        if let gravado = try? Runtime.ler(de: perfil.pasta), let pid = gravado.pid, vivo(pid) {
-            let prazo = Date().addingTimeInterval(30)
+        // de subir um segundo núcleo no mesmo perfil. Travado de vez, sai antes de o outro subir.
+        // Depois de reiniciar o Mac o número pode ser de outro programa: aí não há o que esperar.
+        if let gravado = try? Runtime.ler(de: perfil.pasta), let pid = gravado.pid, vivo(pid), ehNucleo(pid) {
+            let prazo = Date().addingTimeInterval(espera)
             while vivo(pid) && Date() < prazo {
                 if let runtime = noAr(perfil) { return (runtime, false) }
                 usleep(300_000)
             }
+            if vivo(pid), ehNucleo(pid) { encerrar(pid) }
         }
         return (try subirPronto(perfil), true)
     }
@@ -120,7 +127,13 @@ public enum Ligacao {
                 soltar(pid)
                 return runtime
             }
-            ultimo = vivo(Int(pid)) ? "não respondeu em 30 s" : "saiu antes de responder (veja \(perfil.pasta.path)/nucleo.log)"
+            if vivo(Int(pid)) {
+                ultimo = "não respondeu em 30 s"
+                soltar(pid)
+                encerrar(Int(pid))  // senão a próxima tentativa deixaria dois núcleos no mesmo perfil
+            } else {
+                ultimo = "saiu antes de responder (veja \(perfil.pasta.path)/nucleo.log)"
+            }
             if tentativa < tentativas { sleep(2) }
         }
         throw Erro.naoSubiu(ultimo)
@@ -220,6 +233,27 @@ public enum Ligacao {
             kill(pid_t(pid), SIGTERM)
             usleep(800_000)
         }
+    }
+
+    /// O processo é mesmo um núcleo da MÊTIS? (a linha de comando dele, pelo `ps`)
+    static func ehNucleo(_ pid: Int) -> Bool {
+        let ps = Process(), saida = Pipe()
+        ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+        ps.arguments = ["-o", "command=", "-p", String(pid)]
+        ps.standardOutput = saida
+        ps.standardError = FileHandle.nullDevice
+        guard (try? ps.run()) != nil else { return false }
+        let linha = String(decoding: saida.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        ps.waitUntilExit()
+        return linha.contains("harness-core") || linha.contains("harness_core")
+    }
+
+    /// SIGTERM e, se não sair em 3 s, SIGKILL.
+    static func encerrar(_ pid: Int) {
+        kill(pid_t(pid), SIGTERM)
+        let prazo = Date().addingTimeInterval(3)
+        while vivo(pid) && Date() < prazo { usleep(100_000) }
+        if vivo(pid) { kill(pid_t(pid), SIGKILL) }
     }
 
     /// Reinicia o núcleo (versão nova do código): as sessões ficam guardadas (A2), os terminais vivos

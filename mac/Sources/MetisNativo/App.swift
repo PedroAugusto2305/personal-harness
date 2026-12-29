@@ -147,7 +147,9 @@ struct MetisNativoApp: App {
         Ambiente.descartarSessao()
         Ambiente.adotarPathDoLogin()
         Fontes.registrar()
-        _estado = State(initialValue: EstadoApp(pedido: Pedido.daLinhaDeComando()))
+        let estado = EstadoApp(pedido: Pedido.daLinhaDeComando())
+        _estado = State(initialValue: estado)
+        Delegado.estado = estado
     }
 
     var body: some Scene {
@@ -162,12 +164,16 @@ struct MetisNativoApp: App {
 }
 
 final class Delegado: NSObject, NSApplicationDelegate {
+    @MainActor static var estado: EstadoApp?
+
     func applicationWillFinishLaunching(_ notification: Notification) { Avisos.prepararCliques() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Rodando direto do `swift run` (fora do .app), o processo nasce sem Dock nem foco.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        // Aqui, e não na janela: aberto em segundo plano, o app só ganha janela quando você vem a ele.
+        Self.estado?.iniciar()
         let pedido = Pedido.daLinhaDeComando()
         if let novo = pedido.mudarPara {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {

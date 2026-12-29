@@ -22,7 +22,6 @@ struct Raiz: View {
             if let arquivo = estado.pedido.capa, let dados = try? Data(contentsOf: URL(fileURLWithPath: arquivo)) {
                 capaDeTeste = try? JSONDecoder().decode(Aplicar.self, from: dados)
             }
-            estado.iniciar()
         }
     }
 
@@ -115,6 +114,8 @@ struct Raiz: View {
 struct Esperando: View {
     let estado: EstadoApp
     @Environment(\.tema) private var tema
+    /// Uma subida normal leva poucos segundos: passou disso, a causa comum é o macOS esperando você.
+    @State private var demorou = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -132,9 +133,14 @@ struct Esperando: View {
                 ProgressView()
                 Text(estado.conexao == .fora ? "Procurando o núcleo…" : "Ligando ao núcleo…").font(.metis(13)).foregroundStyle(tema.cor("mut"))
                 Text(Formato.caminhoCurto(estado.perfil.pasta.path)).font(.metisMono(11)).foregroundStyle(tema.cor("fnt"))
+                if demorou {
+                    Text("Está demorando. Se o macOS perguntou se a MÊTIS pode acessar a pasta Documentos, responda Permitir: é onde mora o Brain, e o núcleo espera a resposta para subir.")
+                        .font(.metis(13)).foregroundStyle(tema.cor("mut")).multilineTextAlignment(.center).frame(maxWidth: 460).padding(.top, 6)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task { try? await Task.sleep(for: .seconds(12)); demorou = !Task.isCancelled }
     }
 }
 

@@ -241,6 +241,46 @@ srv.serve_forever()
         }
     }
 
+    /// Na 2.0.0, o macOS segurou o núcleo na pergunta da pasta Documentos e o app subiu um segundo.
+    @Test func nucleoVivoQueDemoraNaoGanhaUmSegundo() throws {
+        let pasta = pastaTemporaria()
+        let script = pasta.appendingPathComponent("harness-core.py")
+        // grava o endereço, como o de verdade, e só atende quando o arquivo "respondeu" aparece
+        let lento = nucleoDeMentira.replacingOccurrences(of: "srv.serve_forever()", with: """
+            import time
+            while not os.path.exists(os.path.join(home, "respondeu")): time.sleep(0.05)
+            srv.serve_forever()
+            """).replacingOccurrences(of: "srv = HTTPServer((\"127.0.0.1\", int(os.environ[\"HARNESS_PORT\"])), H)", with: """
+            srv = HTTPServer(("127.0.0.1", int(os.environ["HARNESS_PORT"])), H)
+            open(os.path.join(home, "subidas"), "a").write("x")
+            """)
+        try Data(lento.utf8).write(to: script)
+        setenv("METIS_NUCLEO_COMANDO", "exec python3 '\(script.path)'", 1)
+        defer { unsetenv("METIS_NUCLEO_COMANDO") }
+        let perfil = Perfil(id: "teste", pasta: pasta, porta: Ligacao.portaLivre(0))
+        func subidas() -> Int { ((try? Data(contentsOf: pasta.appendingPathComponent("subidas"))) ?? Data()).count }
+        let primeiro = try Ligacao.subirPronto(perfil)
+        #expect(Ligacao.noAr(perfil) == nil && subidas() == 1)
+        // a resposta chega durante a espera: é o mesmo núcleo
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { FileManager.default.createFile(atPath: pasta.appendingPathComponent("respondeu").path, contents: nil) }
+        #expect(try Ligacao.ligar(perfil, ambiente: [:]) == (primeiro, false))
+        #expect(subidas() == 1)
+        Ligacao.parar(primeiro, terminais: "fechar")
+
+        // travado de vez: sai antes de o outro subir
+        try FileManager.default.removeItem(at: pasta.appendingPathComponent("respondeu"))
+        let travado = try Ligacao.subirPronto(perfil)
+        let novo = try Ligacao.ligar(perfil, ambiente: [:], espera: 0.5).runtime
+        #expect(novo.pid != travado.pid && !Ligacao.vivo(travado.pid ?? 0) && subidas() == 3)
+        Ligacao.encerrar(novo.pid ?? 0)
+
+        // o número do processo antigo agora é de outro programa: nem espera, nem encerra
+        try Data(#"{"url": "http://127.0.0.1:9", "token": "x", "pid": \#(ProcessInfo.processInfo.processIdentifier)}"#.utf8).write(to: pasta.appendingPathComponent("runtime.json"))
+        let antes = Date()
+        Ligacao.encerrar(try Ligacao.ligar(perfil, ambiente: [:]).runtime.pid ?? 0)
+        #expect(Date().timeIntervalSince(antes) < 20 && subidas() == 4)
+    }
+
     @Test func nucleoQueNaoSobeDizOMotivo() {
         setenv("METIS_NUCLEO_COMANDO", "exit 3", 1)
         defer { unsetenv("METIS_NUCLEO_COMANDO") }

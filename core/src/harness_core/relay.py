@@ -100,7 +100,7 @@ def write_core_env(settings) -> Path:
     path = Path(settings.home) / "nucleo.env"
     path.parent.mkdir(parents=True, exist_ok=True)
     body = f"HARNESS_CORE_URL={shlex.quote(settings.url)}\nHARNESS_TOKEN={shlex.quote(settings.token)}\n"
-    temp = path.with_suffix(".tmp")
+    temp = path.with_suffix(f".{os.getpid()}.tmp")  # dois núcleos subindo juntos não disputam o mesmo arquivo
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(body)
