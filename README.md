@@ -6,6 +6,10 @@ OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de v
 
 ## O que já faz
 
+**Na 2.2.0:** o **GPT faz e ajusta os dots dos agentes**, em pelúcia 3D. A aba Dot do editor é o estúdio que já servia à arte pintada: você conversa, anexa referências, compara rascunhos e pede as poses dos estados. O dot nasce da forma e da cor do desenhado e fica guardado à parte da arte pintada; quem ainda não tem pelúcia continua com o desenhado. Cada desenho sai pelo Codex, com o seu plano.
+
+Também na 2.2.0: a **conversa acompanha o fim de verdade**. Mensagem que chega com a rolagem no embalo não solta mais a tela, a conversa longa não é relida do zero a cada resposta, e carregar as mensagens antigas não tira do lugar o que você está lendo. E o Codex aposentar o modelo padrão do seu `config.toml` não derruba mais as imagens.
+
 **Na 2.1.0:** os agentes viram **dots**: cada um é uma forma de cor chapada com dois olhos, desenhada pelo app, e os olhos dizem se ele trabalha, espera você, terminou, deu erro ou dorme. A Casa dos agentes ganhou **o chão** (separados pelo que pedem de você) e **o monte** (empilhados, dá para pegar e arrastar). A arte pintada e o Templo continuam guardados e voltam em Ajustes → Aparência → Visual dos agentes.
 
 **Na 2.0.0:** a MÊTIS passa a ser um **app de Mac nativo, todo em Swift** ([`mac/`](mac/README.md)): SwiftUI e AppKit nas telas, SwiftTerm nos terminais e um editor de código próprio. A janela em Tauri e a tela em React saíram do repositório. O núcleo em Python continua o mesmo, com os mesmos dados, terminais, contas e comandos `metis`. Os logins do navegador embutido, a permissão de avisos do Mac e as escolhas feitas na MÊTIS nativa de teste vêm junto. O que é página da web segue no WebKit do macOS: o navegador, os artefatos e as prévias de HTML e de diagrama. Voltar para a 1.21.3 é um botão em Ajustes → Sobre.
