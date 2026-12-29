@@ -25,8 +25,9 @@ AUTH = {"X-Harness-Token": TOKEN}
 
 
 def fake_argv(kind, settings):
-    # Um "agente" que só espera: o argv montado pela MÊTIS fica guardado no PtySession.
-    return {"claude": ["/bin/cat", "--claude"], "codex": ["/bin/cat", "--codex"]}.get(kind, ["/bin/cat", "--shell"])
+    # Um "agente" que só espera: o argv montado pela MÊTIS fica guardado no PtySession. É pelo `sh -c` porque
+    # `cat --claude` não existe: ele saía na hora, e o teste só passava quando guardava as sessões antes disso.
+    return ["/bin/sh", "-c", "exec /bin/cat", f"--{kind}"]
 
 
 @pytest.fixture
@@ -114,7 +115,7 @@ def test_three_conversations_and_a_shell_come_back_in_place(env, settings, tmp_p
         assert argv[1:3] == ["resume", "019a-codex-0003"] and "check_for_update_on_startup=false" in argv
         # O shell volta vazio, na mesma pasta e no mesmo tamanho.
         pty = second.state.manager.get(shell["id"]).pty
-        assert pty.argv == ["/bin/cat", "--shell"] and (pty.cols, pty.rows) == (90, 20)
+        assert pty.argv == fake_argv("shell", settings) and (pty.cols, pty.rows) == (90, 20)
         assert [by_id[x["id"]]["reaberta"] for x in (hermes, atena, codex, shell)] == ["conversa", "interrompida", "conversa", "shell"]
         # Nada foi reenviado: a conversa interrompida volta parada, e o Pedro recebe o aviso.
         assert by_id[atena["id"]]["status"] == "starting"
