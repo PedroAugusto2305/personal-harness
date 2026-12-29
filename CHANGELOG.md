@@ -2,6 +2,15 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v2.2.0 · o GPT faz e ajusta os dots dos agentes, em pelúcia
+
+Lançada pelo `metis lancar`, com os commits desde a v2.1.0.
+
+- **Novidades:** o GPT faz e ajusta os dots dos agentes, em pelúcia.
+- **Correções:**
+  - o Codex aposentar o modelo padrão não derruba mais as imagens
+  - a conversa acompanha o fim e não sobe mais sozinha
+
 ## v2.1.0 · os agentes aparecem como dots, com a arte pintada a um clique em Ajustes
 
 Lançada pelo `metis lancar`, com os commits desde a v2.0.1.
