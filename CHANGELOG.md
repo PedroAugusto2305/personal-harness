@@ -16,6 +16,12 @@ A janela em Tauri e a tela em React saem; entra o app em Swift ([`mac/`](mac/REA
 - **Instalar** precisa só do `uv` e do Swift do Xcode; Node e Rust não são mais usados.
 - **Voltar:** Ajustes → Sobre → Voltar para v1.21.3, que fica montada.
 
+## v1.21.3 · o Claude parado numa pergunta ao abrir aparece como esperando você, e a mensagem da barra não o fecha
+
+Lançada pelo `metis lancar`, com os commits desde a v1.21.2.
+
+- **Correções:** o Claude parado numa pergunta ao abrir aparece como esperando você, e a mensagem da barra não o fecha.
+
 ## v1.21.2 · o modelo de significado do Brain é lido do disco e o núcleo cai de ~1 GB para ~100 MB
 
 Lançada pelo `metis lancar`, com os commits desde a v1.21.1.
