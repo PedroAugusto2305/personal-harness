@@ -6,7 +6,7 @@ import SwiftUI
 /// editor aberto. Fica no app: sair da tela no meio de um desenho não perde o estúdio.
 @MainActor @Observable
 final class CasaEstado {
-    enum Vista: String { case casa, lista }
+    enum Vista: String { case casa, chao, lista }
 
     @ObservationIgnored unowned let app: EstadoApp
     var vista: Vista { didSet { Preferencias.casa.set(vista.rawValue, forKey: "casa.vista") } }
@@ -36,6 +36,7 @@ final class CasaEstado {
         switch p.modo {
         case "lista": vista = .lista
         case "casa": vista = .casa
+        case "chao": vista = .chao
         case "novo": editar(nil)
         case "papel", "sprite": if let a { editar(a) }
         default: break

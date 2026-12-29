@@ -29,7 +29,17 @@ private struct Casa: View {
                 cabeca(mesas, dia: casa.eDia(hora.date))
                 if mesas.isEmpty {
                     vazia
-                } else if casa.vista == .casa {
+                } else if Dots.ligados, casa.vista != .lista {
+                    CasaDosDots(mesas: mesas, chao: casa.vista == .chao, escolhido: casa.escolhido, escolher: { casa.escolhido = $0 }, abrir: { casa.abrir($0) })
+                        .overlay(alignment: .topTrailing) {
+                            if let mesa = mesas.first(where: { $0.id == casa.escolhido }) {
+                                FichaDoAgente(estado: estado, casa: casa, mesa: mesa, lugar: casa.vista == .chao ? "O chão" : "O monte") { casa.escolhido = nil }
+                                    .frame(width: 330).frame(maxHeight: .infinity, alignment: .top)
+                                    .background(tema.cor("side"), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .shadow(color: .black.opacity(0.3), radius: 24, y: 8).padding(16).id(mesa.id)
+                            }
+                        }
+                } else if casa.vista != .lista {
                     TemploView(estado: estado, casa: casa, mesas: mesas, dia: casa.eDia(hora.date))
                 } else {
                     ListaDeAgentes(estado: estado, casa: casa, mesas: mesas)
@@ -54,7 +64,7 @@ private struct Casa: View {
         ].filter { $0.0 > 0 }
         return HStack(spacing: 14) {
             Text("Casa dos agentes").font(.metisTitulo(22)).foregroundStyle(tema.cor("tx")).lineLimit(1).layoutPriority(2)
-            Segmentado(opcoes: [(CasaEstado.Vista.casa, "O Templo"), (.lista, "Lista")], escolhida: Binding(get: { casa.vista }, set: { casa.vista = $0 }))
+            Segmentado(opcoes: Dots.ligados ? [(CasaEstado.Vista.casa, "O monte"), (.chao, "O chão"), (.lista, "Lista")] : [(.casa, "O Templo"), (.lista, "Lista")], escolhida: Binding(get: { casa.vista }, set: { casa.vista = $0 }))
             // Sem espaço, o resumo sai antes dos botões: a cena e a barra lateral já dizem o mesmo.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
@@ -69,7 +79,7 @@ private struct Casa: View {
                 Color.clear.frame(width: 0, height: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if casa.vista == .casa {
+            if casa.vista != .lista, !Dots.ligados {
                 HStack(spacing: 2) {
                     BotaoDeSimbolo(simbolo: dia ? "sun.max.fill" : "sun.max", ajuda: casa.periodo == nil && dia ? "De dia (pela hora agora)" : "De dia", ligado: dia, tamanho: 28) { casa.escolher(dia: true) }
                     BotaoDeSimbolo(simbolo: dia ? "moon" : "moon.fill", ajuda: casa.periodo == nil && !dia ? "De noite (pela hora agora)" : "De noite", ligado: !dia, tamanho: 28) { casa.escolher(dia: false) }
@@ -261,7 +271,7 @@ private struct Morador: View {
     }
 }
 
-private struct Balao: View {
+struct Balao: View {
     let texto: String
     let cor: String?
     @Environment(\.tema) private var tema

@@ -20,6 +20,9 @@ ID="dev.pedroaquino.metis"
 if [[ "${METIS_VARIANTE:-}" == dev ]]; then
   NOME="MÊTIS Dev"
   ID="dev.pedroaquino.metis.dev"
+elif [[ "${METIS_VARIANTE:-}" == dots ]]; then
+  NOME="MÊTIS Dots"  # protótipo: só a janela dos dots, sem núcleo
+  ID="dev.pedroaquino.metis.dots"
 fi
 NUCLEO=$(cd "$AQUI/../core" && pwd -P)
 VERSAO=$(sed -n 's/^version = "\(.*\)"/\1/p' "$NUCLEO/pyproject.toml" | head -n 1)
@@ -66,6 +69,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSMicrophoneUsageDescription</key><string>Para ditar mensagens aos agentes. O áudio é transcrito neste Mac.</string>
   <key>MetisNucleoPasta</key><string>$NUCLEO</string>
+$([[ "${METIS_VARIANTE:-}" != dots ]] || echo '  <key>MetisDots</key><true/>')
 </dict>
 </plist>
 PLIST
