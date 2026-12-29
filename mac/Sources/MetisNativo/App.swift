@@ -154,17 +154,21 @@ struct MetisNativoApp: App {
 
     var body: some Scene {
         WindowGroup("MÊTIS", id: "principal") {
-            Raiz(estado: estado)
-                .frame(minWidth: 900, minHeight: 560)
+            Self.conteudo(estado)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: estado.pedido.largura, height: estado.pedido.altura)
         .commands { Menus(estado: estado) }
     }
+
+    static func conteudo(_ estado: EstadoApp) -> some View {
+        Raiz(estado: estado).frame(minWidth: 900, minHeight: 560)
+    }
 }
 
 final class Delegado: NSObject, NSApplicationDelegate {
     @MainActor static var estado: EstadoApp?
+    @MainActor private static var daFoto: NSWindow?
 
     func applicationWillFinishLaunching(_ notification: Notification) { Avisos.prepararCliques() }
 
@@ -183,6 +187,15 @@ final class Delegado: NSObject, NSApplicationDelegate {
             }
         }
         if let foto = pedido.foto {
+            // Com outro app na frente o macOS não ativa este, e sem ativar o SwiftUI não cria a janela: a foto cria a dela, atrás.
+            if let estado = Self.estado, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+                let j = NSWindow(contentRect: NSRect(x: 0, y: 0, width: pedido.largura, height: pedido.altura), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+                j.titlebarAppearsTransparent = true; j.titleVisibility = .hidden; j.isReleasedWhenClosed = false
+                j.contentView = NSHostingView(rootView: MetisNativoApp.conteudo(estado))
+                j.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.normalWindow)) - 1)
+                j.orderBack(nil)
+                Self.daFoto = j
+            }
             // Atrás das outras janelas: o Stage Manager não encolhe a janela nesse nível e a foto não fica na
             // frente de quem está usando o Mac (a captura pega a janela mesmo coberta).
             DispatchQueue.main.async {
