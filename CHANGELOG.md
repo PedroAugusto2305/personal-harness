@@ -2,6 +2,12 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v2.1.0 · os agentes aparecem como dots, com a arte pintada a um clique em Ajustes
+
+Lançada pelo `metis lancar`, com os commits desde a v2.0.1.
+
+- **Novidades:** os agentes aparecem como dots, com a arte pintada a um clique em Ajustes.
+
 ## v2.0.1 · 2 correções
 
 Lançada pelo `metis lancar`, com os commits desde a v2.0.0.
