@@ -26,6 +26,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
+from .modelos import codex_exec_model
 from .sprites import codex_error, generated_since, pick_generated
 
 TIMEOUT_SECONDS = 360
@@ -135,15 +136,15 @@ class StudyImages:
         folder.mkdir(parents=True, exist_ok=True)
         reply = folder / "resposta.txt"
         started = time.time()
+        codex_home = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
         args = [
-            executable, "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "workspace-write",
+            executable, "exec", *codex_exec_model(codex_home), "--skip-git-repo-check", "--ephemeral", "--sandbox", "workspace-write",
             "-c", 'approval_policy="never"', "-C", str(folder), "-o", str(reply), "--", PROMPT + job.pedido,
         ]  # fmt: skip
         try:
             done = self._run(args, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=TIMEOUT_SECONDS, env=env)
         except subprocess.TimeoutExpired:
             raise RuntimeError("o Codex demorou mais de 6 minutos para desenhar") from None
-        codex_home = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
         produced = pick_generated(generated_since(codex_home, started - 1), folder / "imagem.png", self.claimed)
         note = reply.read_text(encoding="utf-8").strip() if reply.is_file() else ""
         if produced is None:

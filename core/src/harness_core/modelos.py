@@ -81,6 +81,18 @@ def codex_defaults(codex_home: Path) -> dict:
     }
 
 
+def codex_exec_model(codex_home: Path) -> list[str]:
+    """As flags de modelo de um `codex exec` da MÊTIS: nenhuma enquanto o padrão do config.toml vale.
+    A OpenAI aposenta modelos, e o Codex recusa o pedido inteiro quando o padrão saiu da lista da
+    conta ("model is not supported"): aí vai o mais novo da mesma família (gpt-5.6-sol → gpt-6.2-sol)
+    ou, sem ela, o primeiro da lista. O config.toml da pessoa fica como está."""
+    wanted, models = codex_defaults(codex_home)["modelo"], [m["id"] for m in codex_models(codex_home)]
+    if not wanted or not models or wanted in models or "/" in wanted:
+        return []
+    family = wanted.rsplit("-", 1)[-1]
+    return ["-m", next((m for m in models if m.rsplit("-", 1)[-1] == family), models[0])]
+
+
 def catalog(kind: str, codex_home: Path | None = None) -> dict:
     """Modelos e forças de uma CLI, e o padrão dela."""
     if kind == "claude":
