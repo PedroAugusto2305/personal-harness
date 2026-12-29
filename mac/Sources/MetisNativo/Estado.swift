@@ -151,14 +151,14 @@ final class EstadoApp {
     // A troca de versão (A4)
     var aplicar: Aplicar?
     private var acompanhando = false
-    /// O núcleo separa a janela da nativa da do app atual (F1); sem isso, ela só olha.
-    var entendeNativa = false
 
-    // Ajustes deste app, guardados nele (não no núcleo): a MÊTIS atual segue dona deles até a troca.
-    var avisosLigados = Preferencias.casa.bool(forKey: "avisos.ligados") {
+    // Ajustes deste app, guardados nele (não no núcleo). Na MÊTIS instalada nascem ligados; na de
+    // desenvolvimento e na bancada, não: os avisos e o ⌥Espaço são da instalada.
+    var avisosLigados = Preferencias.casa.object(forKey: "avisos.ligados") as? Bool ?? Preferencias.instalada {
         didSet {
             Preferencias.casa.set(avisosLigados, forKey: "avisos.ligados")
             if avisosLigados { Avisos.pedirPermissao() }
+            registrarAvisador()
             sino.numerar()
         }
     }
@@ -166,7 +166,7 @@ final class EstadoApp {
     var linksNoMac = Preferencias.casa.bool(forKey: "links.no-mac") {
         didSet { Preferencias.casa.set(linksNoMac, forKey: "links.no-mac") }
     }
-    var capturaLigada = Preferencias.casa.bool(forKey: "captura.ligada") {
+    var capturaLigada = Preferencias.casa.object(forKey: "captura.ligada") as? Bool ?? Preferencias.instalada {
         didSet {
             Preferencias.casa.set(capturaLigada, forKey: "captura.ligada")
             Captura.compartilhada.ligar(capturaLigada, estado: self)
@@ -237,14 +237,14 @@ final class EstadoApp {
         guard laco == nil else { return }
         if capturaLigada { Captura.compartilhada.ligar(true, estado: self) }
         if avisosLigados { Avisos.pedirPermissao() }
-        Avisos.aoClicar = { [weak self] alvo in self?.abrirAlvo(alvo) }
+        Avisos.ouvirCliques { [weak self] alvo in self?.abrirAlvo(alvo) }
         sino.numerar()
         olharAtividade()
         laco = Task { await manterLigado() }
     }
 
     /// Liga, ouve os eventos e, quando a ligação cai, procura o núcleo de novo (o mesmo endereço, o
-    /// que o ajudante da versão nova subiu ou o que a outra janela reiniciou, com outro token).
+    /// que o ajudante da versão nova subiu ou o que o `metis` reiniciou, com outro token).
     private func manterLigado() async {
         var falhas = 0
         while !Task.isCancelled {
@@ -255,9 +255,8 @@ final class EstadoApp {
             }
             if nucleo == nil {
                 let perfil = Perfil.ativo()
-                // Ao abrir, sobe na hora (como a MÊTIS atual); depois de uma queda, espera 30 s, como o
-                // `core_reconnect` da casca Tauri: quem derrubou (o Reiniciar ou a troca de perfil da
-                // outra janela, o ajudante da versão nova) sobe outro, e subir antes duplicaria o núcleo.
+                // Ao abrir, sobe na hora; depois de uma queda, espera 30 s: quem derrubou (o ajudante da
+                // versão nova, um `metis atualizar`) sobe outro, e subir antes duplicaria o núcleo.
                 let podeSubir = (!jaLigou || falhas >= 30) && !trocando
                 do {
                     let runtime = try await Task.detached { () throws -> Runtime? in
@@ -333,9 +332,6 @@ final class EstadoApp {
         case .sessaoHibernada(let id, let hibernando):
             sessoes[id]?.hibernando = hibernando
         case .sessaoLinha(let id, let linha): sessoes[id]?.statusline = linha
-        case .sessaoDono(let id, let dono):
-            sessoes[id]?.dono = dono
-            terminais.donoMudou(id, dono)
         case .gancho(let id, let nome, let mensagem, let aviso):
             avisarGancho(sessao: id, nome: nome, mensagem: mensagem, aviso: aviso)
         case .projetos(let lista):
@@ -396,7 +392,7 @@ final class EstadoApp {
         case .navegadorComando(let comando):
             navegador.receber(comando)
         case .abrirWeb(let url, let cwd):
-            Task { await navegador.abrirWeb(url: url, cwd: cwd) }
+            navegador.abrirWeb(url: url, cwd: cwd)
         case .navegadorPerfis:
             Task { await navegador.carregarPerfis() }
         case .outro: break
@@ -413,10 +409,8 @@ final class EstadoApp {
         await tema
         terminais.atender(pedido)
         let estado = try? await nucleo.estadoAplicar()
-        // Um núcleo de antes da F1 tomaria esta janela pela da MÊTIS atual (e a troca de versão
-        // trocaria o app errado): a ele, a nativa não se apresenta, não manda atividade nem pede troca.
-        entendeNativa = estado?.clientes?.contains("nativa") == true
-        if entendeNativa { try? await nucleo.apresentarJanela(pid: pid, executavel: executavel) }
+        try? await nucleo.apresentarJanela(pid: pid, executavel: executavel)
+        registrarAvisador()
         await leituras
         if let web = pedido.web, !abriuWeb {
             abriuWeb = true
@@ -446,7 +440,7 @@ final class EstadoApp {
             if ProcessInfo.processInfo.environment["METIS_PREFERENCIAS"] != nil { Task { await provarWorktree(acao) } }
             if acao.hasPrefix("perfil:") { trocarPerfil(String(acao.dropFirst(7))) }
         }
-        guard !abriu, entendeNativa else { return }
+        guard !abriu else { return }
         abriu = true
         if emPacote && !pedido.semAbertura {
             if let resposta = try? await nucleo.aplicar(gatilho: "abertura", pid: pid, executavel: executavel), let estado = resposta.aplicar {
@@ -474,7 +468,15 @@ final class EstadoApp {
         if let e = await eventos { atividade = e }
         if let l = await lancado { sino.lancamento(l, aoVivo: false) }
         _ = await (auto, dosPerfis, teclas, salvos)
-        await navegador.lerDono()
+    }
+
+    /// Com a janela fechada quem avisa é o núcleo, pelo executável deste app (com o nome e o ícone da
+    /// MÊTIS). Só o app num `.app` serve, e só com os avisos ligados aqui.
+    private func registrarAvisador() {
+        guard let nucleo, Avisos.noPacote else { return }
+        let exe = avisosLigados ? executavel : ""
+        guard !exe.isEmpty || Preferencias.instalada else { return }
+        Task { try? await nucleo.registrarAvisador(exe) }
     }
 
     private func lerAtalhos() async { if let lidos = try? await nucleo?.atalhos() { atalhos.guardar(lidos) } }
@@ -591,7 +593,7 @@ final class EstadoApp {
         Tema.daCasa.map { ($0.id, $0.nome) } + temas.map { ("tema:\($0.id)", $0.nome) }
     }
 
-    /// Troca o tema e grava no núcleo: a MÊTIS atual aberta ao lado segue (o ajuste `tema`).
+    /// Troca o tema e grava no núcleo (o ajuste `tema`).
     func trocarTema(_ nome: String) {
         escolherTema(nome)
         Preferencias.casa.set(temaNome, forKey: "tema")
@@ -607,7 +609,7 @@ final class EstadoApp {
     // MARK: - Núcleo e perfis
 
     /// Reinicia o núcleo (versão nova do código): os agentes seguem vivos no guardião, e o novo sobe no
-    /// mesmo endereço e com o mesmo token (a MÊTIS atual se religa sozinha).
+    /// mesmo endereço e com o mesmo token.
     func reiniciarNucleo() {
         guard let runtime = nucleo?.runtime, ocupado == nil else { return }
         ocupado = "Reiniciando o núcleo…"
@@ -670,16 +672,11 @@ final class EstadoApp {
         eventos?.fechar()
     }
 
-    /// Outra janela (ou o ajudante) trocou o núcleo: procura o que está no ar agora.
+    /// O ajudante (ou o `metis`) trocou o núcleo: procura o que está no ar agora.
     func religar() {
         geracao += 1
         nucleo = nil
         eventos?.fechar()
-    }
-
-    var outrasJanelas: Bool {
-        // Sem como saber pelo núcleo quem mais está ligado, a pergunta é pelo app da MÊTIS atual.
-        NSWorkspace.shared.runningApplications.contains { $0.bundleURL?.lastPathComponent == "MÊTIS.app" }
     }
 
     // MARK: - Versão nova (A4)
@@ -687,7 +684,6 @@ final class EstadoApp {
     /// `agora` ou `voltar` (com a versão guardada). Devolve o que segurou a troca; vazio: começou.
     func trocarVersao(_ gatilho: String, versao: String? = nil, forcar: Bool = false) async -> [String] {
         guard let nucleo else { return ["o núcleo está fora do ar"] }
-        guard entendeNativa else { return ["este núcleo é de antes da MÊTIS nativa: atualize pela MÊTIS atual"] }
         do {
             let resposta = try await nucleo.aplicar(gatilho: gatilho, pid: pid, executavel: executavel, versao: versao, forcar: forcar)
             if let estado = resposta.aplicar {
@@ -706,7 +702,7 @@ final class EstadoApp {
     }
 
     /// Com a troca andando, o passo vem do arquivo do ajudante (o núcleo cai no meio). No `abrindo`,
-    /// a nativa fecha sozinha se o app dela foi trocado; no fim, se segue aberta, se religa.
+    /// a janela fecha sozinha e o ajudante abre a nova; se a troca voltou, ela se religa.
     private func acompanharTroca() {
         guard Atualizacao.modo(aplicar) == .passos, !acompanhando else { return }
         acompanhando = true
@@ -733,7 +729,7 @@ final class EstadoApp {
     private func olharAtividade() {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] evento in
             guard let self else { return evento }
-            if self.entendeNativa, self.freio.pode() { Task { try? await self.nucleo?.atividade() } }
+            if self.freio.pode() { Task { try? await self.nucleo?.atividade() } }
             return evento.type == .keyDown && self.tecla(evento) ? nil : evento
         }
     }

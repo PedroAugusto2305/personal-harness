@@ -5,7 +5,7 @@ import SwiftUI
 
 /// O sino da MÊTIS (etapa 7d): guarda os últimos avisos, conta os que faltam ler e leva cada um ao lugar dele. Com os
 /// avisos deste app ligados (Ajustes → Este app), também toca com a janela em foco, avisa o Mac sem foco e põe o
-/// número no Dock; até a troca, quem faz isso é a MÊTIS atual, e as duas juntas avisariam em dobro.
+/// número no Dock.
 @MainActor @Observable
 final class SinoEstado {
     private(set) var caixa: CaixaDeAvisos

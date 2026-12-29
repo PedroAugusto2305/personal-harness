@@ -64,7 +64,7 @@ import Testing
         #expect(CaminhoDaConversa.local("docs/a.md") && !CaminhoDaConversa.local("https://x.y") && !CaminhoDaConversa.local("JavaScript:alert(1)"))
     }
 
-    /// O JSON é o que o núcleo devolve, com campos que a nativa ainda não conhece.
+    /// O JSON é o que o núcleo devolve, com campos que o app ainda não conhece.
     @Test func leAPaginaDoNucleo() throws {
         let json = #"{"disponivel":true,"cli":"claude","fonte":"abc","seq":3,"total":2,"inicio":0,"reset":true,"cwd":"/p","novo":1,"itens":[{"id":"a","n":0,"v":1,"tipo":"voce","texto":"oi","fila":true,"anexos":[{"arquivo":"/x.pdf","nome":"x.pdf","tipo":"pdf","tamanho":10}]},{"id":"b","n":1,"v":2,"tipo":"ferramenta","categoria":"edicao","rotulo":"Editou","estado":"ok","codigo":0,"diff":[{"antes":"a","depois":"b"}]}]}"#
         let p = try JSONDecoder().decode(PaginaDaConversa.self, from: Data(json.utf8))

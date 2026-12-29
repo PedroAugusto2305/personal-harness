@@ -4,7 +4,9 @@
 
 OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de verdade, com o Brain como memória. O plano completo está em [`docs/MAPA.md`](docs/MAPA.md), o visual em [`docs/DESIGN.md`](docs/DESIGN.md) e a régua do Orca em [`docs/PARIDADE-ORCA.md`](docs/PARIDADE-ORCA.md).
 
-## O que já faz (v1.18.0)
+## O que já faz
+
+**Na 2.0.0:** a MÊTIS passa a ser um **app de Mac nativo, todo em Swift** ([`mac/`](mac/README.md)): SwiftUI e AppKit nas telas, SwiftTerm nos terminais e um editor de código próprio. A janela em Tauri e a tela em React saíram do repositório. O núcleo em Python continua o mesmo, com os mesmos dados, terminais, contas e comandos `metis`. Os logins do navegador embutido, a permissão de avisos do Mac e as escolhas feitas na MÊTIS nativa de teste vêm junto. O que é página da web segue no WebKit do macOS: o navegador, os artefatos e as prévias de HTML e de diagrama. Voltar para a 1.21.3 é um botão em Ajustes → Sobre.
 
 **Na 1.18.0:** a **versão nova fica pronta antes de você precisar dela**. Quando aparece uma tag nova (logo depois de lançar, ao abrir e a cada 2 horas), a MÊTIS instalada monta a cópia e o app em segundo plano, com prioridade baixa, e sobe o núcleo novo num teste rápido, isolado dos seus dados, para ver se ele responde. Só a versão **pronta** é oferecida, e atualizar não espera mais o build. A que fica **com erro** não é oferecida: Ajustes → Sobre mostra o motivo, o registro e **Tentar de novo** (`metis preparar`). A versão em uso não muda durante a preparação.
 
@@ -127,8 +129,8 @@ Também na 1.17.0: **reiniciar o núcleo não perde mais os agentes**. As conver
 
 **Na 0.9.7, editores dentro da MÊTIS:**
 
-- **Arquivos da worktree abrem num editor de código** (o Monaco, o mesmo do VS Code), numa aba ao lado dos terminais. ⌘S salva, ou ligue "Salvar sozinho". Se o agente mexer no arquivo, a aba recarrega; se você tinha uma edição pendente, aparece o aviso com as duas versões lado a lado, para escolher. Markdown, CSV e HTML continuam com a prévia em "Visualizar".
-- **Notas do Brain editáveis**, com cara de Obsidian (o mesmo motor, CodeMirror): "Editar" no leitor, ou "Abrir ao lado" para editar numa aba junto dos terminais. A marcação some fora da linha do cursor; `[[` sugere títulos do vault, `/` insere título, tarefa, callout, tabela ou código; o frontmatter vira uma caixa de propriedades; tarefas têm caixinha. Salva sozinho, e nunca grava por cima do que o Obsidian salvou depois.
+- **Arquivos da worktree abrem num editor de código** (nativo desde a 2.0.0; antes, o Monaco), numa aba ao lado dos terminais. ⌘S salva, ou ligue "Salvar sozinho". Se o agente mexer no arquivo, a aba recarrega; se você tinha uma edição pendente, aparece o aviso com as duas versões lado a lado, para escolher. Markdown, CSV e HTML continuam com a prévia em "Visualizar".
+- **Notas do Brain editáveis**, com cara de Obsidian: "Editar" no leitor, ou "Abrir ao lado" para editar numa aba junto dos terminais. A marcação some fora da linha do cursor; `[[` sugere títulos do vault, `/` insere título, tarefa, callout, tabela ou código; o frontmatter vira uma caixa de propriedades; tarefas têm caixinha. Salva sozinho, e nunca grava por cima do que o Obsidian salvou depois.
 - Com o foco num editor, ⌘D, ⌘F e ⌘L são do editor (como no VS Code). Fechar uma aba com mudança não salva avisa antes.
 
 **Na 0.9.6, Git e GitHub (paridade com o Orca):**
@@ -307,7 +309,7 @@ O nome antigo, `harness`, continua funcionando como apelido. Os dados seguem em 
 
 ## Instalar e atualizar
 
-Precisa de `uv`, Node 22+, Rust e o Xcode Command Line Tools.
+Precisa do macOS 26, do `uv` e do Swift 6.2 ou mais novo (o Xcode, ou o Xcode Command Line Tools).
 
 ```sh
 ./scripts/instalar.sh           # a versão marcada mais nova (a maior tag v*)
@@ -315,33 +317,35 @@ Precisa de `uv`, Node 22+, Rust e o Xcode Command Line Tools.
 ```
 
 - Cada versão vira uma cópia em `~/.harness/versoes/<versão>`, com o núcleo dela; o app vai para `/Applications/MÊTIS.app`. Ficam as duas cópias mais novas (e qualquer uma cujo núcleo ainda esteja rodando).
-- A primeira instalação compila o app inteiro e demora vários minutos num Mac Intel; as seguintes reaproveitam o cache em `~/.harness/build`.
+- A primeira instalação compila o app inteiro e demora alguns minutos num Mac Intel; as seguintes reaproveitam o cache em `~/.harness/build/swift`.
+- **Voltar para uma versão de antes da 2.0.0** (`instalar.sh v1.21.3`): se a cópia dela já está montada, é só a troca. Senão, o instalador daquela versão compila o app antigo, e aí ele precisa de Node 22+ e Rust.
 - Os dados (agentes, rotinas, automações, contas, conectores) seguem em `~/.harness`, de qualquer versão.
 - A versão nova vem sempre do repositório principal (gravado em `~/.harness/repositorio`), mesmo que o script rode de uma worktree.
 - **Lançar** (criar a versão que a instalada vai oferecer): `metis lancar`, ou sozinho no fim de um lote da coluna Auto no repositório da MÊTIS. Confere o main, propõe a versão pelos commits desde a última tag, escreve a versão nos arquivos e a entrada do `CHANGELOG.md` (a que a tarefa já escreveu fica), roda a suíte do núcleo, cria a tag e faz o push. Com o push bloqueado, o sino mostra **Publicar vX**. `metis lancar --simular` mostra o que faria.
 - **Entrar sozinha (A4):** a versão nova, depois de preparada e testada em segundo plano, entra sozinha quando ninguém trabalha há 5 minutos (nenhum agente trabalhando, nenhum lote, tarefa da coluna Auto ou automação rodando e nada digitado; o tempo muda em Ajustes → Sobre), ao abrir a MÊTIS ou pelo **Atualizar agora** do sino e de Ajustes → Sobre. Uma tela cobre a janela com o passo e "O que há de novo" (do `CHANGELOG.md`); um ajudante troca o app, reinicia o núcleo com os terminais vivos e abre a janela nova, sem ⌘Q. Se o núcleo novo não responder em 60 s, a MÊTIS volta sozinha para a anterior e avisa. **Voltar para vY** em Ajustes → Sobre faz a mesma troca para a anterior, cujo app fica guardado.
-- **MÊTIS nativa (F1, v1.20.0):** o app novo em Swift ([`mac/`](mac/README.md)) abre ao lado da MÊTIS atual, ligado ao mesmo núcleo: acha ou sobe o núcleo, reinicia, troca de perfil e segue o mesmo tema (agora guardado no núcleo). Instale uma vez com `mac/scripts/montar.sh release --instalar`; daí em diante a preparação monta a nativa junto com cada versão e a troca de versão a substitui e reabre, sem passo à mão.
 - Depois de instalar à mão ou pelo terminal (`metis atualizar`): feche a MÊTIS (⌘Q) e abra de novo. Os terminais continuam; quando quiser, a janela oferece reiniciar o núcleo para a versão nova, e os agentes seguem trabalhando no guardião dos terminais. O guardião só troca de versão quando não há terminal aberto, ou no próximo login.
 
 ## Desenvolver
 
 ```sh
-./scripts/dev.sh        # a janela do Tauri deste repositório (recompila ao editar)
-./scripts/dev-web.sh    # só no navegador, em http://localhost:1420
+./scripts/dev.sh        # compila e abre a "MÊTIS Dev" deste repositório
 ```
 
-A MÊTIS de desenvolvimento usa `~/.harness-dev` (os modelos são os da de uso, por link, e os agentes vêm copiados na primeira vez; as rotinas não) e a porta 47840, e deixa o ⌥Espaço para a de uso. Para abrir os dados de uso de propósito: `HARNESS_HOME=~/.harness ./scripts/dev.sh`.
+A MÊTIS Dev tem outro nome e outro identificador, então abre ao lado da de uso. Ela usa `~/.harness-dev` (os modelos são os da de uso, por link, e os agentes vêm copiados na primeira vez; as rotinas não) e a porta 47840, e deixa o ⌥Espaço para a de uso. Para abrir os dados de uso de propósito: `HARNESS_HOME=~/.harness ./scripts/dev.sh`.
 
-Testes do núcleo:
+Testes do núcleo e do app:
 
 ```sh
 cd core && uv run pytest
+cd mac && swift test
 ```
+
+As fotos do app num núcleo isolado e as provas do terminal estão em [`mac/README.md`](mac/README.md).
 
 ## Como funciona
 
 ```
-app/ (Tauri + React + xterm.js)  ──HTTP/WebSocket em 127.0.0.1──►  core/ (Python, FastAPI)
+mac/ (Swift: SwiftUI + SwiftTerm)  ──HTTP/WebSocket em 127.0.0.1──►  core/ (Python, FastAPI)
                                                                      │  PTY por sessão
                                                                      ▼
                                                        claude --settings {statusLine + hooks}
@@ -363,8 +367,8 @@ app/ (Tauri + React + xterm.js)  ──HTTP/WebSocket em 127.0.0.1──►  cor
 ## Estrutura
 
 ```
-core/   núcleo em Python (uv): sessões, PTY, relay, API
-app/    janela Tauri e tela React
-docs/   mapa, design e paridade com o Orca
-scripts/ instalar.sh (MÊTIS de uso), dev.sh e dev-web.sh (desenvolvimento)
+core/    núcleo em Python (uv): sessões, PTY, relay, API
+mac/     o app de Mac em Swift (SwiftPM), os testes e as provas dele
+docs/    mapa, design e paridade com o Orca
+scripts/ instalar.sh (MÊTIS de uso) e dev.sh (desenvolvimento)
 ```

@@ -1,8 +1,7 @@
 import Foundation
 
-/// A tela que cobre a janela enquanto a versão nova entra (A4), sem interface: a porta de
-/// `app/src/lib/aplicar.ts`, com as mesmas frases, mais o que é só da MÊTIS nativa (F1): quando ela
-/// fecha sozinha para o ajudante trocar o app dela e quando ela só se religa ao núcleo novo.
+/// A tela que cobre a janela enquanto a versão nova entra (A4), sem interface: os passos, as frases,
+/// quando a janela fecha sozinha para o ajudante abrir a nova e quando ela só se religa ao núcleo.
 public enum Atualizacao {
     public struct Passo: Sendable, Equatable {
         public var id: String
@@ -46,14 +45,13 @@ public enum Atualizacao {
         }
     }
 
-    public static func texto(_ e: Aplicar, nativaTrocada: Bool = true) -> String {
+    public static func texto(_ e: Aplicar) -> String {
         let erro = e.erro ?? ""
         switch e.estado {
         case "aplicando":
             if e.passo == "voltando" {
                 return "O núcleo novo não respondeu. Voltando para a \(e.de ?? "versão anterior"): \(erro)".trimmingCharacters(in: .whitespaces)
             }
-            if !nativaTrocada { return "Os terminais e os agentes seguem vivos durante a troca. Esta janela se religa sozinha ao núcleo novo." }
             if e.passo == "abrindo" { return "A janela fecha e abre de novo sozinha, já na versão nova." }
             return "Os terminais e os agentes seguem vivos durante a troca. A janela fecha e abre de novo sozinha."
         case "aplicada":
@@ -77,27 +75,17 @@ public enum Atualizacao {
         }
     }
 
-    // MARK: - Só da MÊTIS nativa (F1)
-
-    /// O app da nativa entra na troca (o ajudante troca e abre de novo). Sem a parte `nativa` (núcleo
-    /// de antes da F1), não: a nativa só se religa.
-    public static func nativaTrocada(_ e: Aplicar) -> Bool { e.nativa?.trocar == true }
-
-    /// No passo `abrindo`, a nativa fecha sozinha se o app dela foi trocado e a janela que o ajudante
-    /// espera é esta (ou nenhuma em particular).
+    /// No passo `abrindo` a janela fecha sozinha: o ajudante espera por ela para abrir a nova. Outra
+    /// janela, que não é a que ele espera, segue aberta.
     public static func deveFechar(_ e: Aplicar, pid: Int32) -> Bool {
-        guard e.estado == "aplicando", e.passo == "abrindo", nativaTrocada(e) else { return false }
-        let janela = e.nativa?.janela ?? 0
+        guard e.estado == "aplicando", e.passo == "abrindo" else { return false }
+        let janela = e.janela ?? 0
         return janela == 0 || janela == Int(pid)
     }
 
     /// A troca acabou e esta janela segue aberta: ela se liga ao núcleo que estiver no ar agora (o
     /// novo, ou o anterior quando voltou).
-    public static func deveReligar(_ e: Aplicar) -> Bool {
-        guard let estado = e.estado else { return false }
-        if estado == "voltou" || estado == "parou" { return true }
-        return estado == "aplicada" && !nativaTrocada(e)
-    }
+    public static func deveReligar(_ e: Aplicar) -> Bool { ["aplicada", "voltou", "parou"].contains(e.estado) }
 
     // MARK: - "O que há de novo": o Markdown do CHANGELOG.md, no pouco que ele usa
 

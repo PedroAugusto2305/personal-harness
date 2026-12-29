@@ -62,7 +62,7 @@ struct TerminaisTela: View {
         .task { t.comecarLeitura() }
     }
 
-    /// ⌘1 a ⌘9 são das abas aqui (como na MÊTIS atual); fora dos Terminais, seguem sendo das telas.
+    /// ⌘1 a ⌘9 são das abas aqui; fora dos Terminais, seguem sendo das telas.
     private func olharTeclas() {
         guard monitor == nil else { return }
         let t = self.t
@@ -123,9 +123,6 @@ struct MenuDaSessao: View {
             ForEach(ConversaParaCopiar.Parte.allCases, id: \.self) { parte in Button(parte.rotulo) { t.copiar(parte, de: sessao.id) } }
         } else { Button("Copiar o id da sessão") { copiar(sessao.id) } }
         Divider()
-        if t.hospedes[sessao.id] != nil {
-            Button("Devolver à MÊTIS atual") { t.devolver(sessao.id) }
-        }
         if sessao.kind != "shell", !sessao.viva {
             Button("Reiniciar o agente") { t.reiniciar(sessao.id, continuar: false) }
             Button("Continuar a conversa") { t.reiniciar(sessao.id, continuar: true) }
@@ -522,11 +519,6 @@ struct Painel: View {
                     }
             }
             switch h.situacao {
-            case .noOutroApp(let dono):
-                Veu(titulo: dono == "janela" ? "Aberto na MÊTIS atual" : "Aberto em outro app",
-                    texto: "Um terminal fica aberto num app por vez, para os dois não brigarem pelo tamanho. Volta sozinho quando o outro app largar a sessão.") {
-                    Button("Trazer para cá") { t.trazer(s.id) }.buttonStyle(BotaoMetis(papel: .primario))
-                }
             case .ligando where !s.viva:
                 EmptyView()
             case .encerrado(let codigo) where s.kind != "shell":
@@ -649,11 +641,6 @@ struct PainelFlutuante: View {
                     @Bindable var b = b
                     CaixaDeBusca(texto: $b.texto, maiusculas: $b.maiusculas, regex: $b.regex, atual: b.atual, total: b.total, andar: { b.andar($0) }, fechar: { h.fecharBusca() })
                         .id(b.pedidos).padding(10)
-                }
-                if case .noOutroApp = h.situacao {
-                    Veu(titulo: "Aberto na MÊTIS atual", texto: "O flutuante está aberto lá agora.") {
-                        Button("Trazer para cá") { t.trazer(sessao.id) }.buttonStyle(BotaoMetis(papel: .primario))
-                    }
                 }
             }
             .background(Tema.ns(t.aparencia.fundo).swiftUI)

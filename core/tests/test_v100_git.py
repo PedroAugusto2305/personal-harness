@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -17,7 +16,6 @@ from harness_core import gitops
 from .conftest import run
 from .test_v096 import AUTH, clone, commit_all, core, fake_gh, remote  # noqa: F401 (fixtures)
 
-PATCH_TS = Path(__file__).resolve().parents[2] / "app" / "src" / "lib" / "patch.ts"
 
 
 def plain_conflicts(repo: Path) -> None:
@@ -179,58 +177,57 @@ def test_github_pr_cache_follows_the_branch(core, repo, fake_gh):
 
 # --- marcar e desmarcar linhas de arquivo novo ou apagado ----------------------------------------------
 
-RUNNER = """
-import { readFileSync } from "node:fs";
-const { buildPatch, splitPatch } = await import(process.argv[2]);
-const { raw, picks, reverse } = JSON.parse(readFileSync(0, "utf8"));
-const chosen = new Set(picks.map(([h, i]) => `${h}:${i}`));
-process.stdout.write(buildPatch(splitPatch(raw), (h, i) => chosen.has(`${h}:${i}`), reverse) ?? "");
+# Os remendos que a janela monta (mac/Sources/MetisNucleo/Diff.swift; o GitTests aplica os dele com o git de verdade).
+SEM_O_DOIS = """diff --git a/novo.txt b/novo.txt
+index 0000000..d2cd1a5
+--- b/novo.txt
++++ b/novo.txt
+@@ -0,0 +1,4 @@
+ um
++dois
+ tres
+ quatro
+"""
+ARQUIVO_INTEIRO = """diff --git a/novo.txt b/novo.txt
+new file mode 100644
+index 0000000..ccd9966
+--- /dev/null
++++ b/novo.txt
+@@ -0,0 +1,3 @@
++um
++tres
++quatro
+"""
+REMOCAO_DO_DOIS = """diff --git a/lista.txt b/lista.txt
+index 6130505..0000000
+--- a/lista.txt
++++ a/lista.txt
+@@ -1,3 +0,0 @@
+ um
+-dois
+ tres
 """
 
 
-def build_patch(tmp_path: Path, raw: str, picks: list[tuple[int, int]], reverse: bool) -> str:
-    """O patch que a tela monta (app/src/lib/patch.ts), rodando o próprio TypeScript no Node."""
-    if shutil.which("node") is None:
-        pytest.skip("sem Node")
-    runner = tmp_path / "patch-runner.mjs"
-    runner.write_text(RUNNER, encoding="utf-8")
-    done = subprocess.run(
-        ["node", str(runner), PATCH_TS.as_uri()],
-        input=json.dumps({"raw": raw, "picks": picks, "reverse": reverse}),
-        capture_output=True,
-        text=True,
-    )
-    if "ERR_UNKNOWN_FILE_EXTENSION" in done.stderr:
-        pytest.skip("este Node não lê TypeScript")
-    assert done.returncode == 0, done.stderr
-    return done.stdout
-
-
-def test_unstage_some_lines_of_a_new_file(core, repo, tmp_path):
+def test_unstage_some_lines_of_a_new_file(core, repo):
     client, _ = core
     (repo / "novo.txt").write_text("um\ndois\ntres\nquatro\n", encoding="utf-8")
     run("git", "add", "novo.txt", cwd=repo)
-    raw = run("git", "diff", "--cached", "--", "novo.txt", cwd=repo)
-    patch = build_patch(tmp_path, raw, [(0, 1)], reverse=True)  # só a linha "dois"
-    answer = client.post("/git/apply", json={"path": str(repo), "patch": patch, "cached": True, "reverse": True}, headers=AUTH)
+    answer = client.post("/git/apply", json={"path": str(repo), "patch": SEM_O_DOIS, "cached": True, "reverse": True}, headers=AUTH)
     assert answer.status_code == 200, answer.text  # antes: "new file novo.txt depends on old contents"
     assert run("git", "show", ":novo.txt", cwd=repo) == "um\ntres\nquatro\n"
     # Todas as linhas: aí desmarca o arquivo novo inteiro, como antes.
-    raw = run("git", "diff", "--cached", "--", "novo.txt", cwd=repo)
-    patch = build_patch(tmp_path, raw, [(0, 0), (0, 1), (0, 2)], reverse=True)
-    assert client.post("/git/apply", json={"path": str(repo), "patch": patch, "cached": True, "reverse": True}, headers=AUTH).status_code == 200
+    assert client.post("/git/apply", json={"path": str(repo), "patch": ARQUIVO_INTEIRO, "cached": True, "reverse": True}, headers=AUTH).status_code == 200
     assert "novo.txt" not in run("git", "ls-files", cwd=repo)
 
 
-def test_stage_some_lines_of_a_deleted_file(core, repo, tmp_path):
+def test_stage_some_lines_of_a_deleted_file(core, repo):
     client, _ = core
     target = repo / "lista.txt"
     target.write_text("um\ndois\ntres\n", encoding="utf-8")
     commit_all(repo, "lista")
     target.unlink()
-    raw = run("git", "diff", "--", "lista.txt", cwd=repo)
-    patch = build_patch(tmp_path, raw, [(0, 1)], reverse=False)  # marca só a remoção do "dois"
-    answer = client.post("/git/apply", json={"path": str(repo), "patch": patch, "cached": True}, headers=AUTH)
+    answer = client.post("/git/apply", json={"path": str(repo), "patch": REMOCAO_DO_DOIS, "cached": True}, headers=AUTH)
     assert answer.status_code == 200, answer.text
     assert run("git", "show", ":lista.txt", cwd=repo) == "um\ntres\n"
 

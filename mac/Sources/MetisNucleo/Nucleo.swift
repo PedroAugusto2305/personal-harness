@@ -108,9 +108,14 @@ public struct Nucleo: Sendable {
         return endereco("/agents/\(agente.id)/sprite", query: ["v": String(Int(agente.updated_at ?? 0))])
     }
 
-    /// A4 e F1: a janela nativa se apresenta (pid e executável) como cliente `nativa`, à parte da janela de hoje.
+    /// A4: a janela se apresenta (pid e executável): é por ela que o ajudante da versão nova espera.
     public func apresentarJanela(pid: Int32, executavel: String) async throws {
-        try await enviar("POST", "/sistema/janela", json: ["pid": Int(pid), "exe": executavel, "cliente": "nativa"])
+        try await enviar("POST", "/sistema/janela", json: ["pid": Int(pid), "exe": executavel])
+    }
+
+    /// Com a janela fechada, o núcleo avisa o Mac por este executável (`--aviso`); vazio: por ninguém.
+    public func registrarAvisador(_ executavel: String) async throws {
+        try await enviar("PUT", "/avisos/app", json: ["exe": executavel])
     }
 
     /// A4: tecla ou clique na janela conta como atividade (a versão pronta só entra sozinha sem ninguém mexer).
@@ -120,7 +125,7 @@ public struct Nucleo: Sendable {
 
     /// A4: `abertura`, `agora` ou `voltar` (com a versão); `forcar` passa por cima do que segura.
     public func aplicar(gatilho: String, pid: Int32, executavel: String, versao: String? = nil, forcar: Bool = false) async throws -> RespostaAplicar {
-        var corpo: [String: Any] = ["gatilho": gatilho, "pid": Int(pid), "exe": executavel, "cliente": "nativa", "forcar": forcar]
+        var corpo: [String: Any] = ["gatilho": gatilho, "pid": Int(pid), "exe": executavel, "forcar": forcar]
         if let versao { corpo["versao"] = versao }
         return try await enviar("POST", "/sistema/aplicar", json: corpo)
     }

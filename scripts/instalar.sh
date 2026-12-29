@@ -18,17 +18,15 @@
 # worktree apagada deixava a MÊTIS sem achar versão nova.
 #
 # Preparar (v1.18.0, A3): o núcleo em uso chama `--preparar` em segundo plano, com prioridade baixa,
-# quando vê uma tag nova. Monta a cópia, roda o uv sync, o npm ci e o build, e guarda o app pronto em
+# quando vê uma tag nova. Monta a cópia, roda o uv sync e o build do Swift, e guarda o app pronto em
 # <cópia>/.pronta/MÊTIS.app com o commit em .pronta/commit; não toca no app instalado nem na versão
 # em uso. O núcleo faz depois o teste rápido e grava .pronta/testada. Quando a instalação normal
-# acha a cópia já preparada e testada no mesmo commit, ela pula o npm ci e o build.
+# acha a cópia já preparada e testada no mesmo commit, ela pula o build.
 # Uma montagem por vez (trava em <dados>/versoes/.montando): a instalação normal espera a outra
 # terminar; a preparação desiste com o código 75 e tenta na próxima rodada.
 #
-# MÊTIS nativa (F1 da migração para Swift): quando ela está instalada (~/Applications ou
-# /Applications, `MÊTIS nativa.app`) e o Mac tem o Swift, a preparação monta também o app em Swift da
-# versão (mac/scripts/montar.sh) em <cópia>/.pronta/MÊTIS nativa.app, e a instalação troca a nativa
-# instalada. É opcional: se o build do Swift falhar, a versão segue pronta só com a MÊTIS de hoje.
+# Desde a 2.0.0 o app é um só, em Swift (mac/scripts/montar.sh). As versões de antes tinham a janela em
+# Tauri e React: para voltar a uma delas, este script passa a vez ao instalar.sh dela.
 #
 # Variáveis para teste: METIS_REPO (o repositório), HARNESS_HOME (os dados), METIS_APPS
 # (a pasta do app) e METIS_BUILD (o cache de compilação, padrão ~/.harness/build).
@@ -43,44 +41,9 @@ case "$COMMON" in
 esac
 DATA="${HARNESS_HOME:-$HOME/.harness}"
 APP_NAME="MÊTIS.app"
-NATIVE_NAME="MÊTIS nativa.app"
 
 say() { printf '\033[1m· %s\033[0m\n' "$*"; }
 fail() { printf '\033[31mmetis: %s\033[0m\n' "$*" >&2; exit 1; }
-
-# F1: a MÊTIS nativa instalada, se houver (a de ~/Applications primeiro, onde o montar.sh instala).
-native_installed() {
-  # METIS_NATIVA_APPS (os testes) vale sozinha: a nativa de verdade do Mac não entra.
-  if [ -n "${METIS_NATIVA_APPS:-}" ]; then set -- "$METIS_NATIVA_APPS"; else set -- "$HOME/Applications" /Applications; fi
-  for dir in "$@"; do
-    if [ -d "$dir/$NATIVE_NAME" ]; then
-      printf '%s\n' "$dir/$NATIVE_NAME"
-      return 0
-    fi
-  done
-  return 1
-}
-
-# Monta a nativa desta cópia em $1 (a pasta .pronta). Nunca para o script: devolve 1 se não montou.
-build_native() {
-  [ -x "$DEST/mac/scripts/montar.sh" ] || return 1
-  if ! command -v swift >/dev/null 2>&1; then
-    printf 'aviso: sem o Swift no PATH, a MÊTIS nativa desta versão não foi montada\n'
-    return 1
-  fi
-  say "MÊTIS nativa (swift build; opcional)"
-  native_log="$DATA/versoes/.nativa-$TAG.log"
-  if METIS_SWIFT_BUILD="${METIS_BUILD:-$DATA/build}/swift" "$DEST/mac/scripts/montar.sh" release >"$native_log" 2>&1 \
-    && [ -d "$DEST/mac/build/$NATIVE_NAME" ]; then
-    tail -n 1 "$native_log"
-    rm -f "$native_log"
-    rm -rf "$1/$NATIVE_NAME"
-    ditto "$DEST/mac/build/$NATIVE_NAME" "$1/$NATIVE_NAME"
-    return 0
-  fi
-  printf 'aviso: a MÊTIS nativa não montou (registro em %s); a versão segue sem ela\n' "$native_log"
-  return 1
-}
 
 PREPARAR=0
 if [ "${1:-}" = "--preparar" ]; then
@@ -89,18 +52,28 @@ if [ "${1:-}" = "--preparar" ]; then
   [ -n "${1:-}" ] || fail "--preparar pede a versão (ex.: --preparar v1.18.0)"
 fi
 
-for tool in git uv npm cargo; do
-  command -v "$tool" >/dev/null 2>&1 || fail "falta o $tool no PATH"
-done
-
+command -v git >/dev/null 2>&1 || fail "falta o git no PATH"
 TAG="${1:-$(git -C "$REPO" tag --list 'v*' --sort=-v:refname | head -n 1)}"
 [ -n "$TAG" ] || fail "nenhuma versão marcada (tag v*) em $REPO"
 git -C "$REPO" rev-parse -q --verify "refs/tags/$TAG" >/dev/null || fail "a versão $TAG não existe em $REPO"
+if git -C "$REPO" cat-file -e "$TAG:app/src-tauri/tauri.conf.json" 2>/dev/null; then
+  say "a $TAG é de antes do app em Swift: quem instala é o instalar.sh dela"
+  OLD="$(mktemp -t metis-instalar)"
+  git -C "$REPO" show "$TAG:scripts/instalar.sh" > "$OLD"
+  code=0
+  if [ "$PREPARAR" = 1 ]; then set -- --preparar "$TAG"; else set -- "$TAG"; fi
+  METIS_REPO="$REPO" sh "$OLD" "$@" || code=$?
+  rm -f "$OLD"
+  exit "$code"
+fi
+for tool in uv swift; do
+  command -v "$tool" >/dev/null 2>&1 || fail "falta o $tool no PATH"
+done
 DEST="$DATA/versoes/$TAG"
 READY="$DEST/.pronta"
 
 mkdir -p "$DATA/versoes"
-# Uma montagem por vez: duas no mesmo alvo do Rust ou na mesma cópia se atropelam.
+# Uma montagem por vez: duas na mesma pasta de compilação ou na mesma cópia se atropelam.
 LOCK="$DATA/versoes/.montando"
 waited=""
 while ! mkdir "$LOCK" 2>/dev/null; do
@@ -154,29 +127,20 @@ say "núcleo (uv sync)"
 (cd "$DEST/core" && uv sync --quiet --frozen)
 
 if [ "$PREPARED" = 1 ]; then
-  say "app já preparado em segundo plano e testado: sem npm ci nem build"
+  say "app já preparado em segundo plano e testado: sem build"
   BUILT="$READY/$APP_NAME"
 else
-  say "tela (npm ci)"
-  (cd "$DEST/app" && npm ci --no-audit --no-fund --loglevel=error)
-
-  # O alvo do Rust fica fora da cópia e é o mesmo para todas as versões: só a primeira
-  # compilação é longa (vários minutos num Mac Intel); as próximas reaproveitam as dependências.
-  say "app (tauri build; a primeira vez demora)"
-  TARGET_DIR="${METIS_BUILD:-$DATA/build}/target"
-  (cd "$DEST/app" && env -u METIS_DEV CARGO_TARGET_DIR="$TARGET_DIR" npm run tauri -- build --bundles app)
-  BUILT="$TARGET_DIR/release/bundle/macos/$APP_NAME"
+  # A compilação do Swift fica fora da cópia e é a mesma para todas as versões: só a primeira é longa.
+  say "app (swift build; a primeira vez demora)"
+  METIS_SWIFT_BUILD="${METIS_BUILD:-$DATA/build}/swift" "$DEST/mac/scripts/montar.sh" release
+  BUILT="$DEST/mac/build/$APP_NAME"
   [ -d "$BUILT" ] || fail "o build não gerou $BUILT"
 fi
 
 if [ "$PREPARAR" = 1 ]; then
-  # O alvo do Rust é de todas as versões: o app desta fica guardado na cópia dela.
   mkdir -p "$READY"
   ditto "$BUILT" "$READY/$APP_NAME"
   printf '%s\n' "$COMMIT" > "$READY/commit"
-  if native_installed >/dev/null; then
-    build_native "$READY" || true
-  fi
   # Preparadas que ficaram para trás (mais novas que a instalada e mais velhas que esta) só
   # gastam disco: saem, menos a que tiver núcleo rodando.
   installed="$(cat "$DATA/versao-instalada" 2>/dev/null || true)"
@@ -207,27 +171,6 @@ ditto "$BUILT" "$APPS/$APP_NAME.novo"
 rm -rf "$APPS/$APP_NAME"
 mv "$APPS/$APP_NAME.novo" "$APPS/$APP_NAME"
 printf '%s\n' "$TAG" > "$DATA/versao-instalada"
-
-# F1: a MÊTIS nativa instalada acompanha a versão (a preparada, ou montada agora).
-if NATIVE="$(native_installed)"; then
-  NATIVE_READY=""
-  if [ "$PREPARED" = 1 ] && [ -d "$READY/$NATIVE_NAME" ]; then
-    NATIVE_READY="$READY/$NATIVE_NAME"
-  else
-    TMP_NATIVE="$(mktemp -d)"
-    if build_native "$TMP_NATIVE"; then
-      NATIVE_READY="$TMP_NATIVE/$NATIVE_NAME"
-    fi
-  fi
-  if [ -n "$NATIVE_READY" ]; then
-    say "instalando a MÊTIS nativa em $NATIVE"
-    rm -rf "$NATIVE.novo"
-    ditto "$NATIVE_READY" "$NATIVE.novo"
-    rm -rf "$NATIVE"
-    mv "$NATIVE.novo" "$NATIVE"
-  fi
-  [ -z "${TMP_NATIVE:-}" ] || rm -rf "$TMP_NATIVE"
-fi
 
 # Ficam as duas versões mais novas e qualquer uma cujo núcleo ainda esteja rodando.
 # `pgrep -a` (v1.17.1): no Mac o pgrep deixa de fora os próprios ancestrais, e o `metis atualizar`

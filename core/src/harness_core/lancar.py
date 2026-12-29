@@ -11,10 +11,10 @@ fim do lote da coluna Auto no repositório da MÊTIS chama o mesmo, sozinho:
    `fix:`/`perf:`/`refactor:`/`revert:` a correção, `!` depois do tipo ou `BREAKING CHANGE` a
    maior. Só `docs:`, `test:`, `chore:`, `style:`, `ci:` e `build:` não lançam nada. Se uma
    tarefa já subiu a versão nos arquivos (acima da última tag), vale a maior das duas.
-4. **Numa worktree temporária** no topo do main: escreve a versão nos arquivos (pyproject, uv.lock,
-   package.json, package-lock.json, tauri.conf.json, Cargo.toml e Cargo.lock), a entrada do
-   `CHANGELOG.md` (se ainda não houver uma para a versão), roda a suíte do núcleo (main verde) e
-   faz o commit `chore: vX.Y.Z`. A pasta do main não muda enquanto isso.
+4. **Numa worktree temporária** no topo do main: escreve a versão nos arquivos (pyproject e uv.lock; o
+   app em Swift lê a do pyproject ao ser montado), a entrada do `CHANGELOG.md` (se ainda não houver
+   uma para a versão), roda as suítes do núcleo e do app (main verde) e faz o commit
+   `chore: vX.Y.Z`. A pasta do main não muda enquanto isso.
 5. **Main e tag:** o main anda por fast-forward até o commit da versão (na pasta dele, se estiver
    aberta e sem mudança nos mesmos arquivos) e a tag anotada `vX.Y.Z` nasce nele.
 6. **Push** do main e da tag juntos (`--atomic`). Se o push falhar (sem rede, sem permissão, a
@@ -56,6 +56,9 @@ ESTADOS = ("lancando", "publicar", "publicada", "erro", "nada")
 DEFAULT_CHECKS: list[tuple[str, list[str]]] = [
     ("core", ["uv", "sync", "--frozen", "--quiet"]),
     ("core", ["uv", "run", "--frozen", "pytest", "-q", "-x", "-p", "no:cacheprovider"]),
+    # Desde a 2.0.0 o app é só o de Swift: um main que não compila não pode virar versão. A compilação
+    # fica numa pasta só para todos os lançamentos (a worktree é nova a cada um).
+    ("mac", ["swift", "test", "--scratch-path", str(Path.home() / ".harness" / "build" / "swift-testes")]),
 ]
 CHECK_TIMEOUT = 30 * 60
 
@@ -287,21 +290,10 @@ def write_version(root: Path, versao: str) -> list[str]:
     targets = [
         ("core/pyproject.toml", r'(?m)(^version\s*=\s*")[^"]+(")', 1),
         ("core/uv.lock", r'(name = "harness-core"\nversion = ")[^"]+(")', 1),
-        ("app/package.json", r'("version":\s*")[^"]+(")', 1),
-        # A versão do pacote e a de packages."" são as duas primeiras do arquivo.
-        ("app/package-lock.json", r'("version":\s*")[^"]+(")', 2),
-        ("app/src-tauri/tauri.conf.json", r'("version":\s*")[^"]+(")', 1),
-        ("app/src-tauri/Cargo.toml", r'(?ms)(^\[package\].*?^version\s*=\s*")[^"]+(")', 1),
-        ("app/src-tauri/Cargo.lock", r'(name = "harness"\nversion = ")[^"]+(")', 1),
     ]
     before = {name: (root / name).read_text(encoding="utf-8") for name, _, _ in targets if (root / name).exists()}
     for name, pattern, count in targets:
         _sub(root / name, pattern, number, count)
-    lock = root / "app/package-lock.json"
-    if lock.exists():
-        data = json.loads(lock.read_text(encoding="utf-8"))
-        if data.get("version") != number or data.get("packages", {}).get("", {}).get("version", number) != number:
-            raise LaunchError("o app/package-lock.json não ficou com a versão nova nos dois lugares")
     return [name for name, text in before.items() if (root / name).read_text(encoding="utf-8") != text]
 
 

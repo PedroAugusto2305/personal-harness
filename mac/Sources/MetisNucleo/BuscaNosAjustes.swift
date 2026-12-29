@@ -109,7 +109,6 @@ public enum BuscaNosAjustes {
         .init(.atalhos, "Atalhos", "shortcuts keybindings hotkeys keyboard teclado atajos remapear"),
         .init(.voz, "Modelo do ditado", "voice dictation whisper voz microfone microphone dictado"),
         .init(.voz, "Idioma do ditado", "language lingua voz"),
-        .init(.navegador, "Navegador dos agentes nesta MÊTIS", "browser agents quem atende abrir"),
         .init(.navegador, "Onde os links abrem", "links open in browser navegador do mac safari chrome padrão default"),
         .init(.navegador, "Perfis do navegador", "browser profiles cookies login contas partition", linha: "Perfis"),
         .init(.navegador, "Importar cookies do Chrome", "chrome cookies import brave edge arc login sessão", linha: "Entrar nos sites como no Chrome"),

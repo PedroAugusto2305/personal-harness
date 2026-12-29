@@ -1,26 +1,23 @@
-# MÊTIS nativa (Swift e SwiftUI)
+# O app da MÊTIS (Swift e SwiftUI)
 
-O app novo da MÊTIS, que nasce ao lado da MÊTIS atual (Tauri + React) e fala com o **mesmo núcleo Python** pela mesma API HTTP/WebSocket. Plano em [`docs/MIGRACAO-SWIFT.md`](../docs/MIGRACAO-SWIFT.md); resultado da prova F0 em [`docs/F0-PROVA-SWIFT.md`](../docs/F0-PROVA-SWIFT.md).
+O app de Mac da MÊTIS, todo em Swift, que fala com o núcleo Python ([`core/`](../core)) por HTTP e WebSocket. Nasceu ao lado da MÊTIS em Tauri e React e tomou o lugar dela na 2.0.0. Plano da migração em [`docs/MIGRACAO-SWIFT.md`](../docs/MIGRACAO-SWIFT.md); resultado da prova F0 em [`docs/F0-PROVA-SWIFT.md`](../docs/F0-PROVA-SWIFT.md).
 
-Hoje (F1) é a **base**: janela com moldura e menus nativos, a barra lateral (as telas, a Equipe com as sprites, os Projetos com as cores da barra, o uso dos planos, o perfil e a versão), o Início com os terminais vivos, o terminal **SwiftTerm** da F0, os Ajustes (Núcleo e perfis, Aparência, Este app, Recursos, Sobre) e a tela de carregamento da troca de versão. As telas de uso que ainda não vieram mostram de que fase são e abrem a MÊTIS atual.
-
-Na F2 chegaram a tela de **Terminais** (⌘T, tarefa 22e36179) e o **navegador embutido** (⌘⌥B, tarefa a32f0a40), descritos abaixo.
+WebKit só onde o conteúdo já é web: o navegador embutido, os artefatos e as prévias de HTML e de Mermaid. O resto é SwiftUI e AppKit.
 
 ## Terminais (F2)
 
 - **Tela** (`TerminaisTela.swift`, estado em `TerminaisEstado.swift`): à esquerda os projetos como cartões de worktree (mudanças ●, commits para subir ↑ e para puxar ↓, as sessões dentro, Claude, Codex e Terminal na worktree escolhida, filtro por texto e os chips Esperando, Trabalhando e Mudanças, "Fora dos projetos"); à direita a barra de abas (as da worktree primeiro, as outras apagadas depois) e os painéis da divisão. Arrastar uma aba para um painel a põe nele ou divide para o lado em que caiu.
-- **Divisão** (`MetisNucleo/Divisao.swift`): a mesma árvore do `app/src/lib/layout.ts`, com o mesmo JSON (`{root, focus}`), uma por worktree, guardada em `UserDefaults` (`terminais.divisoes`). ⌘D e ⌘⇧D dividem, ⌘⇧W tira o painel, ⌘⌥setas movem o foco, dois cliques na divisória voltam ao meio.
-- **Atalhos** (menu Terminais): ⌘K salto rápido (abas e ações), ⌘J pular para (recentes, worktrees e telas), ⌃\` terminal flutuante, ⌘F busca no terminal, ⌘+ e ⌘- letra. Na tela de Terminais, ⌘1 a ⌘9 vão para as abas (como na MÊTIS atual); fora dela, para as telas.
+- **Divisão** (`MetisNucleo/Divisao.swift`): uma árvore por worktree, em JSON (`{root, focus}`), guardada em `UserDefaults` (`terminais.divisoes`). ⌘D e ⌘⇧D dividem, ⌘⇧W tira o painel, ⌘⌥setas movem o foco, dois cliques na divisória voltam ao meio.
+- **Atalhos** (menu Terminais): ⌘K salto rápido (abas e ações), ⌘J pular para (recentes, worktrees e telas), ⌃\` terminal flutuante, ⌘F busca no terminal, ⌘+ e ⌘- letra. Na tela de Terminais, ⌘1 a ⌘9 vão para as abas; fora dela, para as telas.
 - **Retomar uma conversa** (o relógio da coluna, ou ⌘K): as conversas do Claude e do Codex no disco (`GET /historico`), com "só aqui"; abre com `--resume` na pasta e na conta delas.
 - **Terminal** (`TerminalPTY.swift`): um `HospedeDoTerminal` por sessão aberta guarda a view do SwiftTerm e o WebSocket, então trocar de aba ou de divisão não refaz a ligação. Segura o backlog até a view ter tamanho (lição da F0), limpa a tela e recebe o histórico de novo ao religar (com espera crescente até 5 s), cola por `paste`, abre links http(s), aceita arquivo arrastado (vira o caminho citado). **Metal ligado por padrão** (`METIS_METAL=0` desliga). Hibernado acorda ao focar. Até 12 terminais fora da tela ficam ligados; acima disso, os menos usados soltam a ligação.
-- **Uma sessão num app só:** a nativa abre o WebSocket com `?cliente=nativa&tomar=1` quando mostra a sessão; a MÊTIS atual recebe `{"type":"levada"}` e mostra o véu "Aberto na MÊTIS nativa" com **Trazer para cá**. Quem chega sem `tomar` com o outro app dono recebe `{"type":"ocupada","dono":…}`; ninguém religa sozinho depois do fechamento 4409, e sim quando o evento `session.dono` diz que o outro largou (3 s depois da última vista dele; 20 s depois de reiniciar o núcleo). A nativa larga ao fechar a sessão, no **Devolver à MÊTIS atual** do menu da sessão, ao sair ou quando solta a ligação pelo limite de 12.
 - **Passar o trabalho** (`Terminais/PassarOTrabalho.swift`, regra em `MetisNucleo/Passagem.swift`): a seta com o ícone da outra CLI, no alto do painel, abre o Codex (ou o Claude) na mesma pasta com a conversa desta e um recado opcional (`POST /sessions/{id}/passar`). A de origem continua aberta; com a tela dividida, a nova vai para o painel vizinho. Acima de 80% da janela de 5 horas da conta, com a outra folgada, o botão avisa.
 - **Botão direito no terminal:** copiar, colar, selecionar tudo, o link escrito sob o mouse, buscar, mostrar a conversa, dividir e fechar. Se o programa no terminal pediu o mouse, o clique é dele. O menu da sessão também copia o id da conversa, o transcript e as últimas mensagens.
-- **Tema do terminal:** Ajustes → Aparência → Terminal escolhe um tema do Ghostty (os da MÊTIS, o do seu config e os instalados) ou as cores do tema da MÊTIS; mora no núcleo (`tema_terminal`) e vale para os dois apps. Fonte Geist Mono.
+- **Tema do terminal:** Ajustes → Aparência → Terminal escolhe um tema do Ghostty (os da MÊTIS, o do seu config e os instalados) ou as cores do tema da MÊTIS; mora no núcleo (`tema_terminal`). Fonte Geist Mono.
 
 ## Conversa, barra de entrada e barra de status (etapa 6)
 
-Tudo nativo, sem ilha da tela React. A regra mora em `MetisNucleo` (`Conversa`, `Markdown`, `RealceDeCodigo`, `TelaDoAgente`, `Barra`, `Artefatos`), com teste; a tela, em `Conversa/`, `Barra/` e `BarraDeStatus.swift`.
+A regra mora em `MetisNucleo` (`Conversa`, `Markdown`, `RealceDeCodigo`, `TelaDoAgente`, `Barra`, `Artefatos`), com teste; a tela, em `Conversa/`, `Barra/` e `BarraDeStatus.swift`.
 
 - **Conversa** (`Conversa/`): lê `GET /sessions/{id}/conversa` a cada 0,9 s com o agente trabalhando e 2,5 s parado. Markdown por `AttributedString`, texto selecionável em `NSTextView`, código pintado, tabelas, ferramentas agrupadas, diff, plano, imagens e anexos com zoom e Quick Look, cartão do artefato publicado, busca (⌘F). ⌘⇧T alterna conversa e terminal, por sessão.
 - **Mermaid:** um `WKWebView` escondido desenha e devolve PDF vetorial; o que aparece é imagem nativa. Desliga depois de 60 s sem uso (`Recursos/mermaid.min.js`).
@@ -40,11 +37,11 @@ A paleta (`Paleta.swift`) é uma só para o app: o ⌘K vazio mostra as abas, o 
 
 ### Conectores (etapa 7d)
 
-`Conectores/`, com os tipos, as rotas e a regra das permissões em `MetisNucleo/Conectores.swift`. As marcas vêm de `Recursos/marcas.json`, gerado do simple-icons da MÊTIS atual por `node scripts/marcas.mjs <pasta do app>`; marca que não está lá vira a inicial do nome. Segredo digitado vai na chamada e some do campo: o núcleo grava no Keychain e nunca devolve.
+`Conectores/`, com os tipos, as rotas e a regra das permissões em `MetisNucleo/Conectores.swift`. As marcas vêm de `Recursos/marcas.json`, gerado do simple-icons por `node scripts/marcas.mjs <pasta com node_modules/simple-icons>`; marca que não está lá vira a inicial do nome. Segredo digitado vai na chamada e some do campo: o núcleo grava no Keychain e nunca devolve.
 
 ### Ajustes, sino e atalhos (etapa 7d)
 
-`Ajustes/`, uma seção por arquivo (Núcleo, Este app e Sobre dividem o `SistemaAjustes.swift`), sobre as peças de `PecasDosAjustes.swift`. A busca (`BuscaNosAjustes`) leva à seção e acende a linha pelo título: **linha nova precisa do mesmo texto no `.acende("…")` (ou no `Linha(titulo:)`) e na lista `fixos`**. Grava sempre só o que mudou (`estado.gravarAjustes`), porque a MÊTIS atual pode estar gravando também.
+`Ajustes/`, uma seção por arquivo (Núcleo, Este app e Sobre dividem o `SistemaAjustes.swift`), sobre as peças de `PecasDosAjustes.swift`. A busca (`BuscaNosAjustes`) leva à seção e acende a linha pelo título: **linha nova precisa do mesmo texto no `.acende("…")` (ou no `Linha(titulo:)`) e na lista `fixos`**. Grava sempre só o que mudou (`estado.gravarAjustes`), porque o núcleo e os agentes também gravam.
 
 - **Atalhos** (`MetisNucleo/Atalhos.swift`, `Acoes.swift`): cada ação tem um id e roda por `EstadoApp.fazer(id)`, venha da tecla, do menu ou da paleta. A tecla é a física, no formato do `keymap.ts`, guardada em `~/.harness/atalhos.json`. Dica com atalho usa `teclas("id")`, nunca a tecla escrita à mão.
 - **Sino** (`Sino.swift`, `MetisNucleo/AvisosDoSino.swift`): guarda os 50 últimos avisos. O toque, a notificação e o número no Dock só saem com Ajustes → Este app → Avisos do Mac.
@@ -101,40 +98,40 @@ mac/scripts/isolado.sh --foto /tmp/conversa.png --espera 7 --mandar "menu"
 
 `METIS_BANCADA_NOTAS=1500` enche o vault para medir o grafo. `METIS_BANCADA_QUADROS=1` semeia um quadro com um cartão de cada tipo (`Checkout`) e um vazio. `METIS_BANCADA_AUTOMACOES=1` semeia cinco automações: publicada e ativa, com aprovação, com erro, sem passos e uma que não abre. `METIS_BANCADA_ESTUDO=1` semeia dois planos de estudo, conceitos com respostas, uma pergunta e uma proposta (os testes `Estudo` ao vivo pedem). `METIS_BANCADA_LONGA=14` repete a conversa de exemplo 14 vezes. `METIS_BANCADA_AGENTES=1` enche a Casa com nove agentes, poses e efeitos (com `METIS_BANCADA_SPRITES`); quem desenha no estúdio é o `codex` de mentira (`scripts/isolado/codex`), que não gasta o plano. `METIS_BANCADA_WORKTREES=1` põe três worktrees no projeto `loja` (uma com mudança e terminais, uma fixada com apelido). `@S1`, `@S2` e `@S3` nos argumentos viram as sessões semeadas (`--sessao @S3` é a conversa vazia). `METIS_BANCADA_AGENTE=aurora` abre a primeira conversa com esse agente, e `METIS_BANCADA_SPRITES=~/.harness/agentes/sprites` usa as suas sprites no lugar da modelo. As mensagens `menu`, `demora` e `sai` fazem o Claude falso abrir um menu, trabalhar por uns segundos ou encerrar. `METIS_BANCADA_GUARDAR=1` guarda a pasta e os logs. `METIS_BANCADA_AJUSTES=1` põe duas contas, 30 dias de uso, comandos, atalhos, um tema e skills. `METIS_BANCADA_LIMITE=86` faz o Claude falso informar 86% da janela de 5 horas (o padrão é 37). `METIS_BANCADA_KANBAN=1` enche a coluna Auto (fila, lote e aviso de mentira). `METIS_BANCADA_GIT=mudancas` deixa no repositório um arquivo marcado, um mudado e um novo; `=conflito`, um merge parado. `METIS_BANCADA_CONECTORES=1` liga quatro contas de mentira, com os segredos num arquivo da pasta temporária (`scripts/isolado/cofre_de_arquivo.py`) e nunca no Keychain do Mac.
 
-A bancada roda uma cópia do app com outro identificador (`build/bancada/`) e guarda as preferências na própria pasta (`METIS_PREFERENCIAS`): nada dela chega às preferências da MÊTIS nativa instalada. Com a tela do Mac bloqueada, a foto é recusada.
+A bancada roda uma cópia do app com outro identificador (`build/bancada/`) e guarda as preferências na própria pasta (`METIS_PREFERENCIAS`): nada dela chega às preferências da MÊTIS instalada. Com a tela do Mac bloqueada, a foto é recusada.
 
 Na foto, a janela fica atrás das outras (o Stage Manager não a encolhe e ela não atrapalha quem está usando o Mac), e o diálogo aberto sai junto.
 
 `mac/scripts/ao-vivo.sh [Kanban|Projetos|Git|Conectores|Ajustes]` roda no mesmo núcleo isolado as suítes `…AoVivoTests`, que chamam as rotas de verdade; no `swift test` comum elas ficam de fora.
 
-## Como a base fala com o núcleo (F1)
+## Como o app fala com o núcleo
 
-- **Achar e subir:** lê o perfil ativo (`~/.harness/perfis.json`, ou `HARNESS_HOME`, que trava o perfil), procura o núcleo no ar (`runtime.json`, pid vivo, `GET /sessions` 200) e, sem ele, sobe `uv run --project <core> harness-core` com porta, token e perfil, em grupo de processos próprio e com o registro em `<pasta>/nucleo.log`, como a casca Tauri. O núcleo vem, nessa ordem, de `HARNESS_CORE_DIR`, da cópia instalada (`~/.harness/versoes/<versao-instalada>/core`), da pasta gravada no `Info.plist` ao montar (`MetisNucleoPasta`) ou do repositório (rodando pelo `swift run`). Aberto pelo Finder, adota o PATH do shell de login antes.
-- **Reiniciar** (Ajustes → Núcleo, ou ⌥⌘R): guarda as sessões, desliga com os terminais mantidos no guardião e sobe no **mesmo endereço e com o mesmo token**, então a MÊTIS atual aberta ao lado se religa sozinha.
-- **Trocar de perfil:** `POST /perfis/<id>/ativar`, desliga o núcleo deste perfil fechando os terminais e abre o do outro; se ele não subir, volta ao de antes. A MÊTIS atual fica presa ao núcleo antigo (o aviso da troca diz isso quando ela está aberta).
-- **Religar:** quando a ligação de eventos cai, tenta o mesmo endereço uma vez e depois procura de novo pelo `runtime.json`; só sobe um núcleo depois de 30 s sem achar nenhum (como a casca Tauri) e nunca durante uma troca de versão ou de perfil, nem enquanto o do `runtime.json` estiver vivo.
-- **Cliente da API** (`MetisNucleo/API.swift`): tipos **portados à mão** do `app/src/types.ts`, só o que cada tela usa, com os campos novos opcionais e o resto ignorado. O OpenAPI do FastAPI não serve para gerar o cliente: das 335 rotas, nenhuma declara o tipo da resposta.
-- **Tema:** a escolha mora no núcleo (ajuste `tema`: `dracula`, `grafite`, `claro` ou `tema:<id>`) e vale para as duas MÊTIS; a tela React grava e segue o mesmo ajuste. Com um núcleo de antes da F1, o app guarda a escolha só para si.
-- **Fontes:** Geist, Geist Mono e Bricolage Grotesque, as da tela React, em `Recursos/Fontes` (WOFF2, que o CoreText registra direto) e copiadas para o pacote pelo `montar.sh`.
-- **Troca de versão (A4):** a janela se apresenta ao núcleo como cliente `nativa` (`POST /sistema/janela`), manda tecla e clique como atividade e dispara o gatilho da abertura uma vez, só rodando de um `.app`. Durante a troca lê o passo de `aplicar.json`; quando a versão nova traz o app nativo montado, o ajudante troca a `MÊTIS nativa.app` também, ela fecha sozinha no passo `abrindo` e a cópia nova abre direto nas novidades; quando não traz, ela segue aberta, se religa no fim e mostra as novidades. **Só com núcleo que entende a nativa** (o `GET /sistema/aplicar` traz `clientes` com `nativa`): a um núcleo de antes da F1 ela não se apresenta, não manda atividade nem pede troca, para não tomar o lugar da janela da MÊTIS atual.
-- **Avisos do Mac e ⌥Espaço** ficam atrás de Ajustes → Este app, desligados: até a troca (F5) eles são da MÊTIS atual, e as duas ligadas avisariam em dobro. Ligados, os avisos saem pela Central de Notificações com o nome deste app, só com a janela sem foco, respeitando os ajustes de avisos do núcleo; o clique abre a sessão. `MetisNativo --aviso '<json>'` mostra um aviso e sai, sem janela (o `--aviso` da MÊTIS atual).
-- **Preparação em segundo plano (A3):** com a MÊTIS nativa instalada (`~/Applications` ou `/Applications`), o `instalar.sh --preparar` monta também `<cópia>/.pronta/MÊTIS nativa.app` (release, compilação guardada em `~/.harness/build/swift`); a falha dela não segura a versão. A instalação troca a nativa instalada pela da versão.
+- **Achar e subir:** lê o perfil ativo (`~/.harness/perfis.json`, ou `HARNESS_HOME`, que trava o perfil), procura o núcleo no ar (`runtime.json`, pid vivo, `GET /sessions` 200) e, sem ele, sobe `uv run --project <core> harness-core` com porta, token e perfil, em grupo de processos próprio e com o registro em `<pasta>/nucleo.log`. O núcleo vem, nessa ordem, de `HARNESS_CORE_DIR`, da cópia instalada (`~/.harness/versoes/<versao-instalada>/core`), da pasta gravada no `Info.plist` ao montar (`MetisNucleoPasta`) ou do repositório (rodando pelo `swift run`). Aberto pelo Finder, adota o PATH do shell de login antes.
+- **Reiniciar** (Ajustes → Núcleo, ou ⌥⌘R): guarda as sessões, desliga com os terminais mantidos no guardião e sobe no **mesmo endereço e com o mesmo token**, então os terminais e os agentes se religam sozinhos.
+- **Trocar de perfil:** `POST /perfis/<id>/ativar`, desliga o núcleo deste perfil fechando os terminais e abre o do outro; se ele não subir, volta ao de antes.
+- **Religar:** quando a ligação de eventos cai, tenta o mesmo endereço uma vez e depois procura de novo pelo `runtime.json`; só sobe um núcleo depois de 30 s sem achar nenhum e nunca durante uma troca de versão ou de perfil, nem enquanto o do `runtime.json` estiver vivo.
+- **Cliente da API** (`MetisNucleo/API.swift`): tipos **escritos à mão**, só o que cada tela usa, com os campos novos opcionais e o resto ignorado. O OpenAPI do FastAPI não serve para gerar o cliente: das 335 rotas, nenhuma declara o tipo da resposta.
+- **Tema:** a escolha mora no núcleo (ajuste `tema`: `dracula`, `grafite`, `claro` ou `tema:<id>`).
+- **Fontes:** Geist, Geist Mono e Bricolage Grotesque, em `Recursos/Fontes` (WOFF2, que o CoreText registra direto) e copiadas para o pacote pelo `montar.sh`.
+- **Troca de versão (A4):** a janela se apresenta ao núcleo (`POST /sistema/janela`), manda tecla e clique como atividade e dispara o gatilho da abertura uma vez, só rodando de um `.app`. Durante a troca lê o passo de `aplicar.json`, fecha sozinha quando o ajudante espera por ela, e a cópia nova abre nas novidades. Se a troca falhar com a janela aberta, ela se religa ao núcleo que ficou.
+- **Avisos do Mac e ⌥Espaço** (Ajustes → Este app) vêm ligados na MÊTIS instalada e desligados nas outras cópias (`swift run`, MÊTIS Dev, bancada). Os avisos saem pela Central de Notificações em nome da MÊTIS, só com a janela sem foco, respeitando os ajustes de avisos do núcleo; o clique abre a sessão, também com a MÊTIS fechada. Com a janela fechada quem avisa é o núcleo, que chama o executável com `--aviso '<json>'`: mostra o aviso e sai, sem janela (0 mostrou, 2 fora de um `.app`, 3 sem permissão, 4 recusado, 5 desligado nos Ajustes).
+- **Preparação em segundo plano (A3):** o `instalar.sh --preparar` monta `<cópia>/.pronta/MÊTIS.app` (release, compilação guardada em `~/.harness/build/swift`) e testa o núcleo dela; a instalação só troca o app.
+- **O que veio da MÊTIS nativa de teste** (até a 1.21, `dev.pedroaquino.metis.nativo`): na primeira abertura o app copia as escolhas dela (divisões, tela, recentes), menos avisos e ⌥Espaço, que passam a valer pelo padrão (`MetisNucleo/Heranca.swift`). A `MÊTIS nativa.app` antiga sai do Mac quando estiver fechada (`aplicar.retire_native`).
 
 ## Navegador embutido (F2)
 
 - **Onde fica:** um painel à direita de qualquer tela (⌘⌥B, ou o menu Navegador), com divisória arrastável. Mostra as abas da worktree da tela em que você está (na tela de Terminais, a da aba em foco ou, sem aba, a worktree aberta na coluna); fora dela, todas. É uma view normal do layout (`WKWebView` do AppKit), então menus, seletores e folhas abrem por cima da página.
-- **O que faz** (o mesmo da MÊTIS atual): abas, voltar e avançar, endereço com busca, aparelhos emulados (tamanho e user agent, encolhidos com o zoom da página quando não cabem), zoom da página (⌘⌥= ⌘⌥- ⌘⌥0), perfis com cofre próprio (`WKWebsiteDataStore(forIdentifier:)`, o mesmo identificador de 32 hex do núcleo), aba anônima, inspetor, `target=_blank` em aba nova, diálogos da página como folha, downloads em `~/Downloads` sem sobrescrever (o WebKit grava numa pasta temporária e o arquivo passa para Downloads fora da thread principal: o pedido de licença da pasta, na primeira vez, não congela a janela), histórico no núcleo e o **modo de design**, que abre uma caixa com o elemento (HTML, estilo, seletor, arquivo) para mandar a um agente da worktree, no lugar da barra de entrada, que chega na etapa 6.
-- **O script das páginas** é o `app/src-tauri/src/browser.js`, o mesmo arquivo da casca Tauri: o `montar.sh` copia para `Contents/Resources/navegador.js`, e o `swift run` lê do repositório. A página fala com o app por `metis://pick|key|design-off`, que a aba cancela e lê; os atalhos apertados dentro da página voltam para o menu do app.
-- **Comandos dos agentes** (`navegador_*` e `metis web`): o núcleo manda o pedido a todas as janelas (o `browser_bridge.py` não mudou) e **cada app pergunta ao núcleo quem atende** (`GET /navegador/dono`). A regra: a nativa atende quando o ajuste `navegador_app` é `nativa` (Ajustes → Navegador → Navegador dos agentes, vale para as duas) e ela está aberta; senão, a atual. Quem não é o dono recusa na hora, e a ponte só fica com a recusa se todas recusarem. Fechar a nativa devolve o navegador à atual sem mexer no ajuste. A porta do `handleBrowserCommand` do `App.tsx` está em `Navegador/ComandosDoAgente.swift`.
-- **Dois donos, duas regras:** o terminal é de quem o mostrou por último (`dono` da sessão, `janela` ou `nativa`, decidido pelo WebSocket); o navegador dos agentes é de quem o ajuste diz (`dono` do `GET /navegador/dono`, `atual` ou `nativa`). `janela` e `atual` são a mesma MÊTIS atual: não compare um campo com o outro.
-- **Cofres por app:** o WebKit guarda cookies por app (identificador do pacote), então os logins feitos na MÊTIS atual não aparecem na nativa. Importe do Chrome (Ajustes → Navegador) ou entre de novo.
+- **O que faz**: abas, voltar e avançar, endereço com busca, aparelhos emulados (tamanho e user agent, encolhidos com o zoom da página quando não cabem), zoom da página (⌘⌥= ⌘⌥- ⌘⌥0), perfis com cofre próprio (`WKWebsiteDataStore(forIdentifier:)`, o mesmo identificador de 32 hex do núcleo), aba anônima, inspetor, `target=_blank` em aba nova, diálogos da página como folha, downloads em `~/Downloads` sem sobrescrever (o WebKit grava numa pasta temporária e o arquivo passa para Downloads fora da thread principal: o pedido de licença da pasta, na primeira vez, não congela a janela), histórico no núcleo e o **modo de design**, que abre uma caixa com o elemento (HTML, estilo, seletor, arquivo) para mandar a um agente da worktree.
+- **O script das páginas** é o `Recursos/navegador.js`: o `montar.sh` copia para `Contents/Resources/navegador.js`, e o `swift run` lê do repositório. A página fala com o app por `metis://pick|key|design-off`, que a aba cancela e lê; os atalhos apertados dentro da página voltam para o menu do app.
+- **Comandos dos agentes** (`navegador_*` e `metis web`): o núcleo manda o pedido pelos eventos (`browser_bridge.py`) e o app responde (`Navegador/ComandosDoAgente.swift`).
+- **Cofres por app:** o WebKit guarda cookies pelo identificador do pacote. O da MÊTIS é o mesmo desde o app em Tauri, então os logins continuam; a MÊTIS Dev e a bancada têm os delas, vazios.
 - **Prova sem o Pedro:** `--web <endereço>` abre o painel com uma aba nesse endereço; `--design` liga o modo de design nela; `METIS_DOWNLOADS=<pasta>` troca a pasta dos downloads; `METIS_DEPURAR=1` registra o elemento escolhido.
 
 ## Formato
 
 - **Pacote SwiftPM puro, sem projeto do Xcode.** Tudo é texto (`Package.swift` e as pastas `Sources/`), então o lote da coluna Auto integra por merge sem o conflito clássico do `.pbxproj`.
-- O `.app` é montado por [`scripts/montar.sh`](scripts/montar.sh): compila, monta `build/MÊTIS nativa.app` com `Info.plist` próprio e assina ad-hoc.
-- **Outro identificador** (`dev.pedroaquino.metis.nativo`) e **outro nome** ("MÊTIS nativa"): não disputa nada com a `/Applications/MÊTIS.app`.
+- O `.app` é montado por [`scripts/montar.sh`](scripts/montar.sh): compila, monta `build/MÊTIS.app` com `Info.plist` próprio e assina ad-hoc. Quem instala é o [`scripts/instalar.sh`](../scripts/instalar.sh) da raiz.
+- **Três identificadores:** `dev.pedroaquino.metis` (a MÊTIS), `dev.pedroaquino.metis.dev` (a MÊTIS Dev, `METIS_VARIANTE=dev`) e `dev.pedroaquino.metis.bancada` (a bancada): nenhuma cópia de teste mexe nas preferências e nos logins da instalada.
 - Alvo mínimo: macOS 26. Linguagem: Swift 6 (o app em modo estrito de concorrência; as ferramentas de prova em modo Swift 5).
 
 | Alvo | O que é |
@@ -142,7 +139,6 @@ Na foto, a janela fica atrás das outras (o Stage Manager não a encolhe e ela n
 | `MetisNucleo` | Fala com o núcleo, sem interface: `runtime.json`, HTTP com token, WebSocket do PTY, tokens do tema, formatadores. Testado por `swift test` |
 | `MetisNativo` | O app (SwiftUI + SwiftTerm) |
 | `metis-terminal-prova` | Prova de fidelidade do terminal sem janela: grava uma sessão real e passa os bytes pelo emulador do SwiftTerm |
-| `metis-medida-web` | Abre uma página num `WKWebView` (o motor da MÊTIS atual) numa janela só dela, para medir a tela React |
 
 ## Comandos
 
@@ -150,10 +146,10 @@ Na foto, a janela fica atrás das outras (o Stage Manager não a encolhe e ela n
 cd mac
 swift build                       # debug (do zero ~60 s no i9; mudança numa tela 2 a 3 s)
 swift test                        # testes do MetisNucleo
-scripts/montar.sh                 # monta build/MÊTIS nativa.app (debug)
+scripts/montar.sh                 # monta build/MÊTIS.app (debug)
 scripts/montar.sh release         # release (do zero ~135 s)
-scripts/montar.sh release --instalar   # e copia para ~/Applications
-open "build/MÊTIS nativa.app"     # liga no núcleo que estiver no ar (~/.harness/runtime.json)
+METIS_VARIANTE=dev scripts/montar.sh   # monta "build/MÊTIS Dev.app" (o scripts/dev.sh da raiz faz isso e abre)
+scripts/isolado.sh                # abre o app montado num núcleo isolado, para mexer sem risco
 ```
 
 `HARNESS_HOME=<pasta>` liga o app a outro núcleo (o de desenvolvimento, por exemplo), como no Python. `HARNESS_MAIN_HOME` e `HARNESS_PROFILES` trocam a pasta principal e o registro dos perfis, também como no núcleo; o `~` dos caminhos segue o `HOME`.
@@ -171,7 +167,7 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `--agente <id>`, `--modo casa\|lista\|papel\|sprite\|novo` | Com `--tela agentes`: quem está escolhido e a vista. No estúdio, `--mandar <pedido>` desenha e `--mandar poses` pinta as poses |
 | `--dialogo workspace[:branch\|:commit]\|projeto\|scripts\|apagar\|cores\|passar` | Com `--tela terminais`: a folha (ou o balão das cores) aberta, sobre a worktree da tela |
 | `--acao workspace:<nome>` / `--acao apagar-worktree` | Cria uma worktree com o Claude e um pedido, ou apaga a da tela. **Só na bancada isolada** (exige `METIS_PREFERENCIAS`) |
-| `--sessao <id>` / `--projeto <id>` | Com `--tela terminal` ou `--tela projeto`, qual sessão ou projeto mostrar nos Terminais. **Abrir uma sessão do núcleo em uso a tira da MÊTIS atual** (regra do dono): para conferir tela, use um núcleo isolado |
+| `--sessao <id>` / `--projeto <id>` | Com `--tela terminal` ou `--tela projeto`, qual sessão ou projeto mostrar nos Terminais. Para conferir tela, use um núcleo isolado |
 | `--capa <arquivo.json>` | Mostra a tela da troca de versão com esse estado (o JSON do `aplicar.json`) |
 | `--acao reiniciar` / `--acao perfil:<id>` / `--acao desligar` | Depois de ligar, reinicia o núcleo, troca de perfil ou desliga tudo, sem confirmar. **Age no núcleo em que ligou** |
 | `--fazer <id>` | Roda uma ação como se fosse a tecla dela, 1,5 s depois de ligar (os ids são os de Ajustes → Atalhos: `avisos` abre o sino, `paleta`, `barra`…). Pode repetir |
@@ -197,7 +193,7 @@ Para testar a troca de perfil e o Reiniciar sem tocar no núcleo de uso, rode o 
 | `METIS_METAL=0` | Desenho do terminal sem Metal (o padrão, desde a F2, é com Metal) |
 | `METIS_DEPURAR=1` | Registra os bytes que chegam do PTY e as janelas na hora da foto |
 
-Exemplo: `"build/MÊTIS nativa.app/Contents/MacOS/MetisNativo" --tela sistema --foto /tmp/recursos.png`
+Exemplo: `build/MÊTIS.app/Contents/MacOS/Metis --tela sistema --foto /tmp/recursos.png`
 
 A foto só sai com a tela do Mac acesa e destravada: com ela apagada ou travada, o app não ganha janela e diz "sem janela para fotografar".
 
@@ -211,7 +207,7 @@ A foto só sai com a tela do Mac acesa e destravada: com ela apagada ou travada,
   --etapa 'Update available!::\e[B' --etapa '› 2. Skip::\r' --etapa 'Hooks need review::3' \
   --etapa '/model to change::submit:responda com uma tabela' --passo '90:/'
 
-# 2. Compara SwiftTerm × xterm.js 6.0.0 (o mesmo da tela React) depois de cada pedaço recebido.
+# 2. Compara SwiftTerm × xterm.js 6.0.0 (a referência) depois de cada pedaço recebido.
 #    Precisa do @xterm/headless@6.0.0 instalado numa pasta qualquer (npm i @xterm/headless@6.0.0).
 NODE_PATH=<pasta>/node_modules prova/comparar-cortes.sh /tmp/codex 120 32 1
 
@@ -220,12 +216,6 @@ python3 prova/gerar-saida-longa.py /tmp/longa.bin 8
 .build/release/metis-terminal-prova reproduzir /tmp/longa.bin --vezes 2
 NODE_PATH=<pasta>/node_modules node prova/xterm-headless.mjs /tmp/longa.bin --vezes 2
 
-# 4. Memória e CPU de uma tela (conta o processo do WebKit quando é a tela React).
-python3 prova/medir.py --nome swift -- "build/MÊTIS nativa.app/Contents/MacOS/MetisNativo" --tela sistema
+# 4. Memória e CPU do processo do app numa tela (os do WebKit, quando há página aberta, ficam de fora).
+python3 prova/medir.py --nome swift -- build/MÊTIS.app/Contents/MacOS/Metis --tela sistema
 ```
-
-`prova/xterm-janela.html` é a mesma medida de vazão com o xterm.js desenhando de verdade, servida junto com `xterm.js`, `xterm.css` e `saida.bin` e aberta pelo `metis-medida-web`.
-
-## O que ainda não existe
-
-Todas as telas estão aqui. O que falta conferir com uso de verdade está na tabela 9.1 do plano.

@@ -1,5 +1,7 @@
 # Análise do código para terminar a MÊTIS nativa
 
+> **Feito na v2.0.0 (2026-12-29):** todas as etapas até a troca. A MÊTIS é o app em Swift; o texto abaixo é a análise e o plano de 2026-12-23.
+
 2026-12-23. Pedido do Pedro: terminar a MÊTIS nativa, **melhor que o Orca e 100% em Swift**, analisando o que existe, extraindo o que presta para o app de Mac e trabalhando em branches para não danificar a `main`. Este documento é a análise e o mapa; o plano de fases continua em [`MIGRACAO-SWIFT.md`](MIGRACAO-SWIFT.md) e a lista de etapas em [`ETAPAS-MIGRACAO-SWIFT.md`](ETAPAS-MIGRACAO-SWIFT.md).
 
 ## 1. O que existe (medido na `v1.21.1`)

@@ -2,7 +2,7 @@ import Foundation
 
 /// Um perfil da MÊTIS (v0.9.8): cada um com a própria pasta de dados, porta e Brain. O registro
 /// mora sempre na pasta principal (`~/.harness/perfis.json`), escrito pelo núcleo; o app só lê,
-/// como o `read_profile` da casca Tauri.
+/// como o `read_profile` da MÊTIS em Tauri.
 public struct Perfil: Sendable, Equatable {
     public static let portaPadrao = 47830
 

@@ -124,13 +124,6 @@ public struct Novidade: Codable, Sendable, Equatable, Identifiable {
 
 /// A4: a troca de versão (`Aplicar`, `<dados>/aplicar.json` e `GET /sistema/aplicar`).
 public struct Aplicar: Codable, Sendable, Equatable {
-    public struct Nativa: Codable, Sendable, Equatable {
-        public var app: String?
-        public var janela: Int?
-        public var trocar: Bool?
-        public var erro: String?
-    }
-
     /// `aplicando`, `aplicada`, `voltou` ou `parou`.
     public var estado: String?
     /// `preparando`, `trocando`, `reiniciando`, `religando`, `abrindo`, `voltando` ou `pronta`.
@@ -143,20 +136,15 @@ public struct Aplicar: Codable, Sendable, Equatable {
     public var erro: String?
     public var visto: Bool?
     public var novidades: [Novidade]?
-    /// O pid da janela de hoje que o ajudante espera fechar.
+    /// O pid da janela que o ajudante espera fechar.
     public var janela: Int?
-    /// F1: o que a troca faz com a MÊTIS nativa (o app dela trocado ou não, a janela aberta).
-    public var nativa: Nativa?
     /// Só no GET: um ajudante trabalhando agora, os minutos sem atividade e o que segura.
     public var rodando: Bool?
     public var ocioso_min: Int?
     public var segura: [String]?
-    /// Só no GET, desde a F1: os clientes que o núcleo distingue (`nativa` quando ele separa a janela
-    /// da MÊTIS nativa da do app atual). Sem `nativa`, a nativa não se apresenta nem pede troca.
-    public var clientes: [String]?
 
     public init(estado: String? = nil, passo: String? = nil, gatilho: String? = nil, de: String? = nil, para: String? = nil,
-                voltar: Bool? = nil, erro: String? = nil, visto: Bool? = nil, novidades: [Novidade]? = nil, nativa: Nativa? = nil) {
+                voltar: Bool? = nil, erro: String? = nil, visto: Bool? = nil, novidades: [Novidade]? = nil, janela: Int? = nil) {
         self.estado = estado
         self.passo = passo
         self.gatilho = gatilho
@@ -166,7 +154,7 @@ public struct Aplicar: Codable, Sendable, Equatable {
         self.erro = erro
         self.visto = visto
         self.novidades = novidades
-        self.nativa = nativa
+        self.janela = janela
     }
 }
 
@@ -204,7 +192,7 @@ public struct InfoVersao: Codable, Sendable, Equatable {
     public var ultima: String?
 }
 
-/// `GET /ajustes`: os ajustes que moram no núcleo e valem para os dois apps.
+/// `GET /ajustes`: os ajustes que moram no núcleo.
 public struct Ajustes: Codable, Sendable, Equatable {
     public struct Avisos: Codable, Sendable, Equatable {
         public var terminou: Bool
@@ -219,12 +207,10 @@ public struct Ajustes: Codable, Sendable, Equatable {
     public var avisos: Avisos?
     public var tema: String?
     public var atualizar_ocioso_min: Int?
-    /// F2: o tema do terminal (o do Ghostty), o mesmo da MÊTIS atual; nil: as cores do tema da janela.
+    /// F2: o tema do terminal (o do Ghostty); nil: as cores do tema da janela.
     public var tema_terminal: TemaDoTerminal?
     /// Minutos parado até o agente hibernar (0: nunca).
     public var hibernar_min: Int?
-    /// F2: quem atende o navegador dos agentes (`atual` ou `nativa`).
-    public var navegador_app: String?
     /// Etapa 7c: as receitas do que o agente faz no git, quem abre quando não há agente e o editor externo.
     public var receita_commit: String?
     public var receita_commit_marcado: String?

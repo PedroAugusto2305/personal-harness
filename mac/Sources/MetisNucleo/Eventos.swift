@@ -5,7 +5,7 @@ public typealias Uso = [String: [String: LimitesDaConta]]
 /// Contas por provedor (`Accounts`).
 public typealias Contas = [String: ContasDaCLI]
 
-/// Os eventos do núcleo (`CoreEvent` do `types.ts`, publicados no WebSocket `/events`) que a base
+/// Os eventos do núcleo (publicados no WebSocket `/events`) que a base
 /// do app usa. O resto chega como `.outro(tipo)` e é ignorado: a lista só cresce, tela a tela.
 public enum Evento: Sendable, Equatable {
     case ola(versao: String?, sessoes: [Sessao], projetos: [Projeto], agentes: [Agente], uso: Uso, contas: Contas)
@@ -14,8 +14,6 @@ public enum Evento: Sendable, Equatable {
     case sessaoEstado(id: String, status: String, desde: Double?, atencao: String?)
     case sessaoRenomeada(id: String, titulo: String)
     case sessaoHibernada(id: String, hibernando: Bool)
-    /// F2: o app em que o terminal está aberto agora (`janela`, `nativa` ou nil).
-    case sessaoDono(id: String, dono: String?)
     /// Etapa 6: a linha de estado do Claude (contexto usado, custo, modelo e força).
     case sessaoLinha(id: String, linha: LinhaDeEstado)
     /// Hook do agente: `Stop` (terminou) ou `Notification` (espera você), com o aviso pronto (v1.16.0).
@@ -104,9 +102,6 @@ public enum Evento: Sendable, Equatable {
         case "session.hibernate":
             struct E: Decodable { var id: String; var hibernando: Bool }
             return ler(E.self).map { .sessaoHibernada(id: $0.id, hibernando: $0.hibernando) }
-        case "session.dono":
-            struct E: Decodable { var id: String; var dono: String? }
-            return ler(E.self).map { .sessaoDono(id: $0.id, dono: $0.dono) }
         case "session.statusline":
             struct E: Decodable { var id: String; var statusline: LinhaDeEstado }
             return ler(E.self).map { .sessaoLinha(id: $0.id, linha: $0.statusline) }

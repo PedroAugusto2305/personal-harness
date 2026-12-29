@@ -1,5 +1,5 @@
 #!/bin/sh
-# MÊTIS de desenvolvimento: a janela do Tauri rodando deste repositório (recompila ao editar).
+# MÊTIS de desenvolvimento: monta e abre a "MÊTIS Dev" desta cópia (rode de novo depois de editar).
 #
 # Desde a v0.9.4 ela usa os próprios dados, em ~/.harness-dev, e a porta 47840: não divide o
 # núcleo, os terminais nem as rotinas com a MÊTIS de uso (a instalada pelo scripts/instalar.sh,
@@ -19,6 +19,6 @@ if [ ! -e "$HARNESS_HOME/agentes" ] && [ -d "$HOME/.harness/agentes" ]; then
   cp -R "$HOME/.harness/agentes" "$HARNESS_HOME/agentes"
 fi
 (cd core && uv sync --quiet)
-(cd app && [ -d node_modules ] || npm install)
-# Outro identificador: outra pasta de dados da janela (abas, divisões) e outro nome no Dock.
-cd app && npm run tauri dev -- --config '{"identifier":"dev.pedroaquino.metis.dev","productName":"MÊTIS Dev"}'
+# Outro nome e outro identificador: outras preferências, outros logins do navegador e outro ícone no Dock.
+METIS_VARIANTE=dev mac/scripts/montar.sh debug
+exec "mac/build/MÊTIS Dev.app/Contents/MacOS/Metis" "$@"

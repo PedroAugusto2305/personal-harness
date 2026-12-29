@@ -1,11 +1,11 @@
 """Preparar a versão nova da MÊTIS em segundo plano, com teste rápido (v1.18.0, A3, tarefa 3d50fc95).
 
-Plano em `docs/MIGRACAO-SWIFT.md`, seção 10.3, item 3. Antes, o build da versão (uv sync, npm ci e
-3 a 4 minutos de Rust no Mac Intel) acontecia na frente do Pedro, na hora de atualizar. Agora a
+Plano em `docs/MIGRACAO-SWIFT.md`, seção 10.3, item 3. Antes, o build da versão acontecia na frente
+do Pedro, na hora de atualizar. Agora a
 MÊTIS instalada, quando vê uma tag mais nova que a dela no repositório principal:
 
 1. **Monta** a cópia em `<home>/versoes/<tag>` com o `instalar.sh --preparar` da própria versão
-   nova (ela sabe se montar), com prioridade baixa (`nice` e, no Mac, `taskpolicy -b`). O app
+   nova (ela sabe se montar), com prioridade baixa (`nice` e, no Mac, `taskpolicy -b`). O app em Swift
    pronto fica em `<cópia>/.pronta/MÊTIS.app`; o app instalado e a versão em uso não mudam.
 2. **Testa rápido:** sobe o núcleo novo, pelo executável do `.venv` da cópia, numa porta à parte e
    com tudo de mentira (HOME, pasta de dados, Brain, pastas de projeto e o `.claude.json` numa pasta
@@ -51,15 +51,12 @@ LOCK_FILE = "preparo.lock"
 LOG_DIR = "preparo"
 READY_DIR = ".pronta"
 APP_NAME = "MÊTIS.app"
-#: F1: o app em Swift (`mac/`), montado na mesma cópia quando o Mac tem o Swift. É opcional: sem ele,
-#: ou com o build dele falhando, a versão fica pronta do mesmo jeito (só o app de hoje é obrigatório).
-NATIVE_NAME = "MÊTIS nativa.app"
 
 #: Estados de uma versão: `preparando` (montando ou testando), `pronta` e `erro` ("com erro").
 ESTADOS = ("preparando", "pronta", "erro")
 #: De quanto em quanto tempo o núcleo procura tag nova (além de ao subir e depois de lançar).
 INTERVALO = 2 * 3600
-#: A montagem roda com prioridade baixa: no Intel, com o Rust do zero, passa fácil dos 10 min.
+#: A montagem roda com prioridade baixa: no Intel, com o Swift do zero, passa fácil dos 10 min.
 BUILD_TIMEOUT = 90 * 60
 #: Quanto o núcleo novo tem para responder no teste rápido.
 SMOKE_TIMEOUT = 90.0
@@ -142,13 +139,6 @@ def ready_app(home: Path, tag: str) -> Path | None:
     return ready / APP_NAME if commit and commit == tested == head and (ready / APP_NAME).is_dir() else None
 
 
-def ready_native(home: Path, tag: str) -> Path | None:
-    """F1: o app nativo pronto da versão, quando a versão está pronta e o build do Swift saiu."""
-    app = ready_app(home, tag)
-    native = app.parent / NATIVE_NAME if app is not None else None
-    return native if native is not None and native.is_dir() else None
-
-
 def recover(home: Path) -> dict | None:
     """O núcleo reiniciou no meio de uma preparação (a thread morreu com ele): o estado preso em
     "preparando" volta a ser procurado na próxima rodada. None quando não há o que fechar."""
@@ -190,7 +180,7 @@ def low_priority() -> list[str]:
 
 def build_command(repo: str | Path, tag: str) -> list[str]:
     """Roda o `instalar.sh --preparar` da versão nova, tirado do repositório principal (como o
-    `metis atualizar`: o script vai a um arquivo temporário antes, para o npm e o uv não comerem
+    `metis atualizar`: o script vai a um arquivo temporário antes, para o swift e o uv não comerem
     o resto dele pelo stdin)."""
     if not version_key(tag):
         raise PrepError(f"versão inválida: {tag}")
@@ -475,14 +465,14 @@ def prepare(
             log_file.close()
 
 
-#: Linhas que não dizem o que deu errado (o npm termina apontando o log dele).
+#: Linhas que não dizem o que deu errado (o npm, até a 1.21.x, termina apontando o log dele).
 _NOISE = re.compile(r"complete log of this run|^npm (error|ERR!) *$|^error: *$|^metis: ", re.I)
 _FAILURE = re.compile(r"\b(error|erro|err!|failed|falhou|fatal)\b", re.I)
 
 
 def reason(lines: list[str]) -> str:
     """Por que a montagem parou, das linhas depois do último passo: as duas primeiras com cara de
-    erro (o npm e o cargo dizem a causa primeiro e o resumo depois), sem o ruído do npm; sem
+    erro (o compilador diz a causa primeiro e o resumo depois), sem o ruído do npm; sem
     nenhuma, a última linha que não seja ruído."""
     useful = [line for line in lines if not _NOISE.search(line)]
     failures = [line for line in useful if _FAILURE.search(line)]

@@ -9,7 +9,7 @@ struct NucleoAjustes: View {
     var body: some View {
         let n = estado.sessoesVivas.count
         Pagina {
-            Cabecalho(titulo: "Núcleo", texto: "O núcleo guarda as sessões, os projetos e as automações, e segue rodando com a janela fechada. É o mesmo da MÊTIS atual: as duas falam com ele ao mesmo tempo.")
+            Cabecalho(titulo: "Núcleo", texto: "O núcleo guarda as sessões, os projetos e as automações, e segue rodando com a janela fechada.")
             Cartao {
                 Linha(titulo: "Núcleo", detalhe: estado.nucleo.map { "v\(estado.versaoNucleo ?? "?") · \($0.runtime.url) · pid \($0.runtime.pid.map(String.init) ?? "?")" } ?? estado.conexao.rotulo) {
                     Chip(texto: estado.conexao.rotulo, ligado: estado.conexao == .noAr)
@@ -17,7 +17,7 @@ struct NucleoAjustes: View {
                 Linha(titulo: "Pasta de dados", detalhe: Formato.caminhoCurto(estado.perfil.pasta.path)) {
                     Button("Abrir") { NSWorkspace.shared.open(estado.perfil.pasta) }.buttonStyle(BotaoMetis(papel: .fantasma))
                 }
-                Linha(titulo: "Reiniciar o núcleo", detalhe: "Ele volta no mesmo endereço: a MÊTIS atual se religa sozinha e os agentes seguem vivos.") {
+                Linha(titulo: "Reiniciar o núcleo", detalhe: "Ele volta no mesmo endereço, e os terminais e os agentes seguem vivos.") {
                     Button("Reiniciar") { estado.reiniciarNucleo() }.buttonStyle(BotaoMetis(papel: .normal)).disabled(estado.nucleo == nil || estado.ocupado != nil)
                 }
                 Linha(titulo: "Desligar a MÊTIS", detalhe: "Fechar a janela não para nada. Desligar fecha \(n == 0 ? "o núcleo" : "\(Texto.plural(n, "terminal", "terminais")) e o núcleo"): as automações, as rotinas e os lembretes param até você ligar de novo.", ultima: true) {
@@ -28,25 +28,23 @@ struct NucleoAjustes: View {
     }
 }
 
-/// O que é só desta MÊTIS, até a troca.
+/// O que é deste Mac, e não do núcleo: os avisos e o atalho da captura.
 struct AppAjustes: View {
     @Bindable var estado: EstadoApp
     @State private var situacao = "…"
 
     var body: some View {
         Pagina {
-            Cabecalho(titulo: "Este app", texto: "Até a troca, os avisos do Mac e o ⌥Espaço são da MÊTIS atual. Ligue aqui só para testar: com as duas ligadas, o aviso sai em dobro, e o atalho fica com quem pediu primeiro.")
+            Cabecalho(titulo: "Este app", texto: "Os avisos do Mac e o atalho da captura rápida. Com a janela fechada, quem avisa é o núcleo, com o mesmo nome e ícone.")
             Cartao {
                 LinhaDeChave(titulo: "Avisos do Mac", detalhe: "O toque, a notificação e o número no Dock. Quais avisos chegam, você escolhe em Agentes e avisos; o sino da janela anota todos. Permissão do macOS: \(situacao).", ligada: $estado.avisosLigados)
                 Linha(titulo: "Conferir os avisos", detalhe: "O de teste aparece mesmo com a janela na frente.") {
                     HStack(spacing: 6) {
-                        Button("Notificações do macOS") {
-                            if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
-                        }
+                        Button("Notificações do macOS") { Avisos.abrirAjustesDoMac() }
                         .buttonStyle(BotaoMetis(papel: .fantasma))
                         Button("Testar") {
                             Avisos.pedirPermissao()
-                            Avisos.mostrar(.init(titulo: "MÊTIS nativa", texto: "Os avisos deste app estão funcionando.", subtitulo: "Aviso de teste"))
+                            Avisos.mostrar(.init(titulo: "MÊTIS", texto: "Os avisos estão funcionando.", subtitulo: "Aviso de teste"))
                         }
                         .buttonStyle(BotaoMetis(papel: .normal))
                     }
@@ -71,7 +69,7 @@ struct SobreAjustes: View {
 
     var body: some View {
         Pagina {
-            Cabecalho(titulo: "Sobre", texto: "A MÊTIS nativa é a MÊTIS nova em Swift, ao lado da atual e sobre o mesmo núcleo. As duas trocam de versão juntas: quando a nova entra, este app é trocado também e abre de novo nas novidades.")
+            Cabecalho(titulo: "Sobre", texto: "A versão nova é montada em segundo plano e entra sozinha: a janela fecha e abre de novo nas novidades, com os terminais e os agentes vivos.")
             Cartao {
                 Linha(titulo: "Versão", detalhe: textoDaVersao) { Text("v\(Versao.app)").font(.metisMono(13)).foregroundStyle(tema.cor("tx")) }
                 if let i = atual, i.instalada {

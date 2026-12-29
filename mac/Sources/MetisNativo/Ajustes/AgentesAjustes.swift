@@ -2,8 +2,8 @@ import AppKit
 import MetisNucleo
 import SwiftUI
 
-/// Agentes e avisos: como o Claude e o Codex abrem, e quando a MÊTIS chama você. Tudo mora no núcleo: vale para as
-/// duas MÊTIS.
+/// Agentes e avisos: como o Claude e o Codex abrem, e quando a MÊTIS chama você. Tudo mora no
+/// núcleo.
 struct AgentesAjustes: View {
     let estado: EstadoApp
     @Environment(\.tema) private var tema

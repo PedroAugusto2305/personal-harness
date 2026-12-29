@@ -1,6 +1,6 @@
 """v1.18.0 (A3, tarefa 3d50fc95): a versão nova da MÊTIS é montada e testada em segundo plano.
 
-Repositórios git de verdade, o `instalar.sh` de verdade com uv, npm e cargo de mentira (o build só
+Repositórios git de verdade, o `instalar.sh` de verdade com uv e swift de mentira (o build só
 cria um MÊTIS.app vazio) e, no teste rápido, o núcleo de verdade deste repositório, isolado."""
 
 from __future__ import annotations
@@ -32,12 +32,12 @@ def metis(tmp_path) -> Metis:
     return Metis(tmp_path)
 
 
-def logged_tools(folder: Path, calls: Path, npm_fails: bool = False) -> Path:
+def logged_tools(folder: Path, calls: Path, swift_fails: bool = False) -> Path:
     """Como as do A1, mas cada chamada fica anotada (para ver se o build rodou ou foi pulado)."""
     stub_tools(folder)
-    for name in ("uv", "npm"):
+    for name in ("uv", "swift"):
         body = (folder / name).read_text(encoding="utf-8")
-        extra = 'case "$*" in ci*) echo "npm ERR! sem rede" >&2; exit 1 ;; esac\n' if name == "npm" and npm_fails else ""
+        extra = "echo \"error: cannot find 'barra' in scope\" >&2; exit 1\n" if name == "swift" and swift_fails else ""
         (folder / name).write_text(body.replace("#!/bin/sh\n", f'#!/bin/sh\necho "{name} $*" >> "{calls}"\n{extra}', 1), encoding="utf-8")
     return folder
 
@@ -76,23 +76,43 @@ def test_prepare_mode_builds_aside_and_the_install_skips_the_build(metis):
     assert not (metis.tmp / "Applications").exists() and not (metis.home / "versao-instalada").exists()
     assert not (metis.home / "versoes" / ".montando").exists()
     assert git(copy, "status", "--porcelain") == ""  # o app pronto não aparece como mudança na cópia
-    assert "npm ci" in calls.read_text() and "npm run tauri" in calls.read_text()
+    # A compilação do Swift fica numa pasta só para todas as versões: só a primeira é longa.
+    assert f"swift build -c release --scratch-path {metis.tmp / 'build' / 'swift'}" in calls.read_text()
 
     # Sem o teste rápido, a instalação normal não confia no app preparado: monta de novo.
     calls.write_text("")
     assert install(metis, env, "v1.0.0").returncode == 0
-    assert "npm ci" in calls.read_text()
+    assert "swift build" in calls.read_text()
 
-    # Preparada e testada no mesmo commit: a instalação só copia o app, sem npm ci nem build.
+    # Preparada e testada no mesmo commit: a instalação só copia o app, sem build.
     assert install(metis, env, "--preparar", "v1.0.0").returncode == 0
     (copy / ".pronta" / "testada").write_text(f"{head}\n")
     calls.write_text("")
     done = install(metis, env, "v1.0.0")
     assert done.returncode == 0, done.stderr
-    assert "sem npm ci nem build" in done.stdout
-    assert "npm" not in calls.read_text()
+    assert "sem build" in done.stdout
+    assert "swift" not in calls.read_text()
     assert (metis.tmp / "Applications" / "MÊTIS.app").is_dir()
     assert (metis.home / "versao-instalada").read_text().strip() == "v1.0.0"
+
+
+@needs_ditto
+def test_version_from_before_swift_is_installed_by_its_own_script(metis):
+    """Voltar para a 1.21.x: a janela dela é em Tauri, e só o instalar.sh dela sabe montar."""
+    old = '#!/bin/sh\necho "instalador antigo: $* · $METIS_REPO"\nexit 7\n'
+    for name, text in (("app/src-tauri/tauri.conf.json", "{}\n"), ("scripts/instalar.sh", old)):
+        path = metis.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    git(metis.repo, "add", "-A")
+    git(metis.repo, "commit", "-q", "-m", "feat: a janela em Tauri")
+    git(metis.repo, "tag", "-a", "v0.9.0", "-m", "v0.9.0")
+    git(metis.repo, "checkout", "-q", "v1.0.0", "--", "scripts/instalar.sh")
+    env = env_for(metis, logged_tools(metis.tmp / "bin", metis.tmp / "chamadas.txt"))
+    for args in (("v0.9.0",), ("--preparar", "v0.9.0")):
+        done = install(metis, env, *args)
+        assert done.returncode == 7 and f"instalador antigo: {' '.join(args)} · {metis.repo.resolve()}" in done.stdout
+    assert not (metis.home / "versoes").exists()
 
 
 @needs_ditto
@@ -187,14 +207,14 @@ def test_prepare_marks_ready_and_the_install_uses_it(metis, monkeypatch):
     assert tested == ["v1.0.0"]
     assert preparar.ready_app(metis.home, "v1.0.0") == metis.home / "versoes" / "v1.0.0" / ".pronta" / "MÊTIS.app"
     # Os passos do instalar.sh viram o passo da preparação.
-    assert "tela (npm ci)" in [s["passo"] for s in steps] and steps[-1]["estado"] == "pronta"
+    assert any(s["passo"].startswith("app (swift build") for s in steps) and steps[-1]["estado"] == "pronta"
     assert preparar.read_state(metis.home)["estado"] == "pronta"
-    assert "npm ci" in Path(state["log"]).read_text()
+    assert "app (swift build" in Path(state["log"]).read_text()
     assert preparar.due(metis.home, {"instalada": True, "nova": "v1.0.0", "repositorio": str(metis.repo)}) is None
 
     calls.write_text("")
     done = install(metis, env, "v1.0.0")
-    assert done.returncode == 0 and "npm" not in calls.read_text()
+    assert done.returncode == 0 and "swift" not in calls.read_text()
 
 
 @needs_ditto
@@ -216,17 +236,17 @@ def test_broken_core_stays_with_error_and_is_not_offered(metis, monkeypatch):
     calls = metis.tmp / "chamadas.txt"
     calls.write_text("")
     assert install(metis, env, "v1.0.0").returncode == 0
-    assert "npm ci" in calls.read_text()
+    assert "swift build" in calls.read_text()
 
 
 @needs_ditto
 def test_build_error_stays_with_error_and_the_log(metis, monkeypatch):
-    env = env_for(metis, logged_tools(metis.tmp / "bin", metis.tmp / "chamadas.txt", npm_fails=True))
+    env = env_for(metis, logged_tools(metis.tmp / "bin", metis.tmp / "chamadas.txt", swift_fails=True))
     monkeypatch.setenv("PATH", env["PATH"])
     state = preparar.prepare(metis.home, metis.repo, "v1.0.0", smoke=lambda *_: pytest.fail("não testa o que não montou"))
     assert state["estado"] == "erro"
-    assert "tela (npm ci)" in state["erro"] and "sem rede" in state["erro"]
-    assert "npm ERR! sem rede" in Path(state["log"]).read_text()
+    assert "app (swift build" in state["erro"] and "cannot find 'barra' in scope" in state["erro"]
+    assert "cannot find 'barra' in scope" in Path(state["log"]).read_text()
     assert not (metis.home / "versoes" / ".montando").exists()
 
 

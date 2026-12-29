@@ -35,7 +35,6 @@ struct BarraLateralView: View {
         return arranjo {
             if !recolhida {
                 Text("MÊTIS").font(.metisTitulo(15, .bold)).foregroundStyle(tema.cor("tx")).tracking(0.6)
-                Text("nativa").font(.metisMono(10.5)).foregroundStyle(tema.cor("fnt"))
             }
             if !recolhida { Spacer(minLength: 0) }
             Sino(estado: estado)

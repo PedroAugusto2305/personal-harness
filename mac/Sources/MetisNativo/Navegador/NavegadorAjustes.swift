@@ -2,8 +2,8 @@ import AppKit
 import MetisNucleo
 import SwiftUI
 
-/// Ajustes → Navegador (F2): quem atende os agentes, os perfis (cofres de cookies), a importação
-/// do Chrome e o histórico. O mesmo que a seção Navegador dos Ajustes da MÊTIS atual.
+/// Ajustes → Navegador (F2): onde os links abrem, os perfis (cofres de cookies), a importação do Chrome
+/// e o histórico.
 struct NavegadorAjustes: View {
     @Bindable var estado: EstadoApp
     @Environment(\.tema) private var tema
@@ -21,21 +21,7 @@ struct NavegadorAjustes: View {
     var body: some View {
         let navegador = estado.navegador
         Pagina {
-            Cabecalho(titulo: "Navegador", texto: "O navegador embutido fica ao lado da tela\(teclas("web.mostrar")), com abas por worktree. Cada perfil tem os próprios cookies, logins e armazenamento. Os cofres são deste app: os logins feitos na MÊTIS atual não passam para cá (importe do Chrome ou entre de novo).")
-
-            Text("Comandos dos agentes").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx")).padding(.bottom, 8)
-            Cartao {
-                Linha(titulo: "Navegador dos agentes nesta MÊTIS",
-                      detalhe: "Os comandos navegador_* e o metis web vêm para cá enquanto esta MÊTIS estiver aberta; fechada, voltam sozinhos para a MÊTIS atual. Vale para as duas: elas perguntam ao núcleo quem atende.") {
-                    Toggle("Navegador dos agentes nesta MÊTIS", isOn: Binding(get: { navegador.dono?.ajuste == "nativa" }, set: { sim in Task { await navegador.atenderAgentes(sim) } }))
-                        .toggleStyle(.switch).labelsHidden()
-                        .disabled(navegador.dono == nil)
-                }
-                Linha(titulo: "Quem atende agora", detalhe: textoDoDono(navegador.dono), ultima: true) {
-                    Chip(texto: navegador.dono.map { RegraDoNavegador.nativaAtende($0) ? "esta MÊTIS" : "MÊTIS atual" } ?? "…",
-                         ligado: RegraDoNavegador.nativaAtende(navegador.dono))
-                }
-            }
+            Cabecalho(titulo: "Navegador", texto: "O navegador embutido fica ao lado da tela\(teclas("web.mostrar")), com abas por worktree. Os agentes usam as mesmas abas, pelos comandos navegador_* e pelo metis web. Cada perfil tem os próprios cookies, logins e armazenamento.")
 
             Text("Links").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx")).padding(.bottom, 8)
             Cartao {
@@ -114,7 +100,7 @@ struct NavegadorAjustes: View {
 
             Text("Histórico").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx")).padding(.bottom, 8)
             Cartao {
-                Linha(titulo: "Apagar o histórico do navegador", detalhe: "As páginas visitadas que o ⌘K sugere (o mesmo histórico das duas MÊTIS).", ultima: true) {
+                Linha(titulo: "Apagar o histórico do navegador", detalhe: "As páginas visitadas que o ⌘K sugere.", ultima: true) {
                     Button("Apagar") {
                         Task {
                             do {
@@ -129,10 +115,7 @@ struct NavegadorAjustes: View {
             if let problema { CaixaDeErro(texto: problema) }
             if let feito { Text(feito).font(.metis(12.5)).foregroundStyle(tema.cor("run")) }
         }
-        .task {
-            await navegador.carregarPerfis()
-            await navegador.lerDono()
-        }
+        .task { await navegador.carregarPerfis() }
         .alert(apagar.map { "Apagar o perfil \($0.nome)?" } ?? "", isPresented: Binding(get: { apagar != nil }, set: { if !$0 { apagar = nil } })) {
             Button("Cancelar", role: .cancel) { apagar = nil }
             Button("Apagar", role: .destructive) {
@@ -140,15 +123,8 @@ struct NavegadorAjustes: View {
                 apagar = nil
             }
         } message: {
-            Text("As abas dele fecham e os cookies, logins e dados dele somem deste app. O perfil sai também da MÊTIS atual.")
+            Text("As abas dele fecham e os cookies, logins e dados dele somem.")
         }
-    }
-
-    private func textoDoDono(_ dono: DonoDoNavegador?) -> String {
-        guard let dono else { return "Perguntando ao núcleo… (um núcleo antigo não sabe: a MÊTIS atual atende)" }
-        if RegraDoNavegador.nativaAtende(dono) { return "Esta MÊTIS: as abas que os agentes abrem aparecem no painel ao lado." }
-        if dono.ajuste == "nativa" { return "A MÊTIS atual, porque o núcleo não vê esta aberta." }
-        return "A MÊTIS atual, o padrão até a troca."
     }
 
     private func criar() {

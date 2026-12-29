@@ -205,7 +205,7 @@ extension Nucleo {
         return try JSONDecoder().decode(WorktreeApagada.self, from: try await enviar(p))
     }
 
-    // Um `PATCH /barra` por ação: o núcleo devolve a barra inteira e avisa as duas MÊTIS.
+    // Um `PATCH /barra` por ação: o núcleo devolve a barra inteira e avisa a janela.
     public func fixar(_ pasta: String, _ fixo: Bool) async throws -> BarraLateral { try await enviar("PATCH", "/barra", json: ["fixar": ["caminho": pasta, "fixo": fixo]]) }
     /// Vazio tira o apelido.
     public func apelidar(_ pasta: String, _ nome: String) async throws -> BarraLateral {

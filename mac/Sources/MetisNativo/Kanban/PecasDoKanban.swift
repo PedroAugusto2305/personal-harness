@@ -3,7 +3,7 @@ import MetisNucleo
 import SwiftUI
 
 extension Tema {
-    /// A cor estável de um projeto ou rótulo (o `hsl` da MÊTIS atual, claro ou escuro).
+    /// A cor estável de um projeto ou rótulo (claro ou escuro).
     func matiz(_ nome: String) -> Color {
         let (s, l) = claro ? (0.55, 0.42) : (0.62, 0.68)
         let v = l + s * min(l, 1 - l)

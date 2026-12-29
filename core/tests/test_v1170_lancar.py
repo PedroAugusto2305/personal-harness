@@ -41,13 +41,17 @@ def git_identity(tmp_path, monkeypatch):
 VERSION_FILES = {
     "core/pyproject.toml": '[project]\nname = "harness-core"\nversion = "1.0.0"\n\n[tool.x]\nversion = "9.9.9"\n',
     "core/uv.lock": 'version = 1\n\n[[package]]\nname = "anyio"\nversion = "4.0.0"\n\n[[package]]\nname = "harness-core"\nversion = "1.0.0"\nsource = { editable = "." }\n',
-    "app/package.json": '{\n  "name": "harness-app",\n  "private": true,\n  "version": "1.0.0",\n  "dependencies": {\n    "react": "^19.0.0"\n  }\n}\n',
-    "app/package-lock.json": '{\n  "name": "harness-app",\n  "version": "1.0.0",\n  "lockfileVersion": 3,\n  "requires": true,\n  "packages": {\n    "": {\n      "name": "harness-app",\n      "version": "1.0.0"\n    },\n    "node_modules/react": {\n      "version": "19.0.0"\n    }\n  }\n}\n',
-    "app/src-tauri/tauri.conf.json": '{\n  "productName": "MÊTIS",\n  "version": "1.0.0"\n}\n',
-    "app/src-tauri/Cargo.toml": '[package]\nname = "harness"\nversion = "1.0.0"\n\n[dependencies]\nserde = { version = "1" }\n',
-    "app/src-tauri/Cargo.lock": 'version = 4\n\n[[package]]\nname = "harness"\nversion = "1.0.0"\n\n[[package]]\nname = "serde"\nversion = "1.0.0"\n',
     "CHANGELOG.md": "# Mudanças da MÊTIS\n\nCada versão, da mais nova para a mais velha.\n\n## v1.0.0 · o começo\n\n- Primeira versão.\n",
     "scripts/instalar.sh": (Path(__file__).resolve().parents[2] / "scripts/instalar.sh").read_text(encoding="utf-8"),
+    # O build de mentira: só cria o MÊTIS.app vazio, com o commit de onde saiu.
+    "mac/scripts/montar.sh": """#!/bin/sh
+set -e
+AQUI=$(cd "$(dirname "$0")/.." && pwd)
+swift build -c "$1" --scratch-path "$METIS_SWIFT_BUILD"
+mkdir -p "$AQUI/build/MÊTIS.app/Contents"
+git -C "$AQUI" rev-parse HEAD > "$AQUI/build/MÊTIS.app/Contents/marca"
+""",
+    ".gitignore": "mac/build/\n",
 }
 
 
@@ -69,6 +73,7 @@ class Metis:
             path = self.repo / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
+            path.chmod(0o755 if name.endswith(".sh") else 0o644)
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "feat: o começo")
         git(self.repo, "tag", "-a", "v1.0.0", "-m", "MÊTIS v1.0.0")
@@ -141,15 +146,9 @@ def test_launch_by_hand_bumps_tags_and_pushes(metis):
     assert git(metis.origin, "rev-parse", "main") == tip == state["commit"]
     assert git(metis.repo, "cat-file", "-t", "v1.1.0") == "tag" and "v1.1.0" in metis.remote_tags()
     assert git(metis.repo, "log", "-1", "--format=%s", "main") == "chore: v1.1.0, tela nova"
-    # A versão em todos os arquivos, e a pasta do main andou junto, limpa.
+    # A versão nos dois arquivos (o app lê a do núcleo ao montar), e a pasta do main andou junto, limpa.
     assert 'version = "1.1.0"' in metis.version("core/pyproject.toml") and 'version = "9.9.9"' in metis.version("core/pyproject.toml")
     assert 'name = "harness-core"\nversion = "1.1.0"' in metis.version("core/uv.lock") and '"anyio"\nversion = "4.0.0"' in metis.version("core/uv.lock")
-    lock = json.loads(metis.version("app/package-lock.json"))
-    assert lock["version"] == lock["packages"][""]["version"] == "1.1.0" and lock["packages"]["node_modules/react"]["version"] == "19.0.0"
-    assert json.loads(metis.version("app/package.json"))["version"] == "1.1.0"
-    assert json.loads(metis.version("app/src-tauri/tauri.conf.json"))["version"] == "1.1.0"
-    assert 'version = "1.1.0"' in metis.version("app/src-tauri/Cargo.toml") and 'version = "1"' in metis.version("app/src-tauri/Cargo.toml")
-    assert 'name = "harness"\nversion = "1.1.0"' in metis.version("app/src-tauri/Cargo.lock")
     changelog = metis.version("CHANGELOG.md")
     assert changelog.index("## v1.1.0 · tela nova") < changelog.index("## v1.0.0")
     assert git(metis.repo, "status", "--porcelain") == ""
@@ -214,7 +213,7 @@ def test_version_already_bumped_by_a_task_is_kept(metis):
     assert state["versao"] == "v1.2.0"
     text = metis.version("CHANGELOG.md")
     assert text.count("## v1.2.0") == 1 and "escrita pela tarefa" in text
-    assert json.loads(metis.version("app/package.json"))["version"] == "1.2.0"  # os outros arquivos acompanham
+    assert 'name = "harness-core"\nversion = "1.2.0"' in metis.version("core/uv.lock")  # o outro arquivo acompanha
 
 
 def test_docs_only_launches_nothing_and_asked_version_must_grow(metis):
@@ -347,14 +346,10 @@ def test_lote_end_launches_only_the_metis_repo(tmp_path):
 
 
 def stub_tools(folder: Path) -> Path:
-    """uv, npm e cargo de mentira: o build do app só cria o MÊTIS.app vazio."""
+    """uv e swift de mentira: quem cria o MÊTIS.app vazio é o montar.sh do repositório de teste."""
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "uv").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    (folder / "cargo").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    (folder / "npm").write_text(
-        '#!/bin/sh\ncase "$*" in *tauri*) mkdir -p "$CARGO_TARGET_DIR/release/bundle/macos/MÊTIS.app/Contents" ;; esac\nexit 0\n', encoding="utf-8"
-    )
-    for name in ("uv", "cargo", "npm"):
+    for name in ("uv", "swift"):
+        (folder / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (folder / name).chmod(0o755)
     return folder
 

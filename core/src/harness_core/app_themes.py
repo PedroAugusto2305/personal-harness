@@ -1,7 +1,7 @@
 """Temas da tela da MÊTIS (v0.9.8): criados por prompt ou importados do VS Code e do Obsidian.
 
 Um tema é o conjunto de cores da interface (os mesmos papéis dos temas embutidos em
-`app/src/styles.css`) e, quando a fonte tem, as cores do terminal. Fica em
+`mac/Sources/MetisNucleo/Tema.swift`) e, quando a fonte tem, as cores do terminal. Fica em
 ~/.harness/temas/<id>.json:
 
     {"id", "nome", "base": "escuro"|"claro", "cores": {bar, side, bg, …}, "terminal": {…}|null,

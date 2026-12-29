@@ -1,6 +1,7 @@
 # MÊTIS: a interface (v1.9.0)
 
 > Tarefa do kanban do Pedro (id c884a2b1, coluna Auto): otimizar a interface completa da MÊTIS com React e uma biblioteca de componentes, sem perder função. **Atualizado em:** 2026-12-03.
+> **Desde a v2.0.0** a tela é em Swift ([`mac/`](../mac/README.md)), com o mesmo desenho aprovado aqui; os arquivos do React citados abaixo saíram do repositório.
 > Protótipo aprovado pelo Pedro em 2026-12-03 (22 pranchas): https://claude.ai/artifact/RqWtdNFCsyUkZ9DNL2KCPP
 
 ## 1. Levantamento (como estava na 1.8.0)

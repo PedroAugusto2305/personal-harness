@@ -1,6 +1,6 @@
 import Foundation
 
-/// Uma sessão de terminal do núcleo (`Session` do `types.ts`, `GET /sessions` e o `hello`). Só os
+/// Uma sessão de terminal do núcleo (`GET /sessions` e o `hello`). Só os
 /// campos que o app usa; o resto do JSON é ignorado, então a API pode crescer sem quebrar o app
 /// (regra 4.2 do plano). O que veio depois da v0.9 é opcional: o app funciona com núcleo mais velho.
 public struct Sessao: Codable, Sendable, Identifiable, Hashable {
@@ -17,12 +17,10 @@ public struct Sessao: Codable, Sendable, Identifiable, Hashable {
     /// `pergunta` (Notification) ou `terminou` (Stop).
     public var atencao: String?
     public var hibernando: Bool?
-    /// F2: a conta da CLI, a marca (`float` é o terminal flutuante), o código de saída e o app em que o
-    /// terminal está aberto agora (`janela` é a MÊTIS atual, `nativa` é este; nil: em nenhum).
+    /// F2: a conta da CLI, a marca (`float` é o terminal flutuante), o código de saída.
     public var account: String?
     public var tag: String?
     public var exit_code: Int?
-    public var dono: String?
     public var modelo: String?
     /// Etapa 6: a força escolhida para esta conversa e a linha de estado do Claude (contexto, custo, modelo).
     public var esforco: String?

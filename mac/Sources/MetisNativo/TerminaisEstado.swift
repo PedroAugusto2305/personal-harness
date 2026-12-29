@@ -2,14 +2,13 @@ import AppKit
 import MetisNucleo
 import SwiftUI
 
-/// O estado da tela de Terminais (F2), a parte do `App.tsx` da MÊTIS atual que cuida dos terminais:
+/// O estado da tela de Terminais (F2):
 /// a worktree em que se está, a divisão da tela de cada uma (guardada), as abas recentes (⌘J), o
 /// terminal flutuante e os terminais abertos aqui (os hóspedes).
 ///
-/// **Um app por sessão:** a sessão que aparece num painel daqui é trazida da MÊTIS atual (o núcleo
-/// fecha o terminal dela lá) e fica aqui enquanto o hóspede existir: até fechar a sessão, escolher
-/// "Devolver à MÊTIS atual", sair do app ou ela ser a mais antiga fora da tela passando de
-/// `maximoAbertos`. Solta, a MÊTIS atual religa sozinha.
+/// **Hóspede:** o terminal ligado ao PTY, um por sessão, na primeira vez que ela aparece num painel. Fica
+/// até a sessão fechar ou ela ser a mais antiga fora da tela passando de `maximoAbertos`: solta, ela
+/// segue viva no núcleo e religa quando a aba voltar.
 @MainActor @Observable
 final class TerminaisEstado {
     enum Paleta: Equatable { case tudo, pular, comandos }
@@ -65,7 +64,7 @@ final class TerminaisEstado {
     private(set) var vistas: [String: VistaDoAgente] = [:]
     /// O menu do agente que você mandou voltar para a conversa (some quando ele fecha).
     private(set) var menuDispensado: Set<String> = []
-    /// Onde o agente abre: o ajuste do núcleo, o mesmo da MÊTIS atual.
+    /// Onde o agente abre: o ajuste do núcleo.
     var vistaPadrao: VistaDoAgente { VistaDoAgente(rawValue: app.ajustes?.vista_agente ?? "") ?? .conversa }
     /// O artefato aberto por último (⌃] reabre).
     private(set) var ultimoArtefato = Preferencias.casa.string(forKey: "artefatos.ultimo") {
@@ -78,7 +77,7 @@ final class TerminaisEstado {
     @ObservationIgnored private var atendeuPainel = false
     @ObservationIgnored private var atendeuDialogo = false
 
-    /// Quantos terminais ficam ligados aqui fora da tela antes de o mais antigo voltar à MÊTIS atual.
+    /// Quantos terminais ficam ligados antes de o mais antigo fora da tela ser solto.
     static let maximoAbertos = 12
 
     init(app: EstadoApp) {
@@ -143,7 +142,7 @@ final class TerminaisEstado {
 
     // MARK: - Hóspedes (os terminais abertos aqui)
 
-    /// O hóspede da sessão, ligado (tomando a sessão da MÊTIS atual) na primeira vez que aparece.
+    /// O hóspede da sessão, ligado na primeira vez que aparece.
     func hospede(_ id: String) -> HospedeDoTerminal {
         if let h = hospedes[id] {
             h.ultimaVez = Date()
@@ -158,7 +157,7 @@ final class TerminaisEstado {
         h.aoAbrirLink = { [weak self] url in self?.abrirLink(url, fora: false) }
         h.vista.aoPedirMenu = { [weak self, weak h] link in h.flatMap { self?.menuDoTerminal(id, $0, link: link) } }
         hospedes[id] = h
-        h.ligar(tomar: true)
+        h.ligar()
         soltarAntigos(mantendo: id)
         return h
     }
@@ -168,16 +167,12 @@ final class TerminaisEstado {
         guard hospedes.count > Self.maximoAbertos else { return }
         let visiveis = Set(divisoes.values.flatMap { Divisao.abasVisiveis($0.raiz) } + [id] + (flutuante.map { [$0.id] } ?? []))
         let candidatos = hospedes.values.filter { !visiveis.contains($0.sessaoId) }.sorted { $0.ultimaVez < $1.ultimaVez }
-        for h in candidatos.prefix(hospedes.count - Self.maximoAbertos) { devolver(h.sessaoId) }
+        for h in candidatos.prefix(hospedes.count - Self.maximoAbertos) { soltar(h.sessaoId) }
     }
 
-    /// "Devolver à MÊTIS atual": solta o terminal daqui (a MÊTIS atual religa quando a folga passar).
-    func devolver(_ id: String) {
+    private func soltar(_ id: String) {
         hospedes.removeValue(forKey: id)?.desligar()
     }
-
-    /// Volta a mostrar a sessão aqui, tomando da MÊTIS atual.
-    func trazer(_ id: String) { hospedes[id]?.ligar(tomar: true) }
 
     func repintar() {
         aparencia = AparenciaDoTerminal(tema: app.tema, terminal: app.ajustes?.tema_terminal, tamanho: aparencia.tamanho)
@@ -197,7 +192,7 @@ final class TerminaisEstado {
     /// sessões fecham e voltam com o mesmo id; a divisão fica como está).
     func sessoesMudaram() {
         guard app.conexao == .noAr, app.ocupado == nil else { return }
-        for id in hospedes.keys where app.sessoes[id] == nil { devolver(id) }
+        for id in hospedes.keys where app.sessoes[id] == nil { soltar(id) }
         conversas = conversas.filter { app.sessoes[$0.key] != nil }
         barras = barras.filter { app.sessoes[$0.key] != nil }
         let abertos = Set(documentos.map(\.id))
@@ -219,11 +214,6 @@ final class TerminaisEstado {
             projetoPedido = nil
             abrirProjeto(pedido)
         }
-    }
-
-    /// `session.dono`: a MÊTIS atual largou a sessão (religa aqui, se estava lá) ou a tomou.
-    func donoMudou(_ id: String, _ dono: String?) {
-        if dono != "janela" { hospedes[id]?.outroAppLargou() }
     }
 
     // MARK: - Worktrees

@@ -22,7 +22,7 @@ Esta seção vale por cima das de baixo. O Pedro aprovou em 2026-12-03 as 22 pra
 - **Cores:** os tokens do tema Drácula azul continuam (tabela abaixo); o palco das telas é o `painel`, cartões e campos o `fundo`, e o verde (`--ok`) é só ponto e texto de concluído.
 - **Tipografia:** Geist na interface, Geist Mono em terminal, caminhos, números e rótulos em caixa alta, Bricolage Grotesque nos títulos de tela, Pixelify Sans só nos balões das sprites. Inter e Fira Code continuam escolhíveis.
 - **Ícones:** Phosphor, regular e cheio na tela aberta.
-- **Componentes:** a base própria sobre React Aria em `app/src/ui/` (só comportamento e acessibilidade; o visual é CSS com os tokens).
+- **Componentes:** os do SwiftUI e do AppKit, com os tokens de `mac/Sources/MetisNucleo/Tema.swift` (até a 1.21 era uma base sobre React Aria).
 - **Agentes:** sprite real ou busto em todo lugar onde um agente aparece.
 
 ## 0. Direção atual (2026-11-07, segunda rodada)

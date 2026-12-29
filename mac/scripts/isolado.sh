@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bancada da MÊTIS nativa: um núcleo isolado (outra pasta de dados, outra porta, outro HOME), com
+# Bancada da MÊTIS: um núcleo isolado (outra pasta de dados, outra porta, outro HOME), com
 # projetos de exemplo e um `claude` de mentira, e o app aberto nele. Não toca no núcleo em uso, nas
 # contas das CLIs nem nas preferências do app instalado.
 #
@@ -15,21 +15,21 @@
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
 CORE=${METIS_BANCADA_CORE:-$AQUI/../core/.venv/bin/harness-core}
-APP=${METIS_BANCADA_APP:-$AQUI/build/MÊTIS nativa.app/Contents/MacOS/MetisNativo}
+APP=${METIS_BANCADA_APP:-$AQUI/build/MÊTIS.app/Contents/MacOS/Metis}
 [[ -x "$CORE" ]] || { echo "falta o núcleo desta cópia: (cd core && uv sync)"; exit 1; }
 [[ -x "$APP" ]] || { echo "falta o app: mac/scripts/montar.sh"; exit 1; }
 # A bancada roda uma cópia com outro identificador: com o mesmo, ela gravaria a posição da janela e os dados do
-# WebKit por cima dos da MÊTIS nativa instalada. Refeita só quando o app muda.
+# WebKit por cima dos da MÊTIS instalada. Refeita só quando o app muda.
 if [[ -z "${METIS_BANCADA_APP:-}" ]]; then
   COPIA="$AQUI/build/bancada/MÊTIS bancada.app"
-  if [[ ! -x "$COPIA/Contents/MacOS/MetisNativo" || "$APP" -nt "$COPIA/Contents/MacOS/MetisNativo" ]]; then
+  if [[ ! -x "$COPIA/Contents/MacOS/Metis" || "$APP" -nt "$COPIA/Contents/MacOS/Metis" ]]; then
     NOVA=$(mktemp -d "$AQUI/build/bancada.XXXXXX")
-    cp -Rc "$AQUI/build/MÊTIS nativa.app" "$NOVA/app"
-    plutil -replace CFBundleIdentifier -string dev.pedroaquino.metis.nativo.bancada "$NOVA/app/Contents/Info.plist"
-    codesign --force --sign - "$NOVA/app" >/dev/null 2>&1; touch "$NOVA/app/Contents/MacOS/MetisNativo"
+    cp -Rc "$AQUI/build/MÊTIS.app" "$NOVA/app"
+    plutil -replace CFBundleIdentifier -string dev.pedroaquino.metis.bancada "$NOVA/app/Contents/Info.plist"
+    codesign --force --sign - "$NOVA/app" >/dev/null 2>&1; touch "$NOVA/app/Contents/MacOS/Metis"
     mkdir -p "$AQUI/build/bancada"; rm -rf "$COPIA"; mv "$NOVA/app" "$COPIA"; rmdir "$NOVA"
   fi
-  APP="$COPIA/Contents/MacOS/MetisNativo"
+  APP="$COPIA/Contents/MacOS/Metis"
 fi
 
 # Com a tela bloqueada o macOS não desenha as janelas: a foto sairia em branco.

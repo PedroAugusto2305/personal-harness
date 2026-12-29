@@ -1,21 +1,19 @@
 import Foundation
 
 /// O WebSocket do PTY de uma sessão (`/sessions/{id}/pty`), no mesmo protocolo da tela React:
-/// do núcleo vêm bytes (o backlog primeiro, depois a saída) e textos JSON de controle (`exit` no fim;
-/// desde a F2, `ocupada` e `levada` quando a sessão está aberta no outro app); para o núcleo vão
-/// textos JSON `input`, `resize`, `submit`, `paste` e `menu`.
+/// do núcleo vêm bytes (o backlog primeiro, depois a saída) e o texto JSON `exit` no fim; para o núcleo
+/// vão textos JSON `input`, `resize`, `submit`, `paste` e `menu`.
 ///
 /// Uma conexão só: quem religa depois de uma queda (o núcleo reiniciando, A5) é quem a usa, abrindo
-/// outra. Os avisos (`aoAbrir`, `aoReceber`, `aoSair`, `aoRecusar`, `aoCair`) chegam na fila do
+/// outra. Os avisos (`aoAbrir`, `aoReceber`, `aoSair`, `aoCair`) chegam na fila do
 /// WebSocket, cada um no máximo uma vez por conexão (menos o `aoReceber`).
 public final class ConexaoPTY: NSObject, @unchecked Sendable, URLSessionWebSocketDelegate {
     public typealias AoReceber = @Sendable (Data) -> Void
     public typealias AoFechar = @Sendable (String) -> Void
 
-    /// Fechamentos do núcleo: token errado, sessão que não existe mais, sessão aberta no outro app.
+    /// Fechamentos do núcleo: token errado, sessão que não existe mais.
     public static let tokenErrado = 4401
     public static let semSessao = 4404
-    public static let noOutroApp = 4409
 
     private let endereco: URL
     private var tarefa: URLSessionWebSocketTask?
@@ -33,8 +31,6 @@ public final class ConexaoPTY: NSObject, @unchecked Sendable, URLSessionWebSocke
     public var aoAbrir: (@Sendable () -> Void)?
     /// O processo do terminal terminou (com o código de saída, se o núcleo mandou).
     public var aoSair: (@Sendable (Int?) -> Void)?
-    /// F2: a sessão está aberta no outro app (`janela` ou `nativa`): ao ligar ou porque ele a tomou.
-    public var aoRecusar: (@Sendable (String) -> Void)?
     /// A conexão caiu (o código de fechamento do WebSocket; 1006 quando caiu sem fechar).
     public var aoCair: (@Sendable (Int) -> Void)?
     /// Bytes recebidos desde a abertura (para medir vazão).
@@ -88,11 +84,11 @@ public final class ConexaoPTY: NSObject, @unchecked Sendable, URLSessionWebSocke
         }
     }
 
-    /// O controle em texto do núcleo: `exit`, `ocupada` e `levada`.
-    static func controle(_ texto: String) -> (tipo: String, codigo: Int?, dono: String?)? {
-        struct Controle: Decodable { var type: String; var code: Int?; var dono: String?; var para: String? }
+    /// O controle em texto do núcleo: `exit`, com o código de saída.
+    static func controle(_ texto: String) -> (tipo: String, codigo: Int?)? {
+        struct Controle: Decodable { var type: String; var code: Int? }
         guard let c = try? JSONDecoder().decode(Controle.self, from: Data(texto.utf8)) else { return nil }
-        return (c.type, c.code, c.dono ?? c.para)
+        return (c.type, c.code)
     }
 
     private func ler() {
@@ -104,17 +100,10 @@ public final class ConexaoPTY: NSObject, @unchecked Sendable, URLSessionWebSocke
                 self.aoReceber?(dados)
                 self.ler()
             case .success(.string(let texto)):
-                if let c = ConexaoPTY.controle(texto) {
-                    switch c.tipo {
-                    case "exit":
-                        self.fila.sync { self.acabou = true }
-                        self.aoSair?(c.codigo)
-                        self.aoFechar?("o processo do terminal terminou")
-                    case "ocupada", "levada":
-                        self.fila.sync { self.acabou = true }
-                        self.aoRecusar?(c.dono ?? "janela")
-                    default: break
-                    }
+                if let c = ConexaoPTY.controle(texto), c.tipo == "exit" {
+                    self.fila.sync { self.acabou = true }
+                    self.aoSair?(c.codigo)
+                    self.aoFechar?("o processo do terminal terminou")
                 }
                 self.ler()
             case .success:
@@ -125,7 +114,7 @@ public final class ConexaoPTY: NSObject, @unchecked Sendable, URLSessionWebSocke
         }
     }
 
-    /// Avisa a queda uma vez, e só quando ela não foi pedida nem esperada (fim do processo, outro app).
+    /// Avisa a queda uma vez, e só quando ela não foi pedida nem esperada (fim do processo).
     private func caiu(codigo: Int, motivo: String) {
         let avisar = fila.sync { () -> Bool in
             defer { aberta = false; acabou = true }

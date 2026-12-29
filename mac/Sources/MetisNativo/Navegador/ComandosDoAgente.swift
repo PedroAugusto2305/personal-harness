@@ -1,26 +1,17 @@
 import AppKit
 import MetisNucleo
 
-/// Os comandos `navegador_*` dos agentes na MÊTIS nativa (o `handleBrowserCommand` do App.tsx). O
-/// núcleo (browser_bridge) manda o pedido a todas as janelas; esta pergunta ao núcleo quem é o dono
-/// e, se não for ela, recusa na hora (a recusa só vale se todas recusarem).
+/// Os comandos `navegador_*` dos agentes: o núcleo (browser_bridge) manda o pedido, a janela executa na
+/// página e responde.
 extension Navegador {
     func receber(_ comando: ComandoNavegador) {
         guard let nucleo else { return }
         Task {
             let resposta: (ok: Bool, valor: JSONValor?, erro: String?)
-            let dono = try? await nucleo.donoDoNavegador()
-            if let dono { self.dono = dono }
-            if dono == nil {
-                resposta = (false, nil, RegraDoNavegador.semResposta)
-            } else if !RegraDoNavegador.nativaAtende(dono) {
-                resposta = (false, nil, RegraDoNavegador.recusaDaNativa)
-            } else {
-                do {
-                    resposta = (true, try await executar(comando), nil)
-                } catch {
-                    resposta = (false, nil, error.localizedDescription)
-                }
+            do {
+                resposta = (true, try await executar(comando), nil)
+            } catch {
+                resposta = (false, nil, error.localizedDescription)
             }
             try? await nucleo.responderNavegador(comando.id, ok: resposta.ok, resultado: resposta.valor, erro: resposta.erro)
         }

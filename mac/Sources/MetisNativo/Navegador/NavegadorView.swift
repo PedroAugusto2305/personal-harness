@@ -91,9 +91,7 @@ struct NavegadorPainel: View {
                 VStack(spacing: 12) {
                     Image(systemName: "globe").font(.system(size: 28)).foregroundStyle(tema.cor("fnt"))
                     Text("Nenhuma aba aberta").font(.metisTitulo(17)).foregroundStyle(tema.cor("tx"))
-                    Text(navegador.dono.map { RegraDoNavegador.nativaAtende($0) } == true
-                         ? "Os agentes desta MÊTIS abrem páginas aqui pelo navegador_abrir."
-                         : "Os comandos navegador_* dos agentes seguem na MÊTIS atual. Para trazê-los para cá: Ajustes → Navegador.")
+                    Text("Os agentes também abrem páginas aqui, pelo navegador_abrir.")
                         .font(.metis(12.5)).foregroundStyle(tema.cor("mut")).multilineTextAlignment(.center).frame(maxWidth: 340)
                     Button("Nova aba") { navegador.abrir("about:blank", raiz: raiz); navegador.focarEndereco += 1 }
                         .buttonStyle(BotaoMetis(papel: .primario))
@@ -107,7 +105,6 @@ struct NavegadorPainel: View {
                 CaixaDoDesign(estado: estado, aba: escolha.aba, texto: escolha.texto)
             }
         }
-        .task { await navegador.lerDono() }
     }
 }
 

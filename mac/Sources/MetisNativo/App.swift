@@ -137,7 +137,7 @@ struct MetisNativoApp: App {
     @State private var estado: EstadoApp
 
     init() {
-        // `MetisNativo --aviso '<json>'`: só o aviso, sem janela nem núcleo.
+        // `Metis --aviso '<json>'`: só o aviso, sem janela nem núcleo.
         let argumentos = CommandLine.arguments
         if let i = argumentos.firstIndex(of: "--aviso"), i + 1 < argumentos.count {
             exit(Avisos.ajudante(argumentos[i + 1]))
@@ -151,7 +151,7 @@ struct MetisNativoApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("MÊTIS nativa", id: "principal") {
+        WindowGroup("MÊTIS", id: "principal") {
             Raiz(estado: estado)
                 .frame(minWidth: 900, minHeight: 560)
         }
@@ -162,6 +162,8 @@ struct MetisNativoApp: App {
 }
 
 final class Delegado: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) { Avisos.prepararCliques() }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Rodando direto do `swift run` (fora do .app), o processo nasce sem Dock nem foco.
         NSApp.setActivationPolicy(.regular)

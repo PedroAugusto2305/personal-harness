@@ -1,13 +1,13 @@
-// Gera mac/Recursos/marcas.json com as marcas dos Conectores, do simple-icons (CC0) do app React:
-//   node mac/scripts/marcas.mjs <pasta do app com node_modules>
+// Gera mac/Recursos/marcas.json com as marcas dos Conectores, do simple-icons (CC0):
+//   cd /tmp/marcas && npm i simple-icons && node <repositório>/mac/scripts/marcas.mjs /tmp/marcas
 import { writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const mac = join(dirname(fileURLToPath(import.meta.url)), "..");
-const app = resolve(process.argv[2] ?? join(mac, "../app"));
-const icones = createRequire(join(app, "package.json"))("simple-icons");
+if (!process.argv[2]) throw new Error("diga a pasta que tem o node_modules/simple-icons");
+const icones = createRequire(join(resolve(process.argv[2]), "package.json"))("simple-icons");
 const fonte = readFileSync(join(mac, "Sources/MetisNucleo/Conectores.swift"), "utf8");
 const regras = fonte.slice(fonte.indexOf("static let regras"), fonte.indexOf("public static func de("));
 const nomes = new Set(["modelcontextprotocol", ...[...regras.matchAll(/\], "([a-z0-9]+)"\)/g)].map((m) => m[1])]);

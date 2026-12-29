@@ -38,7 +38,7 @@ struct AjustesAoVivoTests {
         #expect(de?.id == "pular")
         #expect(try await nucleo.gravarAtalhos(mudados).atalhos == mudados)
         #expect(try await nucleo.atalhos().atalhos == mudados)
-        // Os que só existem na nativa também ficam no arquivo.
+        // Os que nasceram no app em Swift também ficam no arquivo.
         #expect(try await nucleo.gravarAtalhos(["tarefa.nova": "Meta+Alt+KeyN"]).atalhos == ["tarefa.nova": "Meta+Alt+KeyN"])
         #expect(try await nucleo.gravarAtalhos([:]).atalhos.isEmpty)
     }

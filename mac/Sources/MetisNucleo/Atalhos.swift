@@ -1,7 +1,7 @@
 import Foundation
 
 /// Os atalhos de teclado: cada ação tem um padrão, e só o que o Pedro muda vai para `~/.harness/atalhos.json`, o mesmo
-/// arquivo e os mesmos nomes da MÊTIS atual (`keymap.ts`). A combinação é guardada pela tecla física, com os
+/// arquivo e os mesmos nomes da MÊTIS em Tauri (`keymap.ts`). A combinação é guardada pela tecla física, com os
 /// modificadores na ordem Meta, Ctrl, Alt, Shift: `Meta+Shift+KeyD`; vazio desliga. As ações que só existem aqui
 /// (marcadas em `soDaqui`) vão no mesmo arquivo: a tela React as ignora e, se ela gravar, saem dele.
 public struct AcaoDeAtalho: Sendable, Equatable, Identifiable {
@@ -143,7 +143,7 @@ public enum Atalhos {
         return (enxutos(novos), dona)
     }
 
-    /// Só o que muda alguma coisa. O que não é daqui (uma ação que só a MÊTIS atual tem) segue no arquivo.
+    /// Só o que muda alguma coisa. O que não é daqui (uma ação que saiu da MÊTIS) segue no arquivo.
     public static func enxutos(_ mudados: [String: String]) -> [String: String] {
         mudados.filter { id, combo in acao(id).map { $0.padrao != combo } ?? true }
     }

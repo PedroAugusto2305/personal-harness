@@ -28,7 +28,7 @@ final class Ditado {
         case semPermissao, semMicrofone, foraDoApp
         var errorDescription: String? {
             switch self {
-            case .semPermissao: "O microfone está bloqueado para a MÊTIS nativa. Libere em Ajustes do Sistema → Privacidade e Segurança → Microfone."
+            case .semPermissao: "O microfone está bloqueado para a MÊTIS. Libere em Ajustes do Sistema → Privacidade e Segurança → Microfone."
             case .semMicrofone: "Não achei nenhum microfone."
             case .foraDoApp: "O ditado só funciona no app montado (mac/scripts/montar.sh)."
             }

@@ -13,7 +13,7 @@ struct AtalhosAjustes: View {
 
     var body: some View {
         Pagina {
-            Cabecalho(titulo: "Atalhos", texto: "Clique na tecla e aperte a combinação nova; Esc cancela. Eles valem em toda a janela, também por cima das páginas do navegador. O que você muda vai para \(Formato.caminhoCurto(atalhos.arquivo)), o mesmo arquivo da MÊTIS atual.")
+            Cabecalho(titulo: "Atalhos", texto: "Clique na tecla e aperte a combinação nova; Esc cancela. Eles valem em toda a janela, também por cima das páginas do navegador. O que você muda vai para \(Formato.caminhoCurto(atalhos.arquivo)).")
                 .acende("Atalhos")
             ForEach(Atalhos.grupos, id: \.self) { grupo in
                 Bloco(titulo: grupo) {

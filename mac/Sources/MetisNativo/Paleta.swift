@@ -24,7 +24,7 @@ struct ItemDaPaleta: Identifiable {
 }
 
 /// ⌘K (abas, tarefas, agentes, telas e ações), ⌘J (recentes, worktrees e telas) e ⌘⇧K (comandos salvos), de qualquer tela, como a
-/// `Palette` da MÊTIS atual. Setas escolhem, ⏎ abre, Esc fecha.
+/// `Palette` da MÊTIS em Tauri. Setas escolhem, ⏎ abre, Esc fecha.
 struct Paleta: View {
     let estado: EstadoApp
     let modo: TerminaisEstado.Paleta

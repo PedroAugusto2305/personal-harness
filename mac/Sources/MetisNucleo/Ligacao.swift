@@ -1,14 +1,13 @@
 import Foundation
 
-/// Achar, subir, reiniciar e trocar o núcleo (F1): a porta das ~300 linhas de Rust da casca Tauri
-/// (`app/src-tauri/src/lib.rs`), com o mesmo comportamento para os dois apps conviverem.
+/// Achar, subir, reiniciar e trocar o núcleo (F1).
 ///
 /// - **Achar:** o `runtime.json` do perfil ativo, com o processo vivo e `/sessions` respondendo.
 /// - **Subir:** `uv run --project <núcleo> harness-core`, num grupo de processos próprio (fechar o
 ///   app não leva o núcleo junto) e saída em `<dados>/nucleo.log`, com porta e token novos.
 /// - **Reiniciar:** guarda as sessões (A2), desliga mantendo os terminais no guardião (A5) e sobe
-///   outro **no mesmo endereço e com o mesmo token**: assim a MÊTIS atual aberta ao lado se religa
-///   sozinha (ela tenta de novo no endereço que conhece). Só se a porta não soltar sai outra.
+///   outro **no mesmo endereço e com o mesmo token**: assim o `metis` e os hooks dos agentes
+///   abertos seguem falando com ele. Só se a porta não soltar sai outra.
 /// - **Trocar de perfil:** o núcleo grava o perfil novo como ativo; aqui o atual é desligado
 ///   fechando os terminais e sobe (ou se acha) o do outro perfil.
 ///
@@ -255,7 +254,7 @@ public enum Ligacao {
 
     // MARK: - Pequenos
 
-    /// O processo existe e não é zumbi (o núcleo que a MÊTIS atual subiu fica zumbi até ela o
+    /// O processo existe e não é zumbi (um núcleo filho fica zumbi até quem o subiu o
     /// recolher; para quem espera ele sair, zumbi já saiu).
     public static func vivo(_ pid: Int) -> Bool {
         guard pid > 0, kill(pid_t(pid), 0) == 0 else { return false }

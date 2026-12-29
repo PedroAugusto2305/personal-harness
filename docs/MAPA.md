@@ -59,7 +59,7 @@ Legenda: 🟦 a régua do Orca já tem · 🟩 diferencial do Harness · ⭐ voc
 
 ```
  ┌──────────────────────────── App no Mac ─────────────────────────────┐
- │ Tela (React + xterm.js): terminais, código, navegador, Brain, kanban │
+ │ Tela (Swift + SwiftTerm): terminais, código, navegador, Brain, kanban│
  ├──────────────────────────────────────────────────────────────────────┤
  │ Núcleo em Python (FastAPI)                                           │
  │  ├─ Terminais (PTY) com claude / codex / qualquer CLI                │
@@ -77,8 +77,7 @@ Legenda: 🟦 a régua do Orca já tem · 🟩 diferencial do Harness · ⭐ voc
 
 | Peça | Como | Decidido? |
 |---|---|---|
-| Casca do app | Tauri (caminho A) | ✅ do zero, 2026-11-07 |
-| Tela | React, xterm.js para terminais | ✅ em qualquer caminho |
+| App | Nativo de Mac em Swift: SwiftUI e AppKit, SwiftTerm nos terminais, WebKit só no que já é web | ✅ desde a v2.0.0 (2026-12-29); antes, Tauri + React + xterm.js (2026-11-07) |
 | Núcleo | Python e FastAPI | ✅ |
 | Terminais | Python controla o PTY (como o terminal do Jupyter) no caminho A; o Orca já faz no caminho B | depende da pergunta 1 |
 | Ver dentro do terminal | Claude: statusline (contexto, custo, limites de 5 h e 7 dias), hooks e `transcript_path`, injetados por `--settings` na sessão para não brigar com outros apps. Codex: `hooks.json` dentro do `CODEX_HOME` da conta, `~/.codex/sessions/.../rollout-*.jsonl` (`token_count`) e limites por `codex app-server` → `account/rateLimits/read`. É o mesmo que o Orca faz, menos a leitura de token | ✅ (testar na Fase 0) |
@@ -171,6 +170,7 @@ Cada fase entregue sobe o número do meio. Os itens marcados com ⭐ são o seu 
 | `v0.9.8` | **O que o MAPA prometeu e ainda não saiu:** as sobras da régua do Orca (navegador pelo MCP e perfis, barra lateral com filtros, fixar e renomear, hibernação, CLI genérica, configuração por agente, painel de agentes) e os diferenciais da MÊTIS (o resto das Automações, roteamento por cota, `@nota` e `/comando` na barra, rótulos e subtarefas no kanban, mais conectores e o catálogo de MCP, checks e revisão de PR por IA, graphify por MCP, Estudo completo, tema por prompt, perfis e backup, Skills) | A checklist da 1.0 está toda marcada |
 | `v0.9.9` | **Correções e detalhes do Pedro:** os bugs achados no uso e os ajustes que ele passar, junto da revisão das telas | O apanhado do Pedro está todo resolvido |
 | **`v1.0.0`** | **Substituiu o Orca:** revisão de código de tudo o que entrou da v0.9.6 à v0.9.8, com os achados corrigidos, e os últimos ajustes do Pedro (botões do macOS e tela cheia, escritório final) | Uma semana sem abrir o Orca nem o Maestri (lançada em 2026-11-10 por decisão do Pedro; a semana corre no uso da 1.0) |
+| **`v2.0.0`** | **App de Mac todo em Swift** ([`mac/`](../mac/README.md)): a MÊTIS nativa toma o lugar do app em Tauri e React, com o mesmo núcleo, os mesmos dados e a volta para a 1.21.3 a um botão. O caminho está em [`MIGRACAO-SWIFT.md`](MIGRACAO-SWIFT.md) | O dia inteiro na 2.0.0 sem precisar voltar |
 | depois | Celular, SSH e remoto, tela de chat, catálogo de plugins, outros provedores | Quando fizer falta |
 
 **Ideias na fila (sem versão ainda, provavelmente depois da 1.0):**

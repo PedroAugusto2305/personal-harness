@@ -2,10 +2,8 @@ import AppKit
 import MetisNucleo
 import SwiftUI
 
-/// A tela de carregamento da troca de versão (o `UpdateCover.tsx` da A4): os passos enquanto o
-/// ajudante troca o app e reinicia o núcleo, e as novidades da versão nova quando termina. Aqui ela
-/// só aparece na janela que segue aberta; quando o app nativo foi trocado, ele fecha no `abrindo` e
-/// a cópia nova abre direto nas novidades.
+/// A tela de carregamento da troca de versão (A4): os passos enquanto o ajudante troca o app e
+/// reinicia o núcleo. No `abrindo` a janela fecha, e a nova abre direto nas novidades.
 struct CapaAtualizacao: View {
     let estado: EstadoApp
     let aplicar: Aplicar
@@ -20,13 +18,12 @@ struct CapaAtualizacao: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("MÊTIS").font(.metisTitulo(13, .bold)).tracking(1.2).foregroundStyle(tema.cor("acc")).padding(.bottom, 14)
                 Text(Atualizacao.titulo(aplicar)).font(.metisTitulo(26)).foregroundStyle(tema.cor("tx")).padding(.bottom, 8)
-                Text(modo == .passos ? Atualizacao.origem(aplicar.gatilho) : Atualizacao.texto(aplicar, nativaTrocada: Atualizacao.nativaTrocada(aplicar)))
+                Text(modo == .passos ? Atualizacao.origem(aplicar.gatilho) : Atualizacao.texto(aplicar))
                     .font(.metis(14)).foregroundStyle(tema.cor("mut")).lineSpacing(3).padding(.bottom, 24)
                 if modo == .passos {
                     passos
                 } else {
                     if let erro = aplicar.erro, aplicar.estado != "aplicada" { CaixaDeErro(texto: erro).padding(.bottom, 12) }
-                    if let erro = aplicar.nativa?.erro { CaixaDeErro(texto: "MÊTIS nativa: \(erro)").padding(.bottom, 12) }
                     novidades
                     HStack {
                         Spacer()

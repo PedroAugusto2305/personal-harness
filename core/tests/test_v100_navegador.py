@@ -201,7 +201,7 @@ def test_error_counts_when_every_window_refused_or_the_other_stayed_silent():
 HARNESS = r"""
 const fs = require("fs");
 const vm = require("vm");
-const [source, ts] = process.argv.slice(2).map((p) => fs.readFileSync(p, "utf8"));
+const [source, swift] = process.argv.slice(2).map((p) => fs.readFileSync(p, "utf8"));
 
 function matches(el, selector) {
   return selector.split(",").some((part) => {
@@ -267,9 +267,9 @@ vm.runInContext(source, page);
 // O CSP de um site sem 'unsafe-eval': o eval de dentro da página é recusado.
 vm.runInContext("eval = function () { throw new EvalError(\"Refused to evaluate a string as JavaScript because 'unsafe-eval' is not an allowed source of script\"); };", page);
 
-// O script que a MÊTIS manda ao evaluateJavaScript no navegador_js (agentJs, em app/src/lib/browser.ts).
-const template = /const script = `([^`]*)`;/.exec(ts.slice(ts.indexOf("export async function agentJs")));
-const script = (code) => template[1].replace(/\\n/g, "\n").replace("${expression}", () => code);
+// O script que a MÊTIS manda ao evaluateJavaScript no navegador_js (`js`, em ComandosDoAgente.swift).
+const template = /let script = "(window\.__metis && window\.__metis\.value[^"]*)"/.exec(swift);
+const script = (code) => template[1].replace(/\\n/g, "\n").replace("\\(expressao)", () => code);
 
 const out = {};
 const agent = (action, args) => JSON.parse(page.__metis.agent(action, args));
@@ -300,7 +300,7 @@ def page_script(tmp_path) -> dict:
     harness = tmp_path / "harness.js"
     harness.write_text(HARNESS, encoding="utf-8")
     done = subprocess.run(
-        [node, str(harness), str(REPO / "app/src-tauri/src/browser.js"), str(REPO / "app/src/lib/browser.ts")],
+        [node, str(harness), str(REPO / "mac/Recursos/navegador.js"), str(REPO / "mac/Sources/MetisNativo/Navegador/ComandosDoAgente.swift")],
         capture_output=True, text=True, timeout=30, check=False,
     )  # fmt: skip
     assert done.returncode == 0, done.stderr
@@ -315,7 +315,7 @@ def test_refs_inside_shadow_dom_are_found(page_script):
 
 
 def test_js_runs_without_eval_so_the_page_csp_does_not_block_it(page_script):
-    assert page_script["template"], "agentJs em app/src/lib/browser.ts mudou de forma; ajuste o teste"
+    assert page_script["template"], "o script do navegador_js em ComandosDoAgente.swift mudou de forma; ajuste o teste"
     assert page_script["titulo"] == {"ok": True, "v": "Painel"}
     assert page_script["objeto"] == {"ok": True, "v": {"a": 1, "b": ["Painel"]}}
     assert page_script["erro"]["ok"] is False and "naoExiste" in page_script["erro"]["e"]

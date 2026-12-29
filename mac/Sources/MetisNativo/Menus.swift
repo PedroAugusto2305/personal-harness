@@ -2,14 +2,14 @@ import AppKit
 import MetisNucleo
 import SwiftUI
 
-/// Os menus nativos (F1): o que a MÊTIS atual tinha em botões e atalhos da tela vira menu do macOS. As telas ficam em
+/// Os menus nativos (F1): o que tem botão ou atalho na tela tem também o menu do macOS. As telas ficam em
 /// ⌘1 a ⌘0; os outros atalhos são os de Ajustes → Atalhos (`Acoes.swift`).
 struct Menus: Commands {
     let estado: EstadoApp
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
-            Button("Sobre a MÊTIS nativa") { estado.tela = .ajustes(.sobre) }
+            Button("Sobre a MÊTIS") { estado.tela = .ajustes(.sobre) }
         }
         CommandGroup(replacing: .appSettings) { item("ajustes", "Ajustes…") }
         CommandGroup(replacing: .newItem) {
@@ -92,24 +92,10 @@ struct Menus: Commands {
         }
         CommandGroup(replacing: .help) {
             Button("Atalhos de teclado") { estado.tela = .ajustes(.atalhos) }
-            Button("Abrir a MÊTIS atual") { Janelas.abrirMetisAtual() }
             Button("Pasta de dados do núcleo") { NSWorkspace.shared.open(estado.perfil.pasta) }
         }
     }
 
     /// Um item que faz uma ação dos atalhos, com a tecla em vigor.
     private func item(_ id: String, _ rotulo: String) -> some View { Button(rotulo) { estado.fazer(id) }.atalho(estado, id) }
-}
-
-enum Janelas {
-    /// A MÊTIS atual (Tauri), para as telas que ainda não estão aqui.
-    static func abrirMetisAtual() {
-        for pasta in ["/Applications", NSHomeDirectory() + "/Applications"] {
-            let url = URL(fileURLWithPath: pasta).appendingPathComponent("MÊTIS.app")
-            if FileManager.default.fileExists(atPath: url.path) {
-                NSWorkspace.shared.openApplication(at: url, configuration: .init())
-                return
-            }
-        }
-    }
 }

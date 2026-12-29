@@ -2,6 +2,20 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v2.0.0 · a MÊTIS é um app de Mac nativo, todo em Swift
+
+A janela em Tauri e a tela em React saem; entra o app em Swift ([`mac/`](mac/README.md)), que vinha sendo feito ao lado desde a 1.20.0. O núcleo em Python, os dados, as contas, os terminais e os comandos `metis` são os mesmos. O caminho todo está em [`docs/MIGRACAO-SWIFT.md`](docs/MIGRACAO-SWIFT.md).
+
+- **Todas as telas em Swift:** Início e Entrada, Terminais, Kanban, Projetos e roadmap, Agentes com o Templo e o estúdio, Estudo, Brain, Quadros, Automações, Artefatos, Conectores e Ajustes. A conversa, a barra de entrada, o git da worktree e os editores de código e de notas também são nativos.
+- **Terminais** no SwiftTerm, desenhados pela placa de vídeo, com a divisão por worktree e a busca.
+- **WebKit só no que já é web:** o navegador embutido, os artefatos e as prévias de HTML e de diagrama.
+- **O que vem junto da versão anterior:** os logins do navegador embutido, a permissão de avisos do Mac, os temas e os atalhos. As escolhas feitas na "MÊTIS nativa" de teste entram na primeira abertura, e aquele app sai do Mac quando estiver fechado.
+- **O que recomeça:** as abas, a divisão da tela e o lugar de cada agente no Templo que estavam na tela antiga.
+- **Novo:** desfazer e refazer nos Quadros e nas Automações, inserir dados de outro passo por um botão, e o erro da automação resumido na causa.
+- **Diferente:** o editor de notas do Brain mostra o Markdown colorido, com a marcação à vista.
+- **Instalar** precisa só do `uv` e do Swift do Xcode; Node e Rust não são mais usados.
+- **Voltar:** Ajustes → Sobre → Voltar para v1.21.3, que fica montada.
+
 ## v1.21.2 · o modelo de significado do Brain é lido do disco e o núcleo cai de ~1 GB para ~100 MB
 
 Lançada pelo `metis lancar`, com os commits desde a v1.21.1.

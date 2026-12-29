@@ -5,7 +5,7 @@ import WebKit
 /// Uma aba do navegador embutido (F2): um `WKWebView` de verdade, view normal do layout (na MÊTIS
 /// atual era um WebKit filho da janela posto por cima da tela, e os menus abriam por baixo dele).
 ///
-/// A página fala com a MÊTIS como na casca Tauri: o `browser.js` (o mesmo arquivo, injetado em toda
+/// A página fala com a MÊTIS como na MÊTIS em Tauri: o `browser.js` (o mesmo arquivo, injetado em toda
 /// página) navega para `metis://pick|key|design-off?d=…`, e a aba cancela a navegação e lê o pedido.
 /// Nenhuma página ganha acesso ao app nem ao token do núcleo; o pior que ela faz é mandar uma
 /// escolha falsa do modo de design, que só vale com o modo ligado e cai na caixa para revisar.
@@ -200,7 +200,7 @@ final class AbaWeb: NSObject, Identifiable {
 
     // MARK: - Para os agentes
 
-    /// Roda um script e devolve o valor como o WebKit entrega (o `browser_eval` da casca Tauri). Valor
+    /// Roda um script e devolve o valor como o WebKit entrega (o `browser_eval` da MÊTIS em Tauri). Valor
     /// que o WebKit não traduz (undefined, um elemento) volta nil.
     func rodar(_ script: String, segundos: Double = 15) async throws -> Any? {
         try await comPrazo(segundos, "a página não respondeu (ainda carregando?)") { pronto in

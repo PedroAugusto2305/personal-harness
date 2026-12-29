@@ -305,9 +305,6 @@ struct ColunaDeWorktrees: View {
                     Text(s.title).font(.metis(12.5)).foregroundStyle(tema.cor(s.viva ? "tx" : "fnt")).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                if s.dono == "janela" {
-                    Image(systemName: "macwindow").font(.system(size: 9.5)).foregroundStyle(tema.cor("fnt")).help("Aberto na MÊTIS atual")
-                }
                 Text(s.hibernando == true ? "hibernando" : EstadoSessao.rotulo(s.status)).font(.metis(10.5)).foregroundStyle(tema.cor(cor)).lineLimit(1)
                 Circle().fill(tema.cor(cor)).frame(width: 6, height: 6)
             }

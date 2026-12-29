@@ -127,23 +127,14 @@ import Testing
         #expect(Recentes.tocar(Array(repeating: "x", count: 1) + (0..<50).map(String.init), "novo").count == 40)
     }
 
-    @Test func enderecoDoPTYDizOAppEOTomar() {
+    @Test func enderecoDoPTY() {
         let r = Runtime(url: "http://127.0.0.1:47830", token: "t0k")
         #expect(r.enderecoPTY(sessao: "abc")?.absoluteString == "ws://127.0.0.1:47830/sessions/abc/pty?token=t0k")
-        #expect(r.enderecoPTY(sessao: "abc", cliente: "nativa", tomar: true)?.absoluteString
-            == "ws://127.0.0.1:47830/sessions/abc/pty?token=t0k&cliente=nativa&tomar=1")
     }
 
     @Test func controleDoNucleo() {
         #expect(ConexaoPTY.controle(#"{"type":"exit","code":0}"#)?.codigo == 0)
-        #expect(ConexaoPTY.controle(#"{"type":"ocupada","dono":"janela"}"#)?.dono == "janela")
-        #expect(ConexaoPTY.controle(#"{"type":"levada","para":"janela"}"#)?.dono == "janela")
         #expect(ConexaoPTY.controle("isto não") == nil)
-    }
-
-    @Test func eventoDoDono() {
-        #expect(Evento.ler(Data(#"{"type":"session.dono","id":"s1","dono":"nativa"}"#.utf8)) == .sessaoDono(id: "s1", dono: "nativa"))
-        #expect(Evento.ler(Data(#"{"type":"session.dono","id":"s1","dono":null}"#.utf8)) == .sessaoDono(id: "s1", dono: nil))
     }
 
     @Test func temaDoTerminalCompletaOANSI() {

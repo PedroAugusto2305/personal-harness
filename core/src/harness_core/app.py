@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
@@ -89,7 +88,7 @@ from .routines import DAYS, Routine, RoutineError, RoutineStore, decide, next_sl
 from .routines import PREFIX as ROUTINE_PREFIX, RoutineFlows
 from .guardiao_cliente import GuardiaoCliente, GuardiaoIndisponivel, PtyRemota
 from .sessions import CommandError as LaunchError
-from .sessions import CLIENTES, ExecutableNotFound, SessionManager, UnknownKind
+from .sessions import ExecutableNotFound, SessionManager, UnknownKind
 from .statusline import render_statusline
 from .voice import AudioFormatError, Transcriber
 
@@ -98,12 +97,6 @@ RESUME_RE = re.compile(r"^[A-Za-z0-9-]{8,80}$")
 #: A5: desligar até este tempo depois de a janela guardar as sessões é reiniciar (os terminais ficam).
 RESTART_WINDOW = 120.0
 
-ALLOWED_ORIGINS = [
-    "tauri://localhost",
-    "http://tauri.localhost",
-    "http://localhost:1420",
-    "http://127.0.0.1:1420",
-]
 MAX_AUDIO_BYTES = 20 * 1024 * 1024  # ~10 min de WAV 16 kHz mono
 #: Prévia do agente já lida pelo /hooks/event (numa thread), guardada no payload do Stop.
 PREVIEW_KEY = "_previa_metis"
@@ -1206,11 +1199,7 @@ def create_app(
 
     #: A janela conectada (pid e o .app dela, para o ajudante esperar ela fechar e trocar o app certo)
     #: e a última tecla ou clique nela.
-    #: F1: a MÊTIS nativa (o app em Swift) se apresenta à parte e nunca toma o lugar da janela de hoje.
-    window_state: dict = {"pid": 0, "app": "", "atividade": 0.0, "nativa": {"pid": 0, "app": ""}}
-
-    def native_client(body: dict) -> bool:
-        return str(body.get("cliente") or "") == "nativa"
+    window_state: dict = {"pid": 0, "app": "", "atividade": 0.0}
 
     def idle_minutes() -> int:
         value = manager.prefs.get().get("atualizar_ocioso_min")
@@ -1237,7 +1226,7 @@ def create_app(
     def apply_announce(state: dict) -> None:
         manager.events.publish({"type": "aplicar", "aplicar": state})
 
-    def try_apply(gatilho: str, versao: str | None = None, forcar: bool = False, pid: int = 0, bundle: str = "", nativa: bool = False) -> dict:
+    def try_apply(gatilho: str, versao: str | None = None, forcar: bool = False, pid: int = 0, bundle: str = "") -> dict:
         """Aplica a versão pronta (ou `versao`, ao voltar) se nada segura; devolve o que houve."""
         info = updates.check(settings.home, False)
         update_state["info"] = info
@@ -1253,9 +1242,7 @@ def create_app(
             state = aplicar.start(
                 settings.home, de=str(info["tag"]), para=tag, gatilho=gatilho, core_url=settings.url,
                 core_token=settings.token, core_pid=os.getpid(),
-                app_pid=window_state["pid"] if nativa else (pid or window_state["pid"]),
-                bundle=window_state["app"] if nativa else (bundle or window_state["app"]),
-                nativa_pid=window_state["nativa"]["pid"], nativa_app=window_state["nativa"]["app"],
+                app_pid=pid or window_state["pid"], bundle=bundle or window_state["app"],
             )  # fmt: skip
         except aplicar.ApplyError as exc:
             return {"aplicando": False, "versao": tag, "motivos": [str(exc)]}
@@ -1268,8 +1255,7 @@ def create_app(
         uma versão pronta, ela entra. Com a janela fechada, espera a abertura (a tela das novidades)."""
         while True:
             await asyncio.sleep(30)
-            opened = window_state["pid"] or window_state["nativa"]["pid"]
-            if not manager.events.listeners or not opened or idle_minutes() <= 0:
+            if not manager.events.listeners or not window_state["pid"] or idle_minutes() <= 0:
                 continue
             try:
                 if await asyncio.to_thread(apply_blockers, "ocioso"):
@@ -1282,6 +1268,9 @@ def create_app(
         """Ao subir: a troca que o ajudante deixou no meio fecha como `parou`; a volta para a anterior
         (ou a parada) que nenhuma janela viu vira aviso do Mac, uma vez."""
         await asyncio.to_thread(aplicar.recover, settings.home)
+        if (await asyncio.to_thread(updates.install_info, settings.home))["instalada"]:
+            for app_path in await asyncio.to_thread(aplicar.retire_native):
+                print(f"metis: a MÊTIS é um app só desde a 2.0.0; saiu {app_path}", flush=True)
         await asyncio.sleep(15)  # a janela que o ajudante abriu se liga e mostra a tela ela mesma
         state = aplicar.read_state(settings.home)
         if state.get("estado") not in ("voltou", "parou") or state.get("visto") or state.get("avisado") or manager.events.listeners:
@@ -1383,7 +1372,6 @@ def create_app(
     app.state.artefatos = ArtifactStore(
         settings.home, lambda: [folder for cli, _account, folder in history_sources(manager.accounts.list(), app.state.cli_homes) if cli == "claude"]
     )
-    app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
     def valid(token: str | None) -> bool:
         return bool(token) and secrets.compare_digest(token, settings.token)
@@ -1424,10 +1412,8 @@ def create_app(
     def apply_state_route() -> dict:
         """A4: a última troca de versão (passo, novidades, erro, vista) e o que segura a aplicação sozinha agora."""
         state = aplicar.read_state(settings.home)
-        # F1: `clientes` diz que este núcleo separa a janela da MÊTIS nativa da do app atual. Um núcleo
-        # sem ele (até a v1.19.x) tomaria a nativa pela janela de hoje: lá ela não se apresenta.
         return {**state, "rodando": aplicar.running(settings.home), "ocioso_min": idle_minutes(),
-                "segura": apply_blockers("ocioso"), "clientes": ["app", "nativa"]}  # fmt: skip
+                "segura": apply_blockers("ocioso")}  # fmt: skip
 
     @app.post("/sistema/aplicar", dependencies=[Depends(require_token)])
     async def apply_now(body: dict | None = None) -> dict:
@@ -1443,12 +1429,9 @@ def create_app(
             raise HTTPException(status_code=400, detail="voltar pede a versão")
         pid = int(body.get("pid") or 0)
         bundle = aplicar.bundle_of(str(body.get("exe") or "")) or str(body.get("app") or "")
-        nativa = native_client(body)
-        if pid and nativa:
-            window_state["nativa"] = {"pid": pid, "app": bundle or window_state["nativa"]["app"]}
-        elif pid:
+        if pid:
             window_state.update(pid=pid, app=bundle or window_state["app"])
-        return await asyncio.to_thread(try_apply, gatilho, versao, bool(body.get("forcar")), pid, bundle, nativa)
+        return await asyncio.to_thread(try_apply, gatilho, versao, bool(body.get("forcar")), pid, bundle)
 
     @app.post("/sistema/aplicar/visto", dependencies=[Depends(require_token)])
     def apply_seen() -> dict:
@@ -1457,15 +1440,10 @@ def create_app(
 
     @app.post("/sistema/janela", dependencies=[Depends(require_token)], status_code=204)
     def window_register(body: dict | None = None) -> None:
-        """A4: a janela se apresenta ao ligar (pid e o executável do app); abrir conta como atividade.
-        F1: com `cliente: "nativa"`, é a MÊTIS nativa, guardada à parte (a troca cuida dos dois apps)."""
+        """A4: a janela se apresenta ao ligar (pid e o executável do app); abrir conta como atividade."""
         body = body or {}
         pid, bundle = int(body.get("pid") or 0), aplicar.bundle_of(str(body.get("exe") or ""))
-        if native_client(body):
-            window_state["nativa"] = {"pid": pid, "app": bundle}
-            window_state["atividade"] = time.time()
-        else:
-            window_state.update(pid=pid, app=bundle, atividade=time.time())
+        window_state.update(pid=pid, app=bundle, atividade=time.time())
 
     @app.post("/sistema/atividade", dependencies=[Depends(require_token)], status_code=204)
     def window_activity() -> None:
@@ -2888,31 +2866,6 @@ def create_app(
         """A janela devolve o que o agente pediu pelo MCP (navegador_ler, navegador_clicar…)."""
         if hub.browser is None or not hub.browser.resolve(request_id, body.ok, body.resultado, body.erro):
             raise HTTPException(status_code=404, detail="pedido do navegador não encontrado (expirou?)")
-
-    def native_alive() -> bool:
-        """F2: a MÊTIS nativa que se apresentou (POST /sistema/janela) ainda está aberta."""
-        pid = int(window_state["nativa"]["pid"] or 0)
-        if pid <= 0:
-            return False
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        except PermissionError:
-            return True
-        return True
-
-    @app.get("/navegador/dono", dependencies=[Depends(require_token)])
-    def browser_owner() -> dict:
-        """F2: qual app atende os comandos navegador_* (e o `metis web`) com as duas MÊTIS abertas.
-
-        A ponte (browser_bridge) segue mandando o pedido a todas as janelas; cada app pergunta aqui
-        antes de agir e só o dono age. O outro recusa na hora, e a recusa não ganha de quem age.
-        A regra: a nativa atende quando o ajuste `navegador_app` é "nativa" e ela está aberta;
-        senão, a atual. Assim, fechar a nativa devolve o navegador dos agentes à atual sozinho."""
-        wanted = str(manager.prefs.get().get("navegador_app") or "atual")
-        alive = native_alive()
-        return {"dono": "nativa" if wanted == "nativa" and alive else "atual", "ajuste": wanted, "nativa_aberta": alive}
 
     @app.post("/navegador/historico", dependencies=[Depends(require_token)], status_code=204)
     def browser_visit(body: HistoryVisit) -> None:
@@ -5599,9 +5552,7 @@ def create_app(
     # --- WebSockets --------------------------------------------------------
 
     @app.websocket("/sessions/{session_id}/pty")
-    async def pty_socket(
-        websocket: WebSocket, session_id: str, token: str | None = None, cliente: str = "janela", tomar: bool = False
-    ) -> None:
+    async def pty_socket(websocket: WebSocket, session_id: str, token: str | None = None) -> None:
         if not valid(token):
             await websocket.close(code=4401)
             return
@@ -5611,23 +5562,6 @@ def create_app(
             return
         await websocket.accept()
         viewer = id(websocket)
-        # F2: a sessão fica aberta num app só (a MÊTIS atual, "janela", ou a nativa). Quem chega
-        # sem `tomar` e encontra a sessão no outro app ouve {"type":"ocupada"} e fecha com 4409;
-        # com `tomar`, o outro ouve {"type":"levada"} e fecha com 4409 (nenhum dos dois religa
-        # sozinho: esperam o evento `session.dono` dizer que a sessão ficou livre).
-        cliente = cliente if cliente in CLIENTES else "janela"
-        levada: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-
-        def expulsar(para: str) -> None:
-            if not levada.done():
-                levada.set_result(para)
-
-        dono = manager.entrar(session.id, viewer, cliente, tomar, expulsar)
-        if dono is not None:
-            with suppress(RuntimeError, WebSocketDisconnect):
-                await websocket.send_text(json.dumps({"type": "ocupada", "dono": dono}))
-                await websocket.close(code=4409)
-            return
         backlog, queue = session.pty.subscribe()
 
         async def pump_out() -> None:
@@ -5639,11 +5573,6 @@ def create_app(
                     await websocket.send_text(json.dumps({"type": "exit", "code": session.pty.exit_code}))
                     return
                 await websocket.send_bytes(chunk)
-
-        async def kicked() -> None:
-            para = await levada
-            await websocket.send_text(json.dumps({"type": "levada", "para": para}))
-            await websocket.close(code=4409)
 
         async def pump_in() -> None:
             while True:
@@ -5669,7 +5598,7 @@ def create_app(
                 except (ValueError, TypeError, KeyError, AttributeError):
                     continue
 
-        tasks = [asyncio.create_task(pump_out()), asyncio.create_task(pump_in()), asyncio.create_task(kicked())]
+        tasks = [asyncio.create_task(pump_out()), asyncio.create_task(pump_in())]
         try:
             done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in pending:
@@ -5680,7 +5609,6 @@ def create_app(
         finally:
             session.pty.unsubscribe(queue)
             manager.note_menu(session.id, viewer, None)
-            manager.sair(session.id, viewer)
             with suppress(RuntimeError, WebSocketDisconnect):  # o cliente já fechou: nada a fechar
                 await websocket.close()
 

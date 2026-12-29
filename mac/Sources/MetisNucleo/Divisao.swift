@@ -1,6 +1,6 @@
 import Foundation
 
-// A divisão da tela em árvore (F2), porta do `app/src/lib/layout.ts` da MÊTIS atual: cada worktree
+// A divisão da tela em árvore (F2), porta do `app/src/lib/layout.ts` da MÊTIS em Tauri: cada worktree
 // guarda a sua. A folha mostra uma aba (ou fica vazia) e o nó de divisão parte o espaço em dois,
 // lado a lado (`row`) ou um em cima do outro (`col`), na proporção `razao`. Tudo puro, para testar.
 // O JSON é o mesmo da tela React (`{t, id, tab}` e `{t, id, dir, ratio, a, b}`), então uma divisão

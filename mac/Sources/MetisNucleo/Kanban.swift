@@ -617,7 +617,7 @@ public enum Kanban {
         return texto.split { $0 == "," || $0.isWhitespace }.map { $0.drop { $0 == "#" }.lowercased() }.filter { !$0.isEmpty && vistos.insert($0).inserted }
     }
 
-    /// A cor estável de um projeto ou rótulo, em graus (a mesma conta do `labelHue`, para as duas MÊTIS combinarem).
+    /// A cor estável de um projeto ou rótulo, em graus.
     public static func matiz(_ nome: String) -> Int { nome.unicodeScalars.reduce(0) { ($0 * 31 + Int(String($1).utf16.first!)) % 360 } }
 
     /// O que vai junto quando a tarefa é excluída.

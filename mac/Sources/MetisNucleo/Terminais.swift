@@ -141,7 +141,7 @@ extension Nucleo {
         return try await get("/ghostty/tema?\(partes.percentEncodedQuery ?? "")")
     }
 
-    /// Grava o tema do terminal no núcleo (nil: volta às cores do tema da janela). A MÊTIS atual segue.
+    /// Grava o tema do terminal no núcleo (nil: volta às cores do tema da janela).
     public func gravarTemaDoTerminal(_ tema: TemaDoTerminal?) async throws {
         let valor: Any = tema.map { ["nome": $0.nome, "cores": $0.cores] as [String: Any] } ?? NSNull()
         try await enviar("PUT", "/ajustes", json: ["tema_terminal": valor])

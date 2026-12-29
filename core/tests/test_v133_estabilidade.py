@@ -6,21 +6,11 @@ abort() no protocolo tauri:// do wry."""
 
 import errno
 import json
-import tomllib
 from pathlib import Path
 
 import pytest
 
 from harness_core.projects import ProjectError, ProjectStore
-
-ROOT = Path(__file__).resolve().parents[2]
-
-
-def test_release_build_lets_objc_exceptions_be_caught():
-    # Com panic = "abort", o objc2::exception::catch que o wry põe em volta do didReceiveData
-    # não pega a exceção do WebKit (carga cancelada com a página recarregando) e o app aborta.
-    cargo = tomllib.loads((ROOT / "app/src-tauri/Cargo.toml").read_text(encoding="utf-8"))
-    assert cargo["profile"]["release"].get("panic", "unwind") == "unwind"
 
 
 def test_projects_are_not_overwritten_when_the_list_cannot_be_read(settings, repo, monkeypatch):

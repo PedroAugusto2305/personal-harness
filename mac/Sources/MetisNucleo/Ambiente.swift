@@ -2,7 +2,7 @@ import Foundation
 
 /// O ambiente com que o app sobe o núcleo. Aberto pelo Finder, pelo Dock ou pelo Launchpad, o app
 /// recebe só `/usr/bin:/bin:/usr/sbin:/sbin` e não acharia o `uv` (que sobe o núcleo) nem, no
-/// núcleo, o `claude` e o `codex`. É o `adopt_login_path` da casca Tauri: o PATH do shell de login
+/// núcleo, o `claude` e o `codex`. É o `adopt_login_path` da MÊTIS em Tauri: o PATH do shell de login
 /// do usuário, respondido entre marcas (o `-i` pode imprimir outras coisas), com 5 s de limite.
 public enum Ambiente {
     static let marca = "__METIS_PATH__"

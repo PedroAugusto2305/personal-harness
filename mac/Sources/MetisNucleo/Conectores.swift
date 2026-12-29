@@ -421,7 +421,7 @@ extension Nucleo {
     }
 
     /// Troca só as contas do agente. O núcleo grava o agente inteiro, então ele é lido agora e devolvido com esse campo mudado:
-    /// mandar só o que a nativa conhece apagaria o resto (a dor, o prompt, as variáveis).
+    /// mandar só o que o app conhece apagaria o resto (a dor, o prompt, as variáveis).
     public func conectoresDoAgente(_ id: String, _ contas: String) async throws {
         let dados = try await enviar("GET", "/agents")
         guard let todos = try JSONSerialization.jsonObject(with: dados) as? [[String: Any]], var agente = todos.first(where: { $0["id"] as? String == id }) else {

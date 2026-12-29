@@ -123,7 +123,7 @@ private func pastaTemporaria() -> URL {
         #expect(Atualizacao.modo(Aplicar(estado: "aplicada", visto: true)) == .nada)
     }
 
-    @Test func frasesIguaisAsDaTelaReact() {
+    @Test func frasesDaTroca() {
         let indo = Aplicar(estado: "aplicando", passo: "trocando", gatilho: "ocioso", de: "v1.19.3", para: "v1.20.0")
         #expect(Atualizacao.titulo(indo) == "Atualizando para a v1.20.0")
         #expect(Atualizacao.origem(indo.gatilho) == "Ninguém estava trabalhando, então a versão pronta entrou sozinha.")
@@ -132,18 +132,23 @@ private func pastaTemporaria() -> URL {
         #expect(Atualizacao.texto(voltou).hasSuffix("Ajustes → Sobre → Tentar de novo."))
     }
 
-    @Test func aNativaFechaSoQuandoOAppDelaFoiTrocado() {
-        let trocada = Aplicar.Nativa(app: "/A/MÊTIS nativa.app", janela: 42, trocar: true)
-        var e = Aplicar(estado: "aplicando", passo: "abrindo", nativa: trocada)
+    @Test func aJanelaFechaSoQuandoOAjudanteEsperaPorEla() {
+        var e = Aplicar(estado: "aplicando", passo: "abrindo", janela: 42)
         #expect(Atualizacao.deveFechar(e, pid: 42) && !Atualizacao.deveFechar(e, pid: 7))
         e.passo = "religando"
         #expect(!Atualizacao.deveFechar(e, pid: 42))
-        // sem o app nativo na versão (ou núcleo de antes da F1): ela não fecha, só se religa no fim
-        let fica = Aplicar(estado: "aplicando", passo: "abrindo", nativa: .init(janela: 42, trocar: false))
-        #expect(!Atualizacao.deveFechar(fica, pid: 42) && !Atualizacao.deveFechar(Aplicar(estado: "aplicando", passo: "abrindo"), pid: 42))
-        #expect(Atualizacao.deveReligar(Aplicar(estado: "aplicada", nativa: .init(trocar: false))))
-        #expect(!Atualizacao.deveReligar(Aplicar(estado: "aplicada", nativa: trocada)))
-        #expect(Atualizacao.deveReligar(Aplicar(estado: "voltou", nativa: trocada)))
+        // sem janela conhecida, a que estiver aberta fecha: o ajudante abre a nova de qualquer jeito
+        #expect(Atualizacao.deveFechar(Aplicar(estado: "aplicando", passo: "abrindo"), pid: 42))
+        #expect(!Atualizacao.deveReligar(e) && !Atualizacao.deveReligar(Aplicar()))
+        #expect(["aplicada", "voltou", "parou"].allSatisfy { Atualizacao.deveReligar(Aplicar(estado: $0)) })
+    }
+
+    /// F5: na 2.0.0 o app em Swift passou a ser a MÊTIS, e as escolhas da janela dele vêm do identificador antigo.
+    @Test func asEscolhasDaNativaVemUmaVez() {
+        let antigas: [String: Any] = ["terminais.lugar": "/p/loja", "barra.recolhida": true, "avisos.ligados": false, "captura.ligada": false]
+        let vem = Heranca.escolhas(antigas, atuais: ["barra.recolhida"])
+        #expect(Set(vem.keys) == ["terminais.lugar"] && vem["terminais.lugar"] as? String == "/p/loja")
+        #expect(Heranca.escolhas([:], atuais: []).isEmpty)
     }
 
     @Test func markdownDoChangelog() {

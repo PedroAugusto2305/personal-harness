@@ -1,7 +1,7 @@
 import MetisNucleo
 import SwiftUI
 
-/// Aparência: o tema (mora no núcleo e vale para as duas MÊTIS), as letras e a densidade (deste Mac) e o tema do terminal.
+/// Aparência: o tema (mora no núcleo), as letras e a densidade (deste Mac) e o tema do terminal.
 struct AparenciaAjustes: View {
     @Bindable var estado: EstadoApp
     @Environment(\.tema) private var tema
@@ -17,7 +17,7 @@ struct AparenciaAjustes: View {
 
     var body: some View {
         Pagina {
-            Cabecalho(titulo: "Aparência", texto: "O tema vale para as duas MÊTIS: trocar aqui muda a outra na hora, da barra lateral aos terminais. As letras e a densidade são só deste app.")
+            Cabecalho(titulo: "Aparência", texto: "O tema vale da barra lateral aos terminais, e fica guardado no núcleo. As letras e a densidade são deste Mac.")
             Bloco(titulo: "Tema") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 172, maximum: 240), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
                     ForEach(Tema.daCasa, id: \.id) { t in cartao(t, nome: t.id, de: nil) }

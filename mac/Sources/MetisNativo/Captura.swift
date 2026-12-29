@@ -4,9 +4,8 @@ import MetisNucleo
 import SwiftUI
 
 /// A captura rápida (⌥Espaço): uma caixinha por cima de qualquer app que manda o texto ao núcleo
-/// (`POST /captura`), que decide se é lembrete, tarefa, nota ou pedido ao Hermes. É o `CaptureApp.tsx`
-/// num `NSPanel`. Atrás de um ajuste deste app: até a troca (F5) o ⌥Espaço é da MÊTIS atual, e o
-/// atalho global só tem um dono (o segundo app que pede recebe erro).
+/// (`POST /captura`), que decide se é lembrete, tarefa, nota ou pedido ao Hermes. Desliga em Ajustes →
+/// Este app; o atalho global só tem um dono (o segundo app que pede recebe erro).
 @MainActor
 final class Captura {
     static let compartilhada = Captura()

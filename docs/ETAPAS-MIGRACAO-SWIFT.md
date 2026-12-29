@@ -1,5 +1,7 @@
 # Etapas de execução da migração para Swift
 
+> **Encerrado na v2.0.0 (2026-12-29):** a etapa 10 (a troca) foi feita. O texto abaixo é o plano como foi seguido.
+
 > Guia para montar os lotes da coluna Auto na ordem certa. O plano completo é o [`MIGRACAO-SWIFT.md`](MIGRACAO-SWIFT.md).
 > **Atualizado em:** 2026-12-09. As 20 tarefas já estão no kanban do Personal Harness, na coluna Pendente, nesta ordem.
 > **Situação (2026-12-10):** a etapa 1 foi integrada no lote a0138050 (v1.17.0). A F0 passou nos seis critérios da seção 6.1 ([`F0-PROVA-SWIFT.md`](F0-PROVA-SWIFT.md)), com o critério 5 (revisão) aprovado pelo Pedro; a etapa 4 ainda espera a aprovação dele da F0 inteira.

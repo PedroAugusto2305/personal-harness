@@ -56,5 +56,5 @@ O artefato de design (feito a partir de um tipo, `create_from_type`) é desenhad
 
 ## 6. Falta conferir na janela
 
-- No app (Tauri), o iframe vindo de `http://127.0.0.1:<porta>` com o CSP da janela (`frame-src http://127.0.0.1:*` já permite).
+- (Até a 1.21, no app em Tauri: o iframe vindo de `http://127.0.0.1:<porta>` com o CSP da janela. Desde a 2.0.0 a página abre num `WKWebView` sem dados guardados e presa à própria pasta.)
 - Um agente de verdade publicando um artefato novo: ele aparece na tela Artefatos e ao lado do terminal dele em até uns 15 s (10 s da leitura do núcleo e 5 s da tela). Conferido no Chrome em 2026-12-09 com uma conversa simulada no núcleo de teste.

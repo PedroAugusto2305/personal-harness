@@ -1,8 +1,7 @@
 import Foundation
 
 // O navegador embutido do lado sem tela (F2): os formatos do núcleo (`browser_bridge.py`, que segue
-// dono do protocolo), a regra de quem atende os comandos dos agentes com as duas MÊTIS abertas e as
-// contas que não precisam do WebKit (endereço, aparelhos, texto do modo de design, destino do
+// dono do protocolo) e as contas que não precisam do WebKit (endereço, aparelhos, texto do modo de design, destino do
 // download, cofre do perfil). O WebKit mora no alvo do app.
 
 /// Um valor JSON qualquer: os argumentos dos comandos e o que a página devolve ao agente.
@@ -167,35 +166,6 @@ public struct CookieImportado: Codable, Sendable {
     }
 }
 
-/// `GET /navegador/dono`: quem atende os comandos `navegador_*` e o `metis web`.
-public struct DonoDoNavegador: Codable, Sendable, Equatable {
-    /// `atual` ou `nativa`.
-    public var dono: String
-    /// O ajuste `navegador_app`.
-    public var ajuste: String
-    public var nativa_aberta: Bool
-
-    public init(dono: String, ajuste: String, nativa_aberta: Bool) {
-        self.dono = dono
-        self.ajuste = ajuste
-        self.nativa_aberta = nativa_aberta
-    }
-}
-
-// MARK: - A regra dos dois apps
-
-/// A regra de quem atende os comandos dos agentes com as duas MÊTIS abertas (F2): a ponte do núcleo
-/// manda o pedido a todas as janelas, e cada uma pergunta ao núcleo quem é o dono antes de agir.
-/// A nativa atende quando o ajuste `navegador_app` é `nativa` e ela está aberta; senão, a atual.
-/// Quem não é o dono recusa na hora, e a ponte só fica com a recusa se todas recusarem.
-public enum RegraDoNavegador {
-    public static let recusaDaNativa = "o navegador dos agentes está na MÊTIS atual (na MÊTIS nativa: Ajustes → Navegador → Navegador dos agentes)"
-    public static let semResposta = "a MÊTIS nativa não conseguiu saber do núcleo quem atende o navegador"
-
-    /// Esta janela (a nativa) atende? Um núcleo de antes da F2 não tem a rota: a atual atende.
-    public static func nativaAtende(_ dono: DonoDoNavegador?) -> Bool { dono?.dono == "nativa" }
-}
-
 /// Uma página do histórico do navegador (`GET /navegador/historico`).
 public struct VisitaDoNavegador: Codable, Sendable, Equatable {
     public var url: String
@@ -338,8 +308,8 @@ public enum Downloads {
 }
 
 public enum Cofre {
-    /// 32 hex (o identificador do perfil, `secrets.token_bytes(16).hex()`) → o UUID do cofre do WebKit,
-    /// o mesmo que a casca Tauri passa em `data_store_identifier`.
+    /// 32 hex (o identificador do perfil, `secrets.token_bytes(16).hex()`) → o UUID do cofre do WebKit
+    /// (o mesmo desde a MÊTIS em Tauri: os logins de antes da 2.0.0 seguem valendo).
     public static func uuid(_ hex: String?) -> UUID? {
         guard let hex, hex.count == 32, hex.allSatisfy(\.isHexDigit) else { return nil }
         let h = Array(hex.lowercased())
@@ -381,13 +351,6 @@ extension Worktree {
 // MARK: - Rotas do navegador
 
 extension Nucleo {
-    public func donoDoNavegador() async throws -> DonoDoNavegador { try await get("/navegador/dono") }
-
-    /// `navegador_app`: `atual` ou `nativa` (vale para as duas MÊTIS).
-    public func gravarDonoDoNavegador(_ app: String) async throws {
-        try await enviar("PUT", "/ajustes", json: ["navegador_app": app])
-    }
-
     /// A resposta ao agente (`POST /navegador/resposta/{id}`).
     public func responderNavegador(_ id: String, ok: Bool, resultado: JSONValor? = nil, erro: String? = nil) async throws {
         struct Corpo: Encodable { var ok: Bool; var resultado: JSONValor?; var erro: String? }
@@ -412,14 +375,14 @@ extension Nucleo {
         _ = try await enviar(pedido("DELETE", "/navegador/perfis/\(id)"))
     }
 
-    /// A página carregou: entra no histórico (o ⌘K das duas MÊTIS sugere dele).
+    /// A página carregou: entra no histórico (o ⌘K sugere dele).
     public func visitou(_ url: String, titulo: String?) async throws {
         var corpo: [String: Any] = ["url": url]
         if let titulo { corpo["titulo"] = titulo }
         try await enviar("POST", "/navegador/historico", json: corpo)
     }
 
-    /// As páginas visitadas que batem com o texto, nas duas MÊTIS.
+    /// As páginas visitadas que batem com o texto, na MÊTIS.
     public func visitas(_ busca: String, limite: Int = 6) async throws -> [VisitaDoNavegador] {
         struct R: Decodable { var itens: [VisitaDoNavegador] }
         var partes = URLComponents()

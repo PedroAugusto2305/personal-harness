@@ -220,7 +220,6 @@ final class BarraDoAgente {
             return
         }
         guard dados?.viva == true else { erro = "O agente saiu: reinicie para mandar."; return }
-        if case .noOutroApp? = hospede?.situacao { erro = "A sessão está aberta em outro app: traga para cá para mandar."; return }
         if quebrada { erro = "Tire o anexo com problema (×) para enviar."; return }
         // Com um menu do agente na tela, a mensagem espera na barra: o Enter dela escolheria a opção marcada.
         let segura = hospede?.menuSegura == true

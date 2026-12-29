@@ -127,10 +127,4 @@ import Testing
         #expect(JSONValor.numero(3).comoTexto == "3" && JSONValor.texto("feito").comoTexto == "feito")
         #expect(JSONValor.ler("não é json") == nil)
     }
-
-    @Test func regraDeQuemAtende() {
-        #expect(RegraDoNavegador.nativaAtende(DonoDoNavegador(dono: "nativa", ajuste: "nativa", nativa_aberta: true)))
-        #expect(!RegraDoNavegador.nativaAtende(DonoDoNavegador(dono: "atual", ajuste: "nativa", nativa_aberta: false)))
-        #expect(!RegraDoNavegador.nativaAtende(nil))
-    }
 }

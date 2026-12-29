@@ -43,8 +43,7 @@ struct PerfisAjustes: View {
             }
         } message: {
             let n = estado.sessoesVivas.count
-            Text((n == 0 ? "O núcleo do outro perfil abre." : "\(Texto.plural(n, "terminal deste perfil fecha", "terminais deste perfil fecham")) e o núcleo do outro abre.")
-                 + (estado.outrasJanelas ? " A MÊTIS atual está aberta e segue presa ao núcleo deste perfil: feche-a ou troque por ela também." : ""))
+            Text(n == 0 ? "O núcleo do outro perfil abre." : "\(Texto.plural(n, "terminal deste perfil fecha", "terminais deste perfil fecham")) e o núcleo do outro abre.")
         }
     }
 

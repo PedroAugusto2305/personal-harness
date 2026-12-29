@@ -4,19 +4,16 @@ import SwiftTerm
 import SwiftUI
 
 /// O terminal de uma sessão no app nativo (F2), no lugar do xterm.js do `TerminalView.tsx`: um
-/// SwiftTerm ligado ao WebSocket do PTY do núcleo, com a reposição do backlog, religando sozinho
-/// quando a ligação cai (o núcleo reiniciando com os terminais vivos no guardião, A5) e seguindo a
-/// regra de um app por sessão (o núcleo fecha o terminal daqui quando a MÊTIS atual o toma).
+/// SwiftTerm ligado ao WebSocket do PTY do núcleo, com a reposição do backlog e religando sozinho
+/// quando a ligação cai (o núcleo reiniciando com os terminais vivos no guardião, A5).
 ///
 /// Um hóspede por sessão, guardado pela tela de Terminais enquanto a sessão está aberta aqui: trocar
-/// de aba ou de worktree só tira a view da janela, como a tela React, que deixa todos montados.
+/// de aba ou de worktree só tira a view da janela.
 @MainActor @Observable
 final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
     enum Situacao: Equatable {
         case ligando
         case ligado
-        /// A sessão está aberta no outro app (`janela`: a MÊTIS atual).
-        case noOutroApp(String)
         case encerrado(Int?)
         /// A ligação caiu e está tentando de novo.
         case religando
@@ -85,13 +82,13 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
 
     // MARK: - Ligação
 
-    /// Liga ao PTY. `tomar`: o Pedro abriu a sessão aqui, então ela sai da MÊTIS atual.
-    func ligar(tomar: Bool) {
+    /// Liga ao PTY.
+    func ligar() {
         religar?.cancel()
         conexao?.fechar()
         conexao = nil
         desligado = false
-        guard let runtime = runtimeAtual(), let endereco = runtime.enderecoPTY(sessao: sessaoId, cliente: "nativa", tomar: tomar) else {
+        guard let runtime = runtimeAtual(), let endereco = runtime.enderecoPTY(sessao: sessaoId) else {
             agendarReligar()
             return
         }
@@ -117,20 +114,11 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
                 }
             }
         }
-        conexao.aoRecusar = { [weak self] dono in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self, self.conexao === conexao else { return }
-                    self.situacao = .noOutroApp(dono)
-                }
-            }
-        }
         conexao.aoCair = { [weak self] codigo in
             if depurar { FileHandle.standardError.write(Data("pty caiu: \(codigo)\n".utf8)) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, self.conexao === conexao, !self.desligado else { return }
-                    if case .noOutroApp = self.situacao { return }
                     if case .encerrado = self.situacao { return }
                     self.situacao = .religando
                     self.agendarReligar()
@@ -144,7 +132,7 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
 
     private func abriu(_ conexao: ConexaoPTY) {
         guard self.conexao === conexao else { return }
-        // Religando (ou voltando da MÊTIS atual), o histórico vem inteiro de novo: a tela recomeça.
+        // Religando, o histórico vem inteiro de novo: a tela recomeça.
         if abriuUmaVez {
             vista.feed(text: "\u{1b}c")  // RIS: a tela e o histórico recomeçam
             esperando = []
@@ -165,24 +153,19 @@ final class HospedeDoTerminal: NSObject, TerminalViewDelegate {
         let item = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, !self.desligado else { return }
-                self.ligar(tomar: false)
+                self.ligar()
             }
         }
         religar = item
         DispatchQueue.main.asyncAfter(deadline: .now() + espera, execute: item)
     }
 
-    /// Solta a sessão: a MÊTIS atual religa sozinha quando a folga do núcleo passar.
+    /// Solta a sessão: ela segue viva no núcleo, e abrir a aba de novo religa.
     func desligar() {
         desligado = true
         religar?.cancel()
         conexao?.fechar()
         conexao = nil
-    }
-
-    /// A MÊTIS atual largou a sessão (evento `session.dono`): religa sem tomar.
-    func outroAppLargou() {
-        if case .noOutroApp = situacao { ligar(tomar: false) }
     }
 
     /// Quantas colunas e linhas cabem numa área, com a letra e a barra de rolagem deste terminal.
@@ -392,7 +375,7 @@ final class BuscaDoTerminal {
     func limpar() { vista?.clearSearch() }
 }
 
-/// As cores e a letra do terminal: o tema do Ghostty guardado no núcleo (o mesmo da MÊTIS atual)
+/// As cores e a letra do terminal: o tema do Ghostty guardado no núcleo
 /// por cima das cores do tema da janela, e a letra mono escolhida em Ajustes → Aparência.
 struct AparenciaDoTerminal: Equatable {
     var fundo: String

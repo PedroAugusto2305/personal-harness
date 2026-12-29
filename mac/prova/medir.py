@@ -2,11 +2,11 @@
 """Mede memória e CPU de um app enquanto ele mostra uma tela (F0, critério 6 e 2).
 
     python3 prova/medir.py --nome swift  -- .build/debug/MetisNativo --tela sistema
-    python3 prova/medir.py --nome react  -- .build/debug/metis-medida-web http://127.0.0.1:1420/ --js ...
 
 Sobe o comando, espera --assentar segundos, e durante --janela segundos lê a cada 2 s:
 memória (phys_footprint pelo `footprint`, a mesma coluna "Memória" do Monitor de Atividade)
-e o tempo de CPU somado. Conta o processo do comando e, se ele imprimir `webcontent_pid: N`,
+e o tempo de CPU somado. Conta o processo do comando e, se ele imprimir `webcontent_pid: N`
+(a medida da tela React na F0 fazia isso; o app não faz),
 também o processo do WebKit daquela página e o processo de GPU do WebKit que nasceu com ele.
 """
 import argparse, json, re, subprocess, sys, time

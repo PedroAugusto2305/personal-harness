@@ -3,7 +3,7 @@ import MetisNucleo
 import SwiftUI
 import WebKit
 
-/// O navegador embutido da MÊTIS nativa (F2): as abas de todas as worktrees, os perfis do núcleo, o
+/// O navegador embutido da MÊTIS (F2): as abas de todas as worktrees, os perfis do núcleo, o
 /// painel ao lado dos terminais e os comandos `navegador_*` dos agentes (em `ComandosDoAgente.swift`).
 ///
 /// Uma aba que não está no painel continua viva (o agente pode estar usando): a página fica numa
@@ -32,10 +32,8 @@ final class Navegador {
     var escolha: (aba: AbaWeb, texto: String)?
     /// Pedido de foco no endereço (⌘L).
     var focarEndereco = 0
-    /// Quem atende os comandos dos agentes agora (o núcleo decide pelos dois apps).
-    var dono: DonoDoNavegador?
 
-    /// O `browser.js` da casca Tauri, o mesmo arquivo nos dois apps.
+    /// O script que entra em toda página (Recursos/navegador.js): seletor, console, rede e os comandos dos agentes.
     @ObservationIgnored let script: String = Navegador.lerScript()
     @ObservationIgnored weak var estado: EstadoApp?
     @ObservationIgnored private var contador = 0
@@ -56,8 +54,8 @@ final class Navegador {
     static func lerScript() -> String {
         let candidatos = [
             Bundle.main.resourceURL?.appendingPathComponent("navegador.js"),
-            // Rodando pelo `swift run`: o arquivo da casca Tauri, no repositório.
-            URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../app/src-tauri/src/browser.js").standardizedFileURL,
+            // Rodando pelo `swift run`: o arquivo do repositório.
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Recursos/navegador.js").standardizedFileURL,
         ]
         for candidato in candidatos.compactMap({ $0 }) {
             if let texto = try? String(contentsOf: candidato, encoding: .utf8) { return texto }
@@ -233,23 +231,8 @@ final class Navegador {
         }
     }
 
-    // MARK: - Quem atende os agentes
-
-    func lerDono() async {
-        dono = try? await nucleo?.donoDoNavegador()
-    }
-
-    /// Liga ou desliga o navegador dos agentes nesta MÊTIS (o ajuste `navegador_app` do núcleo).
-    func atenderAgentes(_ sim: Bool) async {
-        try? await nucleo?.gravarDonoDoNavegador(sim ? "nativa" : "atual")
-        await lerDono()
-    }
-
-    /// O `metis web <endereço>` de um terminal: abre a aba aqui se esta MÊTIS for a dona do navegador.
-    func abrirWeb(url: String, cwd: String?) async {
-        guard let dono = try? await nucleo?.donoDoNavegador() else { return }
-        self.dono = dono
-        guard RegraDoNavegador.nativaAtende(dono) else { return }
+    /// O `metis web <endereço>` de um terminal: a aba abre no painel da worktree dele.
+    func abrirWeb(url: String, cwd: String?) {
         let raiz = Worktree.raiz(de: cwd)
         abrir(url.isEmpty ? "about:blank" : url, raiz: raiz)
         aberto = true
