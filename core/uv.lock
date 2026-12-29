@@ -319,7 +319,7 @@ wheels = [
 
 [[package]]
 name = "harness-core"
-version = "1.21.3"
+version = "2.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
