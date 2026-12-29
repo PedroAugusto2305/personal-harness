@@ -2,6 +2,12 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v1.21.3 · o Claude parado numa pergunta ao abrir aparece como esperando você, e a mensagem da barra não o fecha
+
+Lançada pelo `metis lancar`, com os commits desde a v1.21.2.
+
+- **Correções:** o Claude parado numa pergunta ao abrir aparece como esperando você, e a mensagem da barra não o fecha.
+
 ## v1.21.2 · o modelo de significado do Brain é lido do disco e o núcleo cai de ~1 GB para ~100 MB
 
 Lançada pelo `metis lancar`, com os commits desde a v1.21.1.
