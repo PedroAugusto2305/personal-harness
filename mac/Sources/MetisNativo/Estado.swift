@@ -340,7 +340,7 @@ final class EstadoApp {
         case .agentes(let lista):
             agentes = lista
             casa.editor?.sincronizar(lista)
-        case .sprite(let trabalho): casa.editor?.estudio.andou(trabalho)
+        case .sprite(let trabalho): for e in casa.editor?.estudios.values.map({ $0 }) ?? [] { e.andou(trabalho) }
         case .barra(let estado): barra = estado
         case .ajustes(let novos): aplicarAjustes(novos)
         case .uso(let novo): uso = novo

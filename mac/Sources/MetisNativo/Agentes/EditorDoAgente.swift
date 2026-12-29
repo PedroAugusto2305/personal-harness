@@ -30,7 +30,7 @@ struct EditorDoAgente: View {
             Rectangle().fill(tema.hair).frame(height: 1)
             switch editor.aba {
             case .papel: PapelDoAgente(estado: estado, editor: editor)
-            case .sprite: if Dots.ligados { DotDoAgente(editor: editor) } else { EstudioView(estado: estado, editor: editor, estudio: editor.estudio) }
+            case .sprite: EstudioView(estado: estado, editor: editor, estudio: editor.estudio).id(editor.estudio.visual)
             }
         }
     }

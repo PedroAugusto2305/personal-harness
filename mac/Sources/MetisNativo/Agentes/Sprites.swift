@@ -15,11 +15,15 @@ final class EstanteDeSprites {
     private var efeitos: [String: Task<EfeitoPronto?, Never>] = [:]
     private var ordem: [String] = []
     private var bustos: [String: CGImage] = [:]
+    private var moldes: [String: MoldeDaPelucia] = [:]
 
     /// Os degraus de tamanho, em pixels.
     private static func degrau(_ lado: CGFloat) -> Int { lado <= 128 ? 128 : lado <= 320 ? 320 : 640 }
-    /// O endereço sem o token, que muda quando o núcleo reinicia.
-    private static func chave(_ url: URL) -> String { url.path + "?" + (URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "v" }?.value ?? "") }
+    /// O endereço sem o token, que muda quando o núcleo reinicia. O visual conta: a sprite e o dot moram na mesma rota.
+    private static func chave(_ url: URL) -> String {
+        let itens = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return url.path + "?" + itens.filter { ["v", "look"].contains($0.name) }.map { "\($0.name)=\($0.value ?? "")" }.joined(separator: "&")
+    }
 
     func pronta(_ url: URL, lado: CGFloat) -> CGImage? { imagens.object(forKey: "\(Self.chave(url))@\(Self.degrau(lado))" as NSString)?.imagem }
 
@@ -38,6 +42,40 @@ final class EstanteDeSprites {
         baixando[chave] = nil
         if let imagem { imagens.setObject(Caixa(imagem), forKey: chave as NSString, cost: imagem.bytesPerRow * imagem.height) }
         return imagem
+    }
+
+    /// O dot de pelúcia, na hora, se a imagem e o molde já estão aqui.
+    func peluciaPronta(_ p: EnderecoDaPelucia, lado: CGFloat) -> Pelucia? {
+        guard let imagem = p.apagada ? imagens.object(forKey: Self.chaveApagada(p.pose))?.imagem : pronta(p.pose, lado: lado), let molde = moldes[Self.chave(p.parada)] else { return nil }
+        return Pelucia(imagem: imagem, molde: molde)
+    }
+
+    func pelucia(_ p: EnderecoDaPelucia, lado: CGFloat) async -> Pelucia? {
+        let chave = Self.chave(p.parada)
+        if moldes[chave] == nil {
+            guard let parada = await imagem(p.parada, lado: 320) else { return nil }
+            let n = 96, px = EfeitoPronto.pixels(parada, n)
+            moldes[chave] = MoldeDaPelucia(alfa: stride(from: 3, to: px.count, by: 4).map { px[$0] }, lado: n)
+        }
+        guard let molde = moldes[chave], var imagem = await imagem(p.pose, lado: lado) else { return nil }
+        if p.apagada, let escura = Self.escurecer(imagem) {
+            imagem = escura
+            imagens.setObject(Caixa(escura), forKey: Self.chaveApagada(p.pose), cost: escura.bytesPerRow * escura.height)
+        }
+        return Pelucia(imagem: imagem, molde: molde)
+    }
+
+    private static func chaveApagada(_ url: URL) -> NSString { "\(chave(url))|apagada" as NSString }
+
+    /// Escurece só o corpo, sem deixá-lo transparente: no monte, um fica na frente do outro.
+    private static func escurecer(_ imagem: CGImage) -> CGImage? {
+        guard let c = CGContext(data: nil, width: imagem.width, height: imagem.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let quadro = CGRect(x: 0, y: 0, width: imagem.width, height: imagem.height)
+        c.draw(imagem, in: quadro)
+        c.setBlendMode(.sourceAtop)
+        c.setFillColor(CGColor(srgbRed: 0.1, green: 0.1, blue: 0.14, alpha: 0.45))
+        c.fill(quadro)
+        return c.makeImage()
     }
 
     /// Os desenhos prontos dos efeitos (a aura, o brilho, a faísca) para esta sprite e esta cor.
@@ -117,7 +155,7 @@ struct EfeitoPronto: @unchecked Sendable {
     }
 
     /// A sprite em `n` × `n`, sem alfa pré-multiplicado, para ler as cores.
-    private static func pixels(_ imagem: CGImage, _ n: Int) -> [UInt8] {
+    static func pixels(_ imagem: CGImage, _ n: Int) -> [UInt8] {
         var px = [UInt8](repeating: 0, count: n * n * 4)
         px.withUnsafeMutableBytes { p in
             guard let c = CGContext(data: p.baseAddress, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
@@ -213,9 +251,15 @@ struct Busto: View {
     var body: some View { if Dots.ligados { dot } else { recorte } }
 
     /// Até no ícone os olhos dizem como ele está.
+    @ViewBuilder
     private var dot: some View {
         let sessao = estado.sessoesVivas.first { $0.agent == agente.id }
-        return DotParado(dot: Dot.de(agente), estado: apagado ? "sleeping" : ["working": "working", "waiting": "waiting"][sessao?.status ?? ""] ?? "idle", semente: agente.id, tamanho: tamanho)
+        let como = apagado ? "sleeping" : ["working": "working", "waiting": "waiting"][sessao?.status ?? ""] ?? "idle"
+        if let p = EnderecoDaPelucia(agente, como, estado.nucleo) {
+            IconeDaPelucia(imagem: p.pose, tamanho: tamanho).saturation(apagado ? 0.5 : 1).opacity(apagado ? 0.75 : 1)
+        } else {
+            DotParado(dot: Dot.de(agente), estado: como, semente: agente.id, tamanho: tamanho)
+        }
     }
 
     private var recorte: some View {
@@ -253,7 +297,7 @@ struct SpriteDoAgente: View {
 
     var body: some View {
         if Dots.ligados {
-            DotVivo(dot: Dot.de(agente), estado: pose, semente: agente.id).frame(width: tamanho, height: tamanho)
+            DotVivo(dot: Dot.de(agente), estado: pose, semente: agente.id, pelucia: EnderecoDaPelucia(agente, pose, estado.nucleo)).frame(width: tamanho, height: tamanho)
         } else if let nucleo = estado.nucleo, let url = nucleo.sprite(agente: agente, estado: pose) {
             SpriteViva(url: url, estado: pose, efeitos: EfeitosVivos(agente), cor: agente.color, semente: agente.id).frame(width: tamanho, height: tamanho)
         } else {

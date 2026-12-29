@@ -32,6 +32,62 @@ enum Dots {
     }
 }
 
+// MARK: - A pelúcia do GPT
+
+/// Onde está o dot de pelúcia: a imagem do estado e a parada, que dá o tamanho dele em todos os estados.
+struct EnderecoDaPelucia: Equatable {
+    let pose: URL
+    let parada: URL
+    /// Dormindo sem pose própria: a imagem parada, escurecida.
+    var apagada = false
+
+    init(pose: URL, parada: URL) { (self.pose, self.parada) = (pose, parada) }
+
+    /// Nil: o agente ainda não tem pelúcia e aparece desenhado.
+    init?(_ agente: Agente, _ estado: String, _ nucleo: Nucleo?) {
+        guard let parada = nucleo?.sprite(agente: agente, visual: .dots), let pose = nucleo?.sprite(agente: agente, estado: estado, visual: .dots) else { return nil }
+        self.init(pose: pose, parada: parada)
+        apagada = estado == "sleeping" && pose == parada
+    }
+}
+
+/// A imagem pronta para a tela, com as medidas do corpo.
+struct Pelucia {
+    let imagem: CGImage
+    let molde: MoldeDaPelucia
+}
+
+/// A pelúcia em ícone de lista: só o corpo, sem a folga da imagem.
+struct IconeDaPelucia: View {
+    private let endereco: EnderecoDaPelucia
+    private let tamanho: CGFloat
+    @Environment(\.displayScale) private var escala
+    @State private var baixada: Pelucia?
+
+    /// O recorte segue a própria pose: a que estica para o alto não perde a ponta.
+    init(imagem: URL, tamanho: CGFloat) { (endereco, self.tamanho) = (EnderecoDaPelucia(pose: imagem, parada: imagem), tamanho) }
+
+    var body: some View {
+        // O corpo ocupa parte do quadrado da imagem: pede um degrau a mais para o ícone sair nítido.
+        let px = tamanho * escala * 1.5, p = EstanteDeSprites.casa.peluciaPronta(endereco, lado: px) ?? baixada
+        Group {
+            if let p, let corpo = p.imagem.cropping(to: p.recorte) { Image(decorative: corpo, scale: 1).resizable().interpolation(.high).scaledToFit().padding(tamanho * 0.03) } else { Color.clear }
+        }
+        .frame(width: tamanho, height: tamanho)
+        .task(id: endereco.pose) { if let nova = await EstanteDeSprites.casa.pelucia(endereco, lado: px) { baixada = nova } }
+        .accessibilityHidden(true)
+    }
+}
+
+extension Pelucia {
+    /// O corpo, em pontos da imagem.
+    fileprivate var recorte: CGRect {
+        let q = molde.quadro, c = molde.caixa, k = CGFloat(imagem.width) / q.width
+        return CGRect(x: (c.minX - q.minX) * k, y: (q.maxY - c.maxY) * k, width: c.width * k, height: c.height * k).insetBy(dx: -2, dy: -2).integral
+            .intersection(CGRect(x: 0, y: 0, width: imagem.width, height: imagem.height))
+    }
+}
+
 // MARK: - Parado
 
 /// O dot sem movimento, para ícone de lista (20 a 44 pontos): os olhos engrossam para continuar legíveis.
@@ -66,25 +122,31 @@ struct DotParado: View {
 @MainActor
 final class DesenhoDoDot {
     let raiz = CALayer()
-    private let pulo = CALayer(), massa = CALayer(), corpo = CAShapeLayer(), rosto = CALayer(), olhos = [CAShapeLayer(), CAShapeLayer()]
-    private var agora: (dot: Dot, estado: String, r: CGFloat, corpo: CGColor, olho: CGColor, vivo: Bool)?
+    private let pulo = CALayer(), massa = CALayer(), corpo = CAShapeLayer(), rosto = CALayer(), olhos = [CAShapeLayer(), CAShapeLayer()], pele = CALayer()
+    private var agora: (dot: Dot, estado: String, r: CGFloat, corpo: CGColor, olho: CGColor, vivo: Bool, imagem: CGImage?)?
     private var seguindo: CGPoint?
     var semente: UInt64 = 0
 
     init() {
-        raiz.addSublayer(pulo); pulo.addSublayer(massa); massa.addSublayer(corpo); massa.addSublayer(rosto)
+        raiz.addSublayer(pulo); pulo.addSublayer(massa); massa.addSublayer(corpo); massa.addSublayer(rosto); massa.addSublayer(pele)
+        pele.minificationFilter = .trilinear; pele.contentsGravity = .resizeAspect
         for o in olhos { rosto.addSublayer(o) }
         for camada in [corpo] + olhos { camada.contentsScale = 2; camada.actions = ["path": NSNull(), "fillColor": NSNull()] }
     }
 
-    /// `r`: pontos por unidade. A origem da `raiz` é o centro do corpo.
-    func mostrar(_ dot: Dot, estado: String, r: CGFloat, cores: (corpo: NSColor, olho: NSColor), vivo: Bool, pula: Bool = true) {
-        if let a = agora, a.dot == dot, a.estado == estado, a.r == r, a.corpo == cores.corpo.cgColor, a.olho == cores.olho.cgColor, a.vivo == vivo { return }
-        let mudou = agora.map { $0.estado != estado } ?? false
-        agora = (dot, estado, r, cores.corpo.cgColor, cores.olho.cgColor, vivo)
+    /// `r`: pontos por unidade. A origem da `raiz` é o centro do corpo. Com `pelucia`, a imagem do GPT toma o
+    /// lugar do corpo e dos olhos; o movimento é o mesmo, menos piscar e olhar em volta.
+    func mostrar(_ dot: Dot, estado: String, r: CGFloat, cores: (corpo: NSColor, olho: NSColor), vivo: Bool, pula: Bool = true, pelucia: Pelucia? = nil) {
+        if let a = agora, a.dot == dot, a.estado == estado, a.r == r, a.corpo == cores.corpo.cgColor, a.olho == cores.olho.cgColor, a.vivo == vivo, a.imagem === pelucia?.imagem { return }
+        let mudou = agora.map { $0.estado != estado } ?? false, trocou = agora?.imagem != nil && agora?.imagem !== pelucia?.imagem
+        agora = (dot, estado, r, cores.corpo.cgColor, cores.olho.cgColor, vivo, pelucia?.imagem)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         var escala = CGAffineTransform(scaleX: r, y: r)
-        let c = dot.forma.contorno, pe = c.caixa.minY * r
+        let c = dot.forma.contorno, pe = (pelucia?.molde.caixa ?? c.caixa).minY * r
+        corpo.isHidden = pelucia != nil; rosto.isHidden = pelucia != nil; pele.isHidden = pelucia == nil
+        if trocou, vivo { let passa = CATransition(); passa.type = .fade; passa.duration = 0.25; pele.add(passa, forKey: "pose") }
+        pele.contents = pelucia?.imagem
+        if let q = pelucia?.molde.quadro { pele.frame = CGRect(x: q.minX * r, y: q.minY * r - pe, width: q.width * r, height: q.height * r) }
         corpo.path = c.caminho.copy(using: &escala)
         // Amassa e estica a partir do chão, não do meio.
         pulo.position = CGPoint(x: 0, y: pe)
@@ -114,7 +176,7 @@ final class DesenhoDoDot {
 
     /// Acompanha o mouse (nil: volta a olhar em volta sozinho). Trabalhando ou dormindo, ele não liga para você.
     func seguir(_ alvo: CGPoint?) {
-        guard let a = agora, a.vivo, a.estado != "sleeping", a.estado != "working" else { return }
+        guard let a = agora, a.vivo, a.imagem == nil, a.estado != "sleeping", a.estado != "working" else { return }
         if alvo == nil, seguindo == nil { return }
         seguindo = alvo
         if let atual = rosto.presentation()?.position, rosto.animation(forKey: "olha") != nil { rosto.removeAnimation(forKey: "olha"); semAcao { rosto.position = atual } }
@@ -161,6 +223,7 @@ final class DesenhoDoDot {
             if mudou { quadros(pulo, "transform.translation.x", [0, -0.12, 0.12, -0.08, 0.08, 0].map { $0 * r }, [0, 0.2, 0.4, 0.6, 0.8, 1], 0.45, repete: 1) }
         default: break
         }
+        guard agora?.imagem == nil else { return }
         olharEmVolta(estado)
         guard !dorme, estado != "done" else { return }
         // Piscar: num ciclo longo, em horas que dependem de quem é. Sem acordar o app.
@@ -211,18 +274,41 @@ struct DotVivo: NSViewRepresentable {
     var semente = ""
     /// Quanto do quadro o corpo ocupa; o resto é o espaço do pulo.
     var corpo: CGFloat = 0.78
+    /// Nil: ele ainda não tem o de pelúcia e aparece desenhado.
+    var pelucia: EnderecoDaPelucia?
 
     func makeNSView(context: Context) -> VistaDoDot { VistaDoDot() }
     func updateNSView(_ v: VistaDoDot, context: Context) {
         v.pedido = (dot, estado, Dot.semente(semente), corpo, Dots.cores(dot, tema, apagado: estado == "sleeping"), !semMovimento)
+        v.vestir(pelucia)
         v.needsLayout = true
     }
+    static func dismantleNSView(_ v: VistaDoDot, coordinator: ()) { v.vestir(nil) }
 }
 
 @MainActor
 final class VistaDoDot: NSView {
     let desenho = DesenhoDoDot()
     var pedido: (dot: Dot, estado: String, semente: UInt64, corpo: CGFloat, cores: (corpo: NSColor, olho: NSColor), vivo: Bool)?
+
+    private var endereco: EnderecoDaPelucia?, pelucia: Pelucia?, baixando: Task<Void, Never>?
+
+    /// Troca a imagem. A de antes fica até a nova chegar; sem imagem nenhuma, o dot desenhado.
+    func vestir(_ novo: EnderecoDaPelucia?) {
+        guard novo != endereco else { return }
+        endereco = novo
+        baixando?.cancel()
+        guard let novo else { pelucia = nil; return }
+        if let ja = EstanteDeSprites.casa.peluciaPronta(novo, lado: 640) { pelucia = ja; return }
+        desenho.raiz.isHidden = pelucia == nil
+        baixando = Task { [weak self] in
+            let nova = await EstanteDeSprites.casa.pelucia(novo, lado: 640)
+            guard let self, !Task.isCancelled else { return }
+            self.pelucia = nova
+            self.desenho.raiz.isHidden = false
+            self.needsLayout = true
+        }
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -236,12 +322,12 @@ final class VistaDoDot: NSView {
     override func layout() {
         super.layout()
         guard let p = pedido, bounds.width > 1 else { return }
-        let c = p.dot.forma.contorno.caixa, r = min(bounds.width, bounds.height) * p.corpo / 2
+        let c = pelucia?.molde.caixa ?? p.dot.forma.contorno.caixa, r = min(bounds.width, bounds.height) * p.corpo / 2
         CATransaction.begin(); CATransaction.setDisableActions(true)
         desenho.raiz.position = CGPoint(x: bounds.midX, y: -c.minY * r + bounds.height * 0.02)
         CATransaction.commit()
         desenho.semente = p.semente
-        desenho.mostrar(p.dot, estado: p.estado, r: r, cores: p.cores, vivo: p.vivo)
+        desenho.mostrar(p.dot, estado: p.estado, r: r, cores: p.cores, vivo: p.vivo, pelucia: pelucia)
     }
 
     override func viewDidMoveToWindow() {

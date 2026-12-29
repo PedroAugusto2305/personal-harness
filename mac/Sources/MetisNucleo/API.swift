@@ -18,6 +18,9 @@ public struct Agente: Codable, Sendable, Identifiable, Hashable {
     public var tipo: String?
     /// Os estados com pose pintada própria (v1.12.0) e a pasta em que ele abre.
     public var poses: [String]?
+    /// O dot de pelúcia feito pelo GPT (sem ele, o dot desenhado) e os estados com pose própria.
+    public var dot: Bool?
+    public var dot_poses: [String]?
     public var folder: String?
     /// O modelo do agente (vazio: o padrão da CLI).
     public var model: String?

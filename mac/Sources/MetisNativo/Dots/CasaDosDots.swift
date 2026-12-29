@@ -3,6 +3,7 @@ import SwiftUI
 
 /// A Casa em dots, em duas versões: o monte (com física) e o chão (todos de pé, separados pelo que pedem de você).
 struct CasaDosDots: View {
+    let nucleo: Nucleo?
     let mesas: [MesaDoAgente]
     let chao: Bool
     let escolhido: String?
@@ -12,7 +13,7 @@ struct CasaDosDots: View {
 
     var body: some View {
         Group {
-            if chao { ChaoDeDots(mesas: mesas, escolhido: escolhido, escolher: escolher, abrir: abrir) } else { MonteDeDots(mesas: mesas, escolhido: escolhido, escolher: escolher, abrir: abrir) }
+            if chao { ChaoDeDots(nucleo: nucleo, mesas: mesas, escolhido: escolhido, escolher: escolher, abrir: abrir) } else { MonteDeDots(nucleo: nucleo, mesas: mesas, escolhido: escolhido, escolher: escolher, abrir: abrir) }
         }
         .background(tema.cor(tema.claro ? "side" : "bg"))
         .overlay(alignment: .topLeading) {
@@ -24,6 +25,7 @@ struct CasaDosDots: View {
 
 /// Todos de pé no mesmo chão. Quem espera você vem primeiro e maior; quem descansa fica no fundo, pequeno e de olhos fechados.
 private struct ChaoDeDots: View {
+    let nucleo: Nucleo?
     let mesas: [MesaDoAgente]
     let escolhido: String?
     let escolher: (String?) -> Void
@@ -66,7 +68,7 @@ private struct ChaoDeDots: View {
 
     private func pessoa(_ m: MesaDoAgente, _ lado: CGFloat) -> some View {
         let pede = m.estado == "waiting" || m.estado == "error"
-        return DotVivo(dot: Dot.de(m.agente), estado: m.estado, semente: m.id, corpo: 0.86).frame(width: lado, height: lado)
+        return DotVivo(dot: Dot.de(m.agente), estado: m.estado, semente: m.id, corpo: 0.86, pelucia: EnderecoDaPelucia(m.agente, m.estado, nucleo)).frame(width: lado, height: lado)
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { abrir(m) }
             .simultaneousGesture(TapGesture().onEnded { escolher(escolhido == m.id ? nil : m.id) })

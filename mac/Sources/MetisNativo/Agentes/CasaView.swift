@@ -30,7 +30,7 @@ private struct Casa: View {
                 if mesas.isEmpty {
                     vazia
                 } else if Dots.ligados, casa.vista != .lista {
-                    CasaDosDots(mesas: mesas, chao: casa.vista == .chao, escolhido: casa.escolhido, escolher: { casa.escolhido = $0 }, abrir: { casa.abrir($0) })
+                    CasaDosDots(nucleo: estado.nucleo, mesas: mesas, chao: casa.vista == .chao, escolhido: casa.escolhido, escolher: { casa.escolhido = $0 }, abrir: { casa.abrir($0) })
                         .overlay(alignment: .topTrailing) {
                             if let mesa = mesas.first(where: { $0.id == casa.escolhido }) {
                                 FichaDoAgente(estado: estado, casa: casa, mesa: mesa, lugar: casa.vista == .chao ? "O chão" : "O monte") { casa.escolhido = nil }
@@ -399,9 +399,9 @@ struct FichaDoAgente: View {
                     if let dor = a.pain?.nadaSeVazio { bloco("Dor que resolve", dor) }
                     bloco("Missão", a.missao)
                     HStack(spacing: 10) {
-                        Text(Dots.ligados ? "Dot: \(Dot.de(a).porque)." : a.sprite == true ? "Sprite pintada pelo GPT no modelo da MÊTIS." : "Sem sprite própria: o busto greco-romano.").font(.metis(12)).foregroundStyle(tema.cor("fnt"))
+                        Text(Dots.ligados ? a.dot == true ? "Dot de pelúcia feito pelo GPT." : "Dot desenhado: \(Dot.de(a).porque)." : a.sprite == true ? "Sprite pintada pelo GPT no modelo da MÊTIS." : "Sem sprite própria: o busto greco-romano.").font(.metis(12)).foregroundStyle(tema.cor("fnt"))
                         Spacer(minLength: 0)
-                        BotaoDeTexto(texto: Dots.ligados ? "Ver o dot" : a.sprite == true ? "Estúdio" : "Criar a sprite", cor: "acct") {
+                        BotaoDeTexto(texto: Dots.ligados ? a.dot == true ? "Estúdio" : "Fazer o de pelúcia" : a.sprite == true ? "Estúdio" : "Criar a sprite", cor: "acct") {
                             casa.editar(a)
                             if Dots.ligados { casa.editor?.aba = .sprite }
                         }

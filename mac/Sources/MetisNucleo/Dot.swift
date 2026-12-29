@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 
 /// O agente como dot: uma forma de cor chapada com dois olhos. A forma e a cor dizem
-/// quem é; os olhos dizem como ele está. Tudo é geometria: nada de imagem, nada de gerador.
+/// quem é; os olhos dizem como ele está. Aqui tudo é geometria: é o que aparece enquanto o agente não
+/// tem o dot de pelúcia feito pelo GPT, e a forma e a cor vão no pedido dele.
 public struct Dot: Sendable, Equatable {
     public var forma: Forma
     /// Vazia: a tinta do tema (preto no claro, quase branco no escuro).
@@ -10,7 +11,25 @@ public struct Dot: Sendable, Equatable {
     /// Por que essa forma, numa frase curta.
     public var porque: String
 
-    public enum Forma: String, CaseIterable, Sendable { case coroa, sol, bloco, cartao, gota, hexagono, moeda, escudo, nuvem, cone }
+    public enum Forma: String, CaseIterable, Sendable {
+        case coroa, sol, bloco, cartao, gota, hexagono, moeda, escudo, nuvem, cone
+
+        /// A forma do corpo, como vai no pedido ao GPT.
+        public var pedido: String {
+            switch self {
+            case .coroa: "a soft crown: a wide round base and three puffy rounded points on top"
+            case .sol: "a rising sun: a half dome, flat at the base, with short puffy rounded rays along the top edge"
+            case .bloco: "a puffy cube with very rounded corners"
+            case .cartao: "an upright rounded card, a little taller than wide, thick like a pillow"
+            case .gota: "a water drop leaning to one side, its rounded tip pointing up and back"
+            case .hexagono: "a puffy hexagon with very rounded corners"
+            case .moeda: "a thick round coin seen from the front, like a round cushion with a soft rim"
+            case .escudo: "a rounded shield: wide and flat at the top, narrowing to a soft tip at the bottom"
+            case .nuvem: "a fluffy cloud made of four or five round lobes"
+            case .cone: "a soft cone with a wide base and a rounded tip"
+            }
+        }
+    }
 
     /// Os dez de hoje. Os quatro que tinham o mesmo azul (#82a0ff) ganharam cor própria.
     static let conhecidos: [String: Dot] = [
@@ -143,7 +162,7 @@ extension Dot.Forma {
     }
 
     /// O ponto mais longe em cada uma de 12 direções: convexo e no sentido anti-horário por construção.
-    private static func casca(_ pontos: [CGPoint]) -> [CGPoint] {
+    static func casca(_ pontos: [CGPoint]) -> [CGPoint] {
         var saida: [CGPoint] = []
         for i in 0..<12 {
             let a = Double(i) / 12 * 2 * .pi + 0.02
@@ -151,6 +170,30 @@ extension Dot.Forma {
             if !saida.contains(where: { hypot($0.x - longe.x, $0.y - longe.y) < 0.05 }) { saida.append(longe) }
         }
         return saida
+    }
+}
+
+// MARK: - A pelúcia
+
+/// As medidas de um dot de pelúcia, tiradas do contorno da imagem dele: o corpo na mesma escala dos dots
+/// desenhados (a mesma área visual), com o meio na origem, e a casca que a física usa.
+public struct MoldeDaPelucia: Sendable, Equatable {
+    /// O quadrado inteiro da imagem, em unidades do dot.
+    public let quadro: CGRect
+    /// Só o corpo.
+    public let caixa: CGRect
+    public let casca: [CGPoint]
+
+    /// `alfa`: a opacidade de cada ponto da imagem quadrada, linha por linha, de cima para baixo.
+    public init?(alfa: [UInt8], lado: Int) {
+        guard lado > 0, alfa.count == lado * lado else { return nil }
+        let cheios = alfa.indices.filter { alfa[$0] > 127 }.map { CGPoint(x: Double($0 % lado) + 0.5, y: Double(lado - $0 / lado) - 0.5) }
+        guard cheios.count > 12, let x0 = cheios.map(\.x).min(), let x1 = cheios.map(\.x).max(), let y0 = cheios.map(\.y).min(), let y1 = cheios.map(\.y).max() else { return nil }
+        let (w, h) = (x1 - x0 + 1, y1 - y0 + 1), meio = CGPoint(x: (x0 + x1) / 2, y: (y0 + y1) / 2)
+        let e = min((Double.pi * 0.88 * 0.88 / Double(cheios.count)).squareRoot(), 1.04 / max(w, h) * 2)
+        quadro = CGRect(x: -meio.x * e, y: -meio.y * e, width: Double(lado) * e, height: Double(lado) * e)
+        caixa = CGRect(x: -w / 2 * e, y: -h / 2 * e, width: w * e, height: h * e)
+        casca = Dot.Forma.casca(cheios.map { CGPoint(x: ($0.x - meio.x) * e, y: ($0.y - meio.y) * e) })
     }
 }
 

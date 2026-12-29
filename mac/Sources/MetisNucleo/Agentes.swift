@@ -360,6 +360,22 @@ public struct EfeitosVivos: Sendable, Equatable, Hashable {
 
 // MARK: - O estúdio da sprite
 
+/// Os dois visuais do agente, cada um com a própria imagem, as próprias poses e os próprios rascunhos
+/// (`agents.LOOKS` no núcleo).
+public enum VisualDoAgente: String, Sendable, CaseIterable {
+    case arte, dots
+
+    /// O endereço leva o visual só quando não é o de sempre.
+    func na(_ consulta: [String: String]) -> [String: String] { self == .arte ? consulta : consulta.merging(["look": rawValue]) { $1 } }
+    var naConsulta: String { self == .arte ? "" : "?look=\(rawValue)" }
+}
+
+extension Agente {
+    /// Tem imagem feita pelo GPT neste visual?
+    public func tem(_ v: VisualDoAgente) -> Bool { (v == .dots ? dot : sprite) == true }
+    public func poses(_ v: VisualDoAgente) -> [String] { (v == .dots ? dot_poses : poses) ?? [] }
+}
+
 /// Um desenho pedido ao GPT pelo Codex (`SpriteJob`): a sprite ou a folha das poses.
 public struct TrabalhoDeSprite: Codable, Sendable, Equatable, Identifiable {
     public var id: String
@@ -378,6 +394,8 @@ public struct TrabalhoDeSprite: Codable, Sendable, Equatable, Identifiable {
     public var started_at: Double?
     /// `sprite` ou `poses`.
     public var kind: String?
+    /// O visual do desenho (nil: a arte pintada).
+    public var look: String?
 
     public var rodando: Bool { status == "running" }
     public var pronto: Bool { status == "done" }
@@ -388,7 +406,7 @@ public struct TrabalhoDeSprite: Codable, Sendable, Equatable, Identifiable {
     public func andamento(agora: Date = Date()) -> String {
         guard let inicio = started_at else { return "na fila, esperando o desenho anterior…" }
         let s = max(0, Int(agora.timeIntervalSince1970 - inicio))
-        let faz = dePoses ? "pintando as poses" : base != nil || from_agent == true ? "ajustando" : "desenhando"
+        let faz = dePoses ? (look == "dots" ? "fazendo as poses" : "pintando as poses") : base != nil || from_agent == true ? "ajustando" : "desenhando"
         return "o GPT está \(faz)… \(s / 60):" + String(format: "%02d", s % 60)
     }
 
@@ -408,7 +426,7 @@ public struct TrabalhoDeSprite: Codable, Sendable, Equatable, Identifiable {
 public enum PartidaDaSprite: String, Sendable, CaseIterable {
     case atual, rascunho, zero
     public var rotulo: String { ["Sprite atual", "Rascunho", "Do zero"][PartidaDaSprite.allCases.firstIndex(of: self)!] }
-    public var etiqueta: String { ["ajustando a atual", "ajustando o rascunho", "do zero"][PartidaDaSprite.allCases.firstIndex(of: self)!] }
+    public func etiqueta(_ v: VisualDoAgente) -> String { [v == .dots ? "ajustando o atual" : "ajustando a atual", "ajustando o rascunho", "do zero"][PartidaDaSprite.allCases.firstIndex(of: self)!] }
 }
 
 public struct PedidoDeSprite: Sendable, Equatable {
@@ -436,7 +454,18 @@ public enum EstudioDaSprite {
     public static func rotulo(_ estado: String) -> String { estados.first { $0.id == estado }?.rotulo ?? estado }
 
     /// Sugestões por tema: clicar põe a frase no pedido.
-    public static let ideias: [(tema: String, frases: [String])] = [
+    public static func ideias(_ v: VisualDoAgente) -> [(tema: String, frases: [String])] { v == .dots ? ideiasDeDot : ideiasDeSprite }
+
+    static let ideiasDeDot: [(tema: String, frases: [String])] = [
+        ("Forma", ["uma nuvem fofa", "uma gota", "uma estrela de pontas redondas", "uma flor", "uma bola achatada", "com duas orelhas redondas"]),
+        ("Acessório", ["óculos redondos pretos", "um monóculo com cordão", "fone de ouvido", "gravata-borboleta", "uma coroa pequena", "sem acessório"]),
+        ("Olhos", ["piscando um olho", "olhos bem grandes", "olhos sorrindo", "olhar de sono"]),
+        ("Pelo", ["pelo curto de veludo", "pelo longo e bagunçado", "um topete", "pelo de ovelha, enroladinho"]),
+        ("Cores", ["na cor do agente", "branco", "amarelo-mostarda", "vermelho-coral", "verde-limão", "rosa-choque"]),
+        ("Jeito", ["sério", "tímido", "animado", "sábio", "desconfiado"]),
+    ]
+
+    static let ideiasDeSprite: [(tema: String, frases: [String])] = [
         ("Cabelo", ["cabelo longo e cacheado", "cabelo curto e grisalho", "careca com barba trançada", "coroa de louros no cabelo", "rabo de cavalo alto"]),
         ("Roupa", ["toga branca com faixa na cor do agente", "quíton curto com cinto de couro", "manto com capuz e meandro dourado", "capa longa presa por fíbula"]),
         ("Armadura", ["couraça de bronze", "elmo coríntio com penacho", "braçadeiras e grevas douradas", "sem armadura, só tecido"]),
@@ -483,35 +512,42 @@ extension Nucleo {
         return try JSONDecoder().decode(SugestaoDeAgente.self, from: try await enviar(pedido))
     }
 
-    public func porSprite(_ agente: String, png: Data) async throws {
-        var pedido = pedido("POST", "/agents/\(Nucleo.codificar(agente))/sprite", corpo: png)
+    public func porSprite(_ agente: String, png: Data, visual: VisualDoAgente = .arte) async throws {
+        var pedido = pedido("POST", "/agents/\(Nucleo.codificar(agente))/sprite\(visual.naConsulta)", corpo: png)
         pedido.setValue("image/png", forHTTPHeaderField: "Content-Type")
         _ = try await enviar(pedido)
     }
-    public func tirarSprite(_ agente: String) async throws { try await enviar("DELETE", "/agents/\(Nucleo.codificar(agente))/sprite") }
+    public func tirarSprite(_ agente: String, visual: VisualDoAgente = .arte) async throws { try await enviar("DELETE", "/agents/\(Nucleo.codificar(agente))/sprite\(visual.naConsulta)") }
+    /// O desenho vira a imagem do agente no visual em que foi feito.
     public func usarSprite(_ agente: String, trabalho: String) async throws { try await enviar("POST", "/agents/\(Nucleo.codificar(agente))/sprite/from-job", json: ["job": trabalho]) }
 
-    public func desenhar(_ p: PedidoDeSprite, rascunho: RascunhoDeAgente, agente: String?) async throws -> TrabalhoDeSprite {
-        try await enviar("POST", "/sprites/jobs", json: [
+    public func desenhar(_ p: PedidoDeSprite, rascunho: RascunhoDeAgente, agente: String?, visual: VisualDoAgente = .arte) async throws -> TrabalhoDeSprite {
+        var corpo: [String: Any] = [
             "prompt": p.texto, "name": rascunho.name, "description": rascunho.description, "color": rascunho.color,
             "base": p.base ?? NSNull(), "agent": agente ?? NSNull(), "from_agent": p.partida == .atual, "references": p.referencias,
-        ])
+        ]
+        if visual == .dots {
+            // A forma e a cor que ele já tem na tela: o de pelúcia continua sendo o mesmo.
+            let dot = Dot.de(id: agente ?? NovoWorkspace.pasta(rascunho.name), cor: rascunho.color)
+            corpo.merge(["look": visual.rawValue, "color": dot.cor ?? "near-black #1A1A1E", "shape": dot.forma.pedido]) { $1 }
+        }
+        return try await enviar("POST", "/sprites/jobs", json: corpo)
     }
     public func trabalhoDeSprite(_ id: String) async throws -> TrabalhoDeSprite { try await get("/sprites/jobs/\(Nucleo.codificar(id))") }
     public func cancelarSprite(_ id: String) async throws { try await enviar("DELETE", "/sprites/jobs/\(Nucleo.codificar(id))") }
-    public func rascunhosDeSprite(_ agente: String, nome: String) async throws -> [TrabalhoDeSprite] {
-        try await get("/sprites/jobs?agent=\(Nucleo.codificar(agente))&name=\(Nucleo.codificar(nome))")
+    public func rascunhosDeSprite(_ agente: String, nome: String, visual: VisualDoAgente = .arte) async throws -> [TrabalhoDeSprite] {
+        try await get("/sprites/jobs?agent=\(Nucleo.codificar(agente))&name=\(Nucleo.codificar(nome))&look=\(visual.rawValue)")
     }
 
-    public func pintarPoses(_ agente: String, pedido: String) async throws -> TrabalhoDeSprite { try await enviar("POST", "/agents/\(Nucleo.codificar(agente))/poses/jobs", json: ["request": pedido]) }
+    public func pintarPoses(_ agente: String, pedido: String, visual: VisualDoAgente = .arte) async throws -> TrabalhoDeSprite { try await enviar("POST", "/agents/\(Nucleo.codificar(agente))/poses/jobs", json: ["request": pedido, "look": visual.rawValue]) }
     public func usarPoses(_ agente: String, trabalho: String) async throws { try await enviar("POST", "/agents/\(Nucleo.codificar(agente))/poses", json: ["job": trabalho]) }
-    public func tirarPoses(_ agente: String) async throws { try await enviar("DELETE", "/agents/\(Nucleo.codificar(agente))/poses") }
+    public func tirarPoses(_ agente: String, visual: VisualDoAgente = .arte) async throws { try await enviar("DELETE", "/agents/\(Nucleo.codificar(agente))/poses\(visual.naConsulta)") }
     @discardableResult
     public func gravar(_ e: EfeitosVivos, agente: String) async throws -> Agente {
         try await enviar("PUT", "/agents/\(Nucleo.codificar(agente))/effects", json: ["effects": e.emOrdem.map(\.rawValue), "color": e.cor, "strength": e.forca.rawValue])
     }
 
-    public func modeloDaSprite() -> URL? { endereco("/sprites/modelo") }
+    public func modeloDaSprite(_ v: VisualDoAgente = .arte) -> URL? { endereco("/sprites/modelo", query: v.na([:])) }
     public func imagem(doTrabalho id: String) -> URL? { endereco("/sprites/jobs/\(Nucleo.codificar(id))/image") }
     public func imagem(daPose estado: String, doTrabalho id: String) -> URL? { endereco("/sprites/jobs/\(Nucleo.codificar(id))/pose/\(estado)") }
 }

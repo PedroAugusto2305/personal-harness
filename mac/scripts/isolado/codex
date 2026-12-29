@@ -23,7 +23,9 @@ time.sleep(float(os.environ.get("METIS_BANCADA_DESENHO", "2")))
 if "falha" in pedido:
     resposta.write_text("O gerador recusou o pedido.", encoding="utf-8")
     sys.exit(0)
-sprites = Path(os.environ.get("METIS_BANCADA_SPRITES", "/nao/existe")).expanduser()
+# O estúdio do dot de pelúcia pede com o modelo dele; sem METIS_BANCADA_DOTS, sai uma bola lisa de mentira.
+dots = "plush" in pedido
+sprites = Path(os.environ.get("METIS_BANCADA_DOTS" if dots else "METIS_BANCADA_SPRITES") or "/nao/existe").expanduser()
 anexos = [args[i + 1] for i, a in enumerate(args) if a == "-i"]
 
 
@@ -33,7 +35,7 @@ def figura(caminho: Path, lado: int) -> Image.Image:
 
 if (pasta / "sprite-atual.png").exists() and "poses" in pedido.lower():
     dono = next((p.stem for p in sprites.glob("*.png") if "-pose-" not in p.stem and p.read_bytes() == (pasta / "sprite-atual.png").read_bytes()), "")
-    folha = Image.new("RGBA", (1536, 1024), (255, 0, 255, 255))
+    folha = Image.new("RGBA", (1536, 1024), (0, 255, 0, 255) if dots else (255, 0, 255, 255))
     for i, estado in enumerate(["idle", "working", "waiting", "sleeping", "done", "error"]):
         pose = sprites / f"{dono}-pose-{estado}.png"
         f = figura(pose if pose.exists() else pasta / "sprite-atual.png", 440)
@@ -41,9 +43,16 @@ if (pasta / "sprite-atual.png").exists() and "poses" in pedido.lower():
     imagem = folha
 else:
     outras = sorted(p for p in sprites.glob("*.png") if "-pose-" not in p.stem)
-    escolhida = outras[len(pedido) % len(outras)] if outras else Path(anexos[0])
-    imagem = Image.new("RGBA", (1024, 1024), (255, 0, 255, 255))
-    imagem.alpha_composite(figura(escolhida, 900), (62, 80))
+    imagem = Image.new("RGBA", (1024, 1024), (0, 255, 0, 255) if dots else (255, 0, 255, 255))
+    if dots and not outras:
+        from PIL import ImageDraw
+
+        d = ImageDraw.Draw(imagem)
+        d.ellipse([90, 180, 934, 980], fill=(255, 122, 26, 255))
+        for x in (440, 584):
+            d.ellipse([x - 50, 480, x + 50, 640], fill=(12, 12, 16, 255))
+    else:
+        imagem.alpha_composite(figura(outras[len(pedido) % len(outras)] if outras else Path(anexos[0]), 900), (62, 80))
 saida = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "generated_images" / uuid.uuid4().hex
 saida.mkdir(parents=True, exist_ok=True)
 imagem.convert("RGB").save(saida / "ig_0.png")

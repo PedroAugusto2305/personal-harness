@@ -5,9 +5,11 @@ import SwiftUI
 
 /// A Casa como um monte: os dots caem e se empilham de verdade, e quem precisa de você fica em cima. Dá para
 /// pegar um e largar em outro lugar. O SpriteKit só faz a conta da física; quem desenha é o mesmo `DesenhoDoDot`.
+/// O de pelúcia cai com a casca tirada da imagem e se endireita sozinho, porque o rosto dele não gira à parte.
 struct MonteDeDots: NSViewRepresentable {
     @Environment(\.tema) private var tema
     @Environment(\.accessibilityReduceMotion) private var semMovimento
+    let nucleo: Nucleo?
     let mesas: [MesaDoAgente]
     let escolhido: String?
     let escolher: (String?) -> Void
@@ -16,6 +18,7 @@ struct MonteDeDots: NSViewRepresentable {
     func makeNSView(context: Context) -> VistaDoMonte { VistaDoMonte() }
     func updateNSView(_ v: VistaDoMonte, context: Context) {
         v.escolher = escolher; v.abrir = abrir
+        v.nucleo = nucleo
         v.mostrar(mesas, escolhido: escolhido, tema: tema, vivo: !semMovimento)
     }
 }
@@ -25,9 +28,11 @@ final class VistaDoMonte: NSView, @preconcurrency SKSceneDelegate {
     @MainActor private final class Peca {
         let no = SKNode(), desenho = DesenhoDoDot(), nome = EtiquetaDoDot()
         var mesa: MesaDoAgente
+        var endereco: EnderecoDaPelucia?, pelucia: Pelucia?
         init(_ m: MesaDoAgente) { mesa = m }
     }
 
+    var nucleo: Nucleo?
     var escolher: (String?) -> Void = { _ in }, abrir: (MesaDoAgente) -> Void = { _ in }
     private let motor = SKView(), cena = SKScene(size: CGSize(width: 10, height: 10)), palco = NSView(), chao = CALayer()
     private var pecas: [Peca] = [], tema = Tema.dracula, vivo = true, escolhido: String?, montado = CGSize.zero
@@ -65,8 +70,31 @@ final class VistaDoMonte: NSView, @preconcurrency SKSceneDelegate {
                 if pediu { empurrar(p) }
             } }
         }
+        for p in pecas { vestir(p) }
         needsLayout = true
         pintar()
+    }
+
+    /// Busca a imagem do estado; quando ela dá a primeira forma ao corpo, a física passa a usar a casca dela.
+    private func vestir(_ p: Peca) {
+        let novo = EnderecoDaPelucia(p.mesa.agente, p.mesa.estado, nucleo)
+        guard novo != p.endereco else { return }
+        p.endereco = novo
+        let trocar = { [weak self, weak p] (nova: Pelucia?) in
+            guard let self, let p, p.endereco == novo else { return }
+            let molde = p.pelucia?.molde
+            p.pelucia = nova
+            p.desenho.raiz.isHidden = false
+            if molde != nova?.molde, p.no.physicsBody != nil { self.encorpar(p); self.acordar() }
+        }
+        guard let novo else { return trocar(nil) }
+        if let ja = EstanteDeSprites.casa.peluciaPronta(novo, lado: 640) { return trocar(ja) }
+        p.desenho.raiz.isHidden = p.pelucia == nil
+        Task { [weak self] in
+            let nova = await EstanteDeSprites.casa.pelucia(novo, lado: 640)
+            trocar(nova)
+            self?.pintar()
+        }
     }
 
     override func layout() {
@@ -118,10 +146,7 @@ final class VistaDoMonte: NSView, @preconcurrency SKSceneDelegate {
             for coluna in 0..<(base - fileira) where i < fila.count {
                 let p = fila[i], s = Dot.semente(p.mesa.id), n = CGFloat(base - fileira)
                 i += 1
-                let corpo = SKPhysicsBody(polygonFrom: poligono(Dot.de(p.mesa.agente).forma))
-                corpo.friction = 0.9; corpo.restitution = 0.12; corpo.linearDamping = 0.15; corpo.angularDamping = 1.4; corpo.mass = 1
-                corpo.categoryBitMask = 1; corpo.collisionBitMask = 1 | 2 | piso.physicsBody!.categoryBitMask
-                p.no.physicsBody = corpo
+                encorpar(p)
                 p.no.position = CGPoint(x: bounds.midX + (CGFloat(coluna) - (n - 1) / 2) * r * 2.02, y: Self.altura + r * (1.05 + CGFloat(fileira) * 1.95) + (vivo ? CGFloat(fileira) * r * 0.7 + r * 0.4 : 0))
                 p.no.zRotation = (CGFloat(s % 100) / 100 - 0.5) * 0.7
                 cena.addChild(p.no)
@@ -130,9 +155,17 @@ final class VistaDoMonte: NSView, @preconcurrency SKSceneDelegate {
         acordar()
     }
 
-    private func poligono(_ f: Dot.Forma) -> CGPath {
+    private func encorpar(_ p: Peca) {
+        let corpo = SKPhysicsBody(polygonFrom: poligono(p.pelucia?.molde.casca ?? Dot.de(p.mesa.agente).forma.contorno.casca))
+        corpo.friction = 0.9; corpo.restitution = 0.12; corpo.linearDamping = 0.15; corpo.angularDamping = 1.4; corpo.mass = 1
+        // 1: os dots; 2: os batentes; o resto é o piso.
+        corpo.categoryBitMask = 1; corpo.collisionBitMask = .max
+        p.no.physicsBody = corpo
+    }
+
+    private func poligono(_ casca: [CGPoint]) -> CGPath {
         let c = CGMutablePath()
-        c.addLines(between: f.contorno.casca.map { CGPoint(x: $0.x * r * 1.012, y: $0.y * r * 1.012) })
+        c.addLines(between: casca.map { CGPoint(x: $0.x * r * 1.012, y: $0.y * r * 1.012) })
         c.closeSubpath()
         return c
     }
@@ -144,7 +177,7 @@ final class VistaDoMonte: NSView, @preconcurrency SKSceneDelegate {
         for p in pecas {
             let dot = Dot.de(p.mesa.agente)
             p.desenho.semente = Dot.semente(p.mesa.id)
-            p.desenho.mostrar(dot, estado: p.mesa.estado, r: r, cores: Dots.cores(dot, tema, apagado: p.mesa.estado == "sleeping"), vivo: vivo, pula: false)
+            p.desenho.mostrar(dot, estado: p.mesa.estado, r: r, cores: Dots.cores(dot, tema, apagado: p.mesa.estado == "sleeping"), vivo: vivo, pula: false, pelucia: p.pelucia)
             let pede = p.mesa.estado == "waiting" || p.mesa.estado == "error"
             p.nome.mostrar(p.mesa.agente.name, cor: tema.nsCor(pede ? corDaPose(p.mesa.estado) : "bar"), letra: pede ? tema.nsCor("onacc") : tema.nsCor("tx"),
                            visivel: pede || p === sobre || p.mesa.id == escolhido || pega?.peca === p, escala: window?.backingScaleFactor ?? 2)
@@ -177,6 +210,10 @@ final class VistaDoMonte: NSView, @preconcurrency SKSceneDelegate {
     }
 
     func update(_ currentTime: TimeInterval, for scene: SKScene) {
+        for p in pecas where p.pelucia != nil {
+            let a = atan2(sin(p.no.zRotation), cos(p.no.zRotation))
+            p.no.physicsBody?.applyTorque(-a * 0.7 * (r / 60) * (r / 60))
+        }
         guard let g = pega, let corpo = g.peca.no.physicsBody else { return }
         // Puxado pelo mouse, e não colado nele: empurra os outros no caminho.
         corpo.velocity = CGVector(dx: (g.alvo.x - g.peca.no.position.x) * 14, dy: (g.alvo.y - g.peca.no.position.y) * 14)

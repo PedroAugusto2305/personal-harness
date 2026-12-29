@@ -103,9 +103,9 @@ public struct Nucleo: Sendable {
         try await enviar("PUT", "/ajustes", json: ["tema": nome])
     }
 
-    public func sprite(agente: Agente) -> URL? {
-        guard agente.sprite == true else { return nil }
-        return endereco("/agents/\(agente.id)/sprite", query: ["v": String(Int(agente.updated_at ?? 0))])
+    public func sprite(agente: Agente, visual: VisualDoAgente = .arte) -> URL? {
+        guard agente.tem(visual) else { return nil }
+        return endereco("/agents/\(agente.id)/sprite", query: visual.na(["v": String(Int(agente.updated_at ?? 0))]))
     }
 
     /// A4: a janela se apresenta (pid e executável): é por ela que o ajudante da versão nova espera.

@@ -57,6 +57,12 @@ Uma worktree fixada aparece duas vezes na coluna (no alto e no projeto). As duas
 
 O padrão desde a 2.1.0. `MetisNucleo/Dot.swift` tem a geometria (forma, rosto, olhos por estado, casca da física) e quem é quem; agente novo tira a forma do id e usa a cor dele. `Dots/` desenha: `DotParado` nos ícones, `DotVivo` no palco e o monte, onde o SpriteKit só faz a conta da física e dorme quando ninguém mexe. Quem escolhe entre dots e arte pintada é `VisualDosAgentes` (preferência `agentes.visual`; `METIS_DOTS=0|1` vale só para aquela abertura). As telas não sabem qual dos dois está ligado: pedem um `Busto` ou uma `SpriteDoAgente`.
 
+### O dot de pelúcia (estúdio dos dots)
+
+Com os dots ligados, a aba **Dot** do editor é o mesmo estúdio da arte pintada (`EstudioView`), com `EstudioEstado(.dots)`: palco, rascunhos, conversa com o GPT e poses dos estados. Cada agente tem um `EstudioEstado` por visual (`EditorEstado.estudios`), e o núcleo guarda os dois lados separados (`look=dots`, em `agentes/dots/`): fazer ou tirar um dot não mexe na arte pintada. O pedido leva a forma (`Dot.Forma.pedido`) e a cor do dot desenhado.
+
+Quem tem pelúcia aparece com ela em todo lugar; quem não tem continua desenhado. `MoldeDaPelucia` tira do contorno da imagem **parada** o tamanho (a mesma área visual dos desenhados), os pés e a casca da física, e todas as poses usam esse molde: trocar de estado não muda o tamanho. `DesenhoDoDot` põe a imagem no lugar do corpo e dos olhos e mantém o movimento (respira, pula, balança), menos piscar e seguir o mouse. No monte, a de pelúcia se endireita sozinha, porque o rosto dela não gira à parte do corpo. `METIS_BANCADA_DOTS=<pasta>` põe pelúcias na bancada.
+
 ### A Casa dos agentes e o estúdio da sprite (etapa 9a)
 
 `Agentes/` tem o Templo de Métis (dia e noite, câmera, arrastar de posto), a lista, a ficha e o editor, com uma aba para o papel e outra para a sprite. A regra mora em `MetisNucleo/Agentes.swift` (postos, câmera, rascunho, rotas) e `LeituraDaSprite.swift` (contorno e partes acesas da pintura, raios, busto greco-romano).

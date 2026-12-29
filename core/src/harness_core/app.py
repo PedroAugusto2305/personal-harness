@@ -259,6 +259,10 @@ class AgentBody(BaseModel):
     tipo: str | None = Field(default=None, pattern="^(estudo|trabalho)$")
 
 
+#: Os visuais do agente (agents.LOOKS); sem ele no pedido, a arte pintada de sempre.
+Look = Literal["arte", "dots"]
+
+
 class SpriteRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=2000)
     name: str = ""
@@ -271,6 +275,9 @@ class SpriteRequest(BaseModel):
     from_agent: bool = False
     #: Imagens de referência anexadas (base64, com ou sem o prefixo data:), até 3, 8 MB cada.
     references: list[str] = Field(default_factory=list, max_length=MAX_REFERENCES)
+    #: O visual do desenho (a arte pintada ou o dot de pelúcia) e, no dot, a forma do corpo.
+    look: Look = "arte"
+    shape: str = Field(default="", max_length=200)
 
 
 class SpriteChoice(BaseModel):
@@ -281,6 +288,7 @@ class PosesRequest(BaseModel):
     """v1.12.0: o que o Pedro quiser a mais nas poses ("dormindo sentado no escudo")."""
 
     request: str = Field(default="", max_length=600)
+    look: Look = "arte"
 
 
 class EffectsBody(BaseModel):
@@ -5233,26 +5241,26 @@ def create_app(
         agents_changed()
 
     @app.post("/agents/{agent_id}/sprite", dependencies=[Depends(require_token)], status_code=204)
-    async def set_sprite(agent_id: str, request: Request) -> None:
+    async def set_sprite(agent_id: str, request: Request, look: Look = "arte") -> None:
         try:
-            agents.set_sprite(agent_id, await request.body())
+            agents.set_sprite(agent_id, await request.body(), look=look)
         except AgentError as exc:
             raise fail(exc) from exc
         agents_changed()
 
     @app.delete("/agents/{agent_id}/sprite", dependencies=[Depends(require_token)], status_code=204)
-    def clear_sprite(agent_id: str) -> None:
+    def clear_sprite(agent_id: str, look: Look = "arte") -> None:
         try:
-            agents.clear_sprite(agent_id)
+            agents.clear_sprite(agent_id, look)
         except AgentError as exc:
             raise fail(exc, 404) from exc
         agents_changed()
 
     @app.get("/agents/{agent_id}/sprite", dependencies=[Depends(require_token_or_query)])
-    def get_sprite(agent_id: str, anim: bool = False) -> FileResponse:
-        """A sprite parada; com `anim=1`, a tira do movimento parado (v0.9.9)."""
+    def get_sprite(agent_id: str, anim: bool = False, look: Look = "arte") -> FileResponse:
+        """A sprite parada; com `anim=1`, a tira do movimento parado (v0.9.9); com `look=dots`, o dot."""
         try:
-            path = agents.sprite_path(agent_id, anim)
+            path = agents.sprite_path(agent_id, anim, look)
         except AgentError as exc:
             raise fail(exc, 404) from exc
         if path is None:
@@ -5269,11 +5277,11 @@ def create_app(
         current = None
         if body.from_agent and not body.base:
             try:
-                path = agents.sprite_path(body.agent or "")
+                path = agents.sprite_path(body.agent or "", look=body.look)
             except AgentError as exc:
                 raise fail(exc, 404) from exc
             if path is None:
-                raise HTTPException(status_code=400, detail="o agente ainda não tem sprite para ajustar")
+                raise HTTPException(status_code=400, detail=f"o agente ainda não tem {'dot do GPT' if body.look == 'dots' else 'sprite'} para ajustar")
             current = path.read_bytes()
         references = []
         for raw in body.references:
@@ -5290,7 +5298,7 @@ def create_app(
         try:
             job = studio.start(
                 body.prompt, body.name, body.description, body.color, body.base, sprite_changed,
-                agent=body.agent, current=current, references=references,
+                agent=body.agent, current=current, references=references, look=body.look, shape=body.shape,
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="rascunho anterior não encontrado") from exc
@@ -5299,9 +5307,9 @@ def create_app(
         return job.to_dict()
 
     @app.get("/sprites/jobs", dependencies=[Depends(require_token)])
-    def sprite_history(agent: str | None = None, name: str = "") -> list[dict]:
+    def sprite_history(agent: str | None = None, name: str = "", look: Look = "arte") -> list[dict]:
         """v1.12.0: os rascunhos de um agente (pelo id ou, nos de antes, pelo nome), do mais novo ao mais velho."""
-        return [job.to_dict() for job in studio.history(agent, name)][:60]
+        return [job.to_dict() for job in studio.history(agent, name, look)][:60]
 
     @app.delete("/sprites/jobs/{job_id}", dependencies=[Depends(require_token)], status_code=204)
     def cancel_sprite(job_id: str) -> None:
@@ -5318,9 +5326,10 @@ def create_app(
         return job.to_dict()
 
     @app.get("/sprites/modelo", dependencies=[Depends(require_token_or_query)])
-    def sprite_model() -> FileResponse:
-        """v0.9.9: o modelo que toda sprite segue (o do Pedro, ou o que ele pôs em agentes/sprites/modelo.png)."""
-        return FileResponse(model_image(settings.home), media_type="image/png")
+    def sprite_model(look: Look = "arte") -> FileResponse:
+        """v0.9.9: o modelo que toda sprite segue (o do Pedro, ou o que ele pôs em agentes/sprites/modelo.png;
+        o dos dots, em agentes/dots/modelo.png)."""
+        return FileResponse(model_image(settings.home, look), media_type="image/png")
 
     @app.get("/sprites/jobs/{job_id}/image", dependencies=[Depends(require_token_or_query)])
     def sprite_job_image(job_id: str, anim: bool = False) -> FileResponse:
@@ -5339,7 +5348,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="sprite ainda não pronta")
         strip = studio.image(body.job, anim=True)
         try:
-            agents.set_sprite(agent_id, path.read_bytes(), strip.read_bytes() if strip else None)
+            agents.set_sprite(agent_id, path.read_bytes(), strip.read_bytes() if strip else None, look=studio.jobs[body.job].look)
         except AgentError as exc:
             raise fail(exc, 404) from exc
         agents_changed()
@@ -5351,12 +5360,12 @@ def create_app(
         """O GPT pinta as poses dos estados a partir da sprite atual do agente (um desenho)."""
         try:
             agent = agents.get(agent_id)
-            path = agents.sprite_path(agent_id)
+            path = agents.sprite_path(agent_id, look=body.look)
         except AgentError as exc:
             raise fail(exc, 404) from exc
         if path is None:
-            raise HTTPException(status_code=400, detail="o agente ainda não tem sprite: as poses saem dela")
-        job = studio.start_poses(agent.id, agent.name, agent.description, agent.color, path.read_bytes(), sprite_changed, body.request)
+            raise HTTPException(status_code=400, detail=f"o agente ainda não tem {'dot do GPT: as poses saem dele' if body.look == 'dots' else 'sprite: as poses saem dela'}")
+        job = studio.start_poses(agent.id, agent.name, agent.description, agent.color, path.read_bytes(), sprite_changed, body.request, body.look)
         return job.to_dict()
 
     @app.get("/sprites/jobs/{job_id}/pose/{state}", dependencies=[Depends(require_token_or_query)])
@@ -5375,30 +5384,31 @@ def create_app(
         files = {state: studio.pose_image(body.job, state) for state in POSES}
         if any(path is None for path in files.values()):
             raise HTTPException(status_code=404, detail="poses ainda não prontas")
+        look = studio.jobs[body.job].look
         try:
-            current = agents.sprite_path(agent_id)
+            current = agents.sprite_path(agent_id, look=look)
         except AgentError as exc:
             raise fail(exc, 404) from exc
         if current is None or current.read_bytes() != studio.poses_source(body.job):
-            raise HTTPException(status_code=409, detail="a sprite do agente mudou depois dessas poses: pinte de novo")
+            raise HTTPException(status_code=409, detail="a imagem do agente mudou depois dessas poses: pinte de novo")
         try:
-            agents.set_poses(agent_id, {state: path.read_bytes() for state, path in files.items()})
+            agents.set_poses(agent_id, {state: path.read_bytes() for state, path in files.items()}, look)
         except AgentError as exc:
             raise fail(exc) from exc
         agents_changed()
 
     @app.delete("/agents/{agent_id}/poses", dependencies=[Depends(require_token)], status_code=204)
-    def clear_poses(agent_id: str) -> None:
+    def clear_poses(agent_id: str, look: Look = "arte") -> None:
         try:
-            agents.clear_poses(agent_id)
+            agents.clear_poses(agent_id, look)
         except AgentError as exc:
             raise fail(exc, 404) from exc
         agents_changed()
 
     @app.get("/agents/{agent_id}/pose/{state}", dependencies=[Depends(require_token_or_query)])
-    def get_pose(agent_id: str, state: str) -> FileResponse:
+    def get_pose(agent_id: str, state: str, look: Look = "arte") -> FileResponse:
         try:
-            path = agents.pose_path(agent_id, state)
+            path = agents.pose_path(agent_id, state, look)
         except AgentError as exc:
             raise fail(exc, 404) from exc
         if path is None:

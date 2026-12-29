@@ -2,7 +2,7 @@ import MetisNucleo
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// O estúdio da sprite: à esquerda o palco com os efeitos, as poses e os rascunhos; à direita a conversa
+/// O estúdio da sprite ou do dot de pelúcia, conforme o visual: à esquerda o palco com os efeitos, as poses e os rascunhos; à direita a conversa
 /// com o GPT, que desenha pelo Codex, com o seu plano.
 struct EstudioView: View {
     let estado: EstadoApp
@@ -19,7 +19,7 @@ struct EstudioView: View {
                     if !estudio.rascunhos.isEmpty { GaleriaDeRascunhos(estado: estado, editor: editor, estudio: estudio) }
                     if estudio.temSprite {
                         PosesDosEstados(estudio: estudio)
-                        EfeitosNoEstudio(estudio: estudio, corDoAgente: editor.rascunho.color)
+                        if estudio.visual == .arte { EfeitosNoEstudio(estudio: estudio, corDoAgente: editor.rascunho.color) }
                     }
                 }
                 .padding(24)
@@ -56,27 +56,28 @@ private struct Palco: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 0) {
                 if comparar {
-                    figura(atual, "idle", "Atual")
+                    figura(atual, atual, "idle", "Atual")
                     Rectangle().fill(.white.opacity(0.15)).frame(width: 1)
                 }
                 if let mostrado {
-                    figura(estado.nucleo?.imagem(doTrabalho: mostrado.id), "idle", comparar ? "Rascunho" : nil)
+                    let imagem = estado.nucleo?.imagem(doTrabalho: mostrado.id)
+                    figura(imagem, imagem, "idle", comparar ? "Rascunho" : nil)
                 } else {
-                    figura(estudio.pose.flatMap(estudio.imagem(daPose:)) ?? atual, estudio.pose ?? "idle", nil)
+                    figura(estudio.pose.flatMap(estudio.imagem(daPose:)) ?? atual, atual, estudio.pose ?? "idle", nil)
                 }
             }
             .frame(height: 380)
             .background { fundo }
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(alignment: .topLeading) {
-                Text(legenda).font(.metis(11.5, .medium)).foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 4).background(.black.opacity(0.5), in: Capsule()).padding(12)
+                Text(estudio.visual == .dots ? legendaDoDot : legenda).font(.metis(11.5, .medium)).foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 4).background(.black.opacity(0.5), in: Capsule()).padding(12)
             }
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 2) {
-                    if mostrado != nil, estudio.temSprite { botao("square.split.2x1", "Comparar com a atual", estudio.comparando) { estudio.comparando.toggle() } }
+                    if mostrado != nil, estudio.temSprite { botao("square.split.2x1", estudio.fala("Comparar com a atual", "Comparar com o atual"), estudio.comparando) { estudio.comparando.toggle() } }
                     botao("circle.lefthalf.filled", "Fundo liso", estudio.fundo == .escuro) { estudio.fundo = .escuro }
-                    botao("sun.max", "No Templo, de dia", estudio.fundo == .dia) { estudio.fundo = .dia }
-                    botao("moon", "No Templo, de noite", estudio.fundo == .noite) { estudio.fundo = .noite }
+                    botao("sun.max", estudio.fala("No Templo, de dia", "Fundo claro"), estudio.fundo == .dia) { estudio.fundo = .dia }
+                    if estudio.visual == .arte { botao("moon", "No Templo, de noite", estudio.fundo == .noite) { estudio.fundo = .noite } }
                 }
                 .padding(3).background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 10)).padding(12)
             }
@@ -84,14 +85,14 @@ private struct Palco: View {
                 if let t = mostrado {
                     let usada = estudio.emUso == t.id
                     Text(t.note?.nadaSeVazio ?? t.prompt).font(.metis(12.5)).foregroundStyle(tema.cor("mut")).lineLimit(2).help(t.prompt).frame(maxWidth: .infinity, alignment: .leading)
-                    Button(usada ? "Em uso" : "Usar esta") { estudio.usar(t) }.buttonStyle(BotaoMetis(papel: usada ? .normal : .primario)).disabled(usada)
+                    Button(usada ? "Em uso" : estudio.fala("Usar esta", "Usar este")) { estudio.usar(t) }.buttonStyle(BotaoMetis(papel: usada ? .normal : .primario)).disabled(usada)
                     Button("Ajustar") { estudio.ajustar(t.id) }.buttonStyle(BotaoMetis(papel: .normal)).help("O próximo pedido parte deste desenho")
-                    BotaoDeSimbolo(simbolo: "xmark", ajuda: "Voltar o palco para a sprite atual", tamanho: 26) { estudio.noPalco = nil }
+                    BotaoDeSimbolo(simbolo: "xmark", ajuda: estudio.fala("Voltar o palco para a sprite atual", "Voltar o palco para o dot atual"), tamanho: 26) { estudio.noPalco = nil }
                 } else {
                     Text(aviso).font(.metis(12.5)).foregroundStyle(tema.cor("fnt")).frame(maxWidth: .infinity, alignment: .leading)
                     if editor.id != nil {
                         Button("Enviar uma imagem…") { estudio.enviarImagem() }.buttonStyle(BotaoMetis(papel: .normal))
-                        if estudio.temSprite { BotaoConfirmado(rotulo: "Tirar a sprite", confirmar: "Voltar ao busto?") { estudio.usarPadrao() } }
+                        if estudio.temSprite { BotaoConfirmado(rotulo: estudio.fala("Tirar a sprite", "Tirar o dot"), confirmar: estudio.fala("Voltar ao busto?", "Voltar ao desenhado?")) { estudio.usarPadrao() } }
                     }
                 }
             }
@@ -100,10 +101,14 @@ private struct Palco: View {
 
     private var atual: URL? {
         if editor.id == nil, let t = estudio.emUso { return estado.nucleo?.imagem(doTrabalho: t) }
-        return estudio.agente.flatMap { estado.nucleo?.sprite(agente: $0) }
+        return estudio.agente.flatMap { estado.nucleo?.sprite(agente: $0, visual: estudio.visual) }
     }
 
     private var aviso: String {
+        if estudio.visual == .dots {
+            if editor.id == nil { return estudio.emUso == nil ? "Sem o de pelúcia, fica o dot desenhado." : "Dot escolhido: entra quando você criar o agente." }
+            return estudio.temSprite ? "" : "Ainda é o desenhado: \(estudio.desenhado.porque)."
+        }
         if editor.id == nil { return estudio.emUso == nil ? "Sem sprite escolhida, fica o busto na cor do agente." : "Sprite escolhida: entra quando você criar o agente." }
         return estudio.temSprite ? "" : "Este agente ainda usa o busto desenhado."
     }
@@ -114,10 +119,20 @@ private struct Palco: View {
         return estudio.temSprite ? "Sprite atual" : editor.id == nil ? "Agente novo" : "Busto desenhado"
     }
 
-    private func figura(_ url: URL?, _ pose: String, _ nome: String?) -> some View {
+    private var legendaDoDot: String {
+        if let p = estudio.pose, estudio.mostrado == nil { return EstudioDaSprite.rotulo(p) + (estudio.proposta != nil && p != "idle" ? " · nova" : "") }
+        if let t = estudio.mostrado { return estudio.emUso == t.id ? "Rascunho em uso" : "Rascunho" }
+        return estudio.temSprite ? "Dot atual" : editor.id == nil ? "Agente novo" : "Dot desenhado"
+    }
+
+    /// `parada`: a imagem de que a pose saiu, que dá o tamanho do dot em todos os estados.
+    private func figura(_ url: URL?, _ parada: URL?, _ pose: String, _ nome: String?) -> some View {
         ZStack(alignment: .bottom) {
-            Ellipse().fill(.black.opacity(0.35)).frame(width: 170, height: 20).blur(radius: 8).padding(.bottom, 14)
-            if let url {
+            Ellipse().fill(.black.opacity(estudio.visual == .dots && estudio.fundo != .escuro ? 0.16 : 0.35)).frame(width: 170, height: 20).blur(radius: 8).padding(.bottom, 14)
+            if estudio.visual == .dots {
+                DotVivo(dot: estudio.desenhado, estado: pose, semente: estudio.agente?.id ?? editor.rascunho.name, corpo: 0.86, pelucia: url.flatMap { u in parada.map { EnderecoDaPelucia(pose: u, parada: $0) } })
+                    .frame(width: 316, height: 316).padding(.bottom, 22)
+            } else if let url {
                 SpriteViva(url: url, estado: pose, efeitos: editor.id == nil ? EfeitosVivos() : estudio.efeitos, cor: editor.rascunho.color, semente: url.path).frame(width: 316, height: 316).padding(.bottom, 24)
             } else {
                 BustoDesenhado(agente: Agente(id: estudio.agente?.id ?? "novo", name: editor.rascunho.name, color: editor.rascunho.color), lado: 192).padding(.bottom, 24)
@@ -129,7 +144,11 @@ private struct Palco: View {
 
     @ViewBuilder
     private var fundo: some View {
-        if estudio.fundo != .escuro, let cena = CenaDoTemplo.imagem(dia: estudio.fundo == .dia) {
+        if estudio.visual == .dots {
+            let claro = estudio.fundo != .escuro
+            RadialGradient(colors: [Tema.ns(estudio.cor).swiftUI.opacity(claro ? 0.22 : 0.4), Tema.ns(estudio.cor).swiftUI.opacity(0.06), .clear], center: UnitPoint(x: 0.5, y: 0.7), startRadius: 10, endRadius: 360)
+                .background(claro ? Color(red: 0.96, green: 0.96, blue: 0.97) : Color(red: 0.09, green: 0.09, blue: 0.13))
+        } else if estudio.fundo != .escuro, let cena = CenaDoTemplo.imagem(dia: estudio.fundo == .dia) {
             Image(decorative: cena, scale: 1).resizable().scaledToFill().scaleEffect(1.9, anchor: UnitPoint(x: 0.5, y: 0.98))
         } else {
             let cor = tema.corDe(hex: editor.rascunho.color)
@@ -179,11 +198,11 @@ private struct GaleriaDeRascunhos: View {
             Titulo(texto: "Rascunhos guardados")
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    if estudio.temSprite, let a = estudio.agente { Miniatura(url: estado.nucleo?.sprite(agente: a), rotulo: "atual", ligada: estudio.noPalco == nil && estudio.pose == nil) { estudio.noPalco = nil; estudio.pose = nil } }
+                    if estudio.temSprite, let a = estudio.agente { Miniatura(url: estado.nucleo?.sprite(agente: a, visual: estudio.visual), rotulo: "atual", ligada: estudio.noPalco == nil && estudio.pose == nil) { estudio.noPalco = nil; estudio.pose = nil } }
                     ForEach(estudio.rascunhos) { t in
                         Miniatura(url: estado.nucleo?.imagem(doTrabalho: t.id), rotulo: estudio.emUso == t.id ? "em uso" : Date(timeIntervalSince1970: t.created_at).formatted(.dateTime.day().month(.twoDigits).locale(Locale(identifier: "pt_BR"))),
                                   ligada: estudio.noPalco == t.id) { estudio.noPalco = t.id }
-                            .help("\(t.prompt)\nClique para ver no palco · dois cliques usam esta")
+                            .help("\(t.prompt)\nClique para ver no palco · dois cliques usam \(estudio.fala("esta", "este"))")
                             .simultaneousGesture(TapGesture(count: 2).onEnded { estudio.usar(t) })
                     }
                 }
@@ -229,12 +248,12 @@ private struct PosesDosEstados: View {
                 }
             } else {
                 HStack(spacing: 8) {
-                    LinhaDeTexto(dica: "Algo a mais? Ex.: dormindo sentado no escudo", texto: $estudio.desejoDasPoses) { estudio.pintarPoses() }
-                    Button(estudio.temPoses ? "Pintar de novo" : "Pintar as poses") { estudio.pintarPoses() }.buttonStyle(BotaoMetis(papel: estudio.temPoses ? .normal : .primario))
+                    LinhaDeTexto(dica: estudio.fala("Algo a mais? Ex.: dormindo sentado no escudo", "Algo a mais? Ex.: dormindo com touca"), texto: $estudio.desejoDasPoses) { estudio.pintarPoses() }
+                    Button(estudio.temPoses ? estudio.fala("Pintar de novo", "Fazer de novo") : estudio.fala("Pintar as poses", "Fazer as poses")) { estudio.pintarPoses() }.buttonStyle(BotaoMetis(papel: estudio.temPoses ? .normal : .primario))
                     if estudio.temPoses { BotaoConfirmado(rotulo: "Tirar", confirmar: "Tirar as poses?") { estudio.tirarPoses() } }
                 }
                 if let f = estudio.folha, f.status == "error" { Text(f.problema).font(.metis(12)).foregroundStyle(tema.cor("err")) }
-                Text("Gasta 1 desenho do seu plano: o GPT pinta as cinco poses numa folha só, a partir da sprite atual. Trocar a sprite tira as poses.").font(.metis(12)).foregroundStyle(tema.cor("fnt")).fixedSize(horizontal: false, vertical: true)
+                Text("Gasta 1 desenho do seu plano: o GPT \(estudio.fala("pinta as cinco poses numa folha só, a partir da sprite atual. Trocar a sprite tira as poses.", "faz as cinco poses numa folha só, a partir do dot atual. Trocar o dot tira as poses."))").font(.metis(12)).foregroundStyle(tema.cor("fnt")).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -323,11 +342,15 @@ private struct ConversaDoEstudio: View {
 
     private var boasVindas: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let modelo = estado.nucleo?.modeloDaSprite() { ImagemDaSprite(url: modelo, lado: 120).frame(maxWidth: .infinity) }
-            Text(estudio.temSprite ? "O próximo pedido ajusta a sprite atual" : "Descreva o personagem").font(.metis(14, .semibold)).foregroundStyle(tema.cor("tx"))
-            Text(estudio.temSprite ? "Diga só o que mudar. Para outro personagem, escolha “Do zero” embaixo." : "Cabelo, roupa, armadura, cores e o objeto que ele segura. Dá para anexar imagens de referência.")
+            if let modelo = estado.nucleo?.modeloDaSprite(estudio.visual) { ImagemDaSprite(url: modelo, lado: 120).frame(maxWidth: .infinity) }
+            Text(estudio.temSprite ? estudio.fala("O próximo pedido ajusta a sprite atual", "O próximo pedido ajusta o dot atual") : estudio.fala("Descreva o personagem", "Faça o dot de pelúcia dele")).font(.metis(14, .semibold)).foregroundStyle(tema.cor("tx"))
+            Text(estudio.temSprite ? "Diga só o que mudar. Para \(estudio.fala("outro personagem", "outro dot")), escolha “Do zero” embaixo."
+                 : estudio.fala("Cabelo, roupa, armadura, cores e o objeto que ele segura. Dá para anexar imagens de referência.", "Descreva a forma, a cor e o acessório, ou parta do que ele já tem. Dá para anexar imagens de referência."))
                 .font(.metis(13)).foregroundStyle(tema.cor("mut")).lineSpacing(2)
-            Text("Toda sprite sai neste modelo: corpo inteiro, greco-romana, arte pintada. O GPT desenha pelo Codex, com o seu plano.").font(.metis(12)).foregroundStyle(tema.cor("fnt")).lineSpacing(2)
+            if estudio.visual == .dots, !estudio.temSprite {
+                Button("Fazer com a forma e a cor dele") { estudio.pelucia() }.buttonStyle(BotaoMetis(papel: .primario)).disabled(editor.rascunho.name.vazio).help("Gasta \(custo)")
+            }
+            Text(estudio.fala("Toda sprite sai neste modelo: corpo inteiro, greco-romana, arte pintada.", "Todo dot sai nesta textura: pelúcia em 3D, olhos pretos brilhantes, sem boca nem mãos.") + " O GPT desenha pelo Codex, com o seu plano.").font(.metis(12)).foregroundStyle(tema.cor("fnt")).lineSpacing(2)
         }
     }
 
@@ -367,11 +390,11 @@ private struct ConversaDoEstudio: View {
                     ImagemDaSprite(url: url, lado: 104).padding(5).background(tema.cor("bg"), in: RoundedRectangle(cornerRadius: 12))
                         .overlay { RoundedRectangle(cornerRadius: 12).stroke(estudio.noPalco == t.id ? tema.cor("acc") : .clear, lineWidth: 2) }
                 }
-                .buttonStyle(.plain).help("Ver no palco").accessibilityLabel("Ver a sprite no palco")
+                .buttonStyle(.plain).help("Ver no palco").accessibilityLabel(estudio.fala("Ver a sprite no palco", "Ver o dot no palco"))
             }
             VStack(alignment: .leading, spacing: 8) {
                 if let nota = t.note?.nadaSeVazio { Text(nota).font(.metis(12.5)).foregroundStyle(tema.cor("mut")).fixedSize(horizontal: false, vertical: true) }
-                Button(usada ? "Em uso" : "Usar esta") { estudio.usar(t) }.buttonStyle(BotaoMetis(papel: usada ? .normal : .primario)).disabled(usada)
+                Button(usada ? "Em uso" : estudio.fala("Usar esta", "Usar este")) { estudio.usar(t) }.buttonStyle(BotaoMetis(papel: usada ? .normal : .primario)).disabled(usada)
                 HStack(spacing: 12) {
                     BotaoDeTexto(texto: "Ajustar") { estudio.ajustar(t.id); escrevendo = true }
                     BotaoDeTexto(texto: "Outra versão") { estudio.outraVersao(m) }
@@ -381,16 +404,17 @@ private struct ConversaDoEstudio: View {
     }
 
     private var compositor: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let ideias = EstudioDaSprite.ideias(estudio.visual)
+        return VStack(alignment: .leading, spacing: 10) {
             FlowDeAnexos(espaco: 5) {
-                ForEach(EstudioDaSprite.ideias, id: \.tema) { i in
+                ForEach(ideias, id: \.tema) { i in
                     Button { estudio.tema = estudio.tema == i.tema ? nil : i.tema } label: { Chip(texto: i.tema, ligado: estudio.tema == i.tema) }.buttonStyle(.plain)
                 }
             }
-            if let frases = EstudioDaSprite.ideias.first(where: { $0.tema == estudio.tema })?.frases {
+            if let frases = ideias.first(where: { $0.tema == estudio.tema })?.frases {
                 FlowDeAnexos(espaco: 5) {
                     ForEach(frases, id: \.self) { f in
-                        PilulaDeEscolha(rotulo: f, ligada: false) { estudio.texto = EstudioDaSprite.juntar(f, a: estudio.texto, cor: editor.rascunho.color); escrevendo = true } marca: { Image(systemName: "plus").font(.system(size: 9, weight: .semibold)).foregroundStyle(tema.cor("fnt")) }
+                        PilulaDeEscolha(rotulo: f, ligada: false) { estudio.texto = EstudioDaSprite.juntar(f, a: estudio.texto, cor: estudio.cor); escrevendo = true } marca: { Image(systemName: "plus").font(.system(size: 9, weight: .semibold)).foregroundStyle(tema.cor("fnt")) }
                     }
                 }
             }
@@ -435,9 +459,9 @@ private struct ConversaDoEstudio: View {
     private var custo: String { estudio.versoes == 1 ? "1 desenho do seu plano" : "\(estudio.versoes) desenhos do seu plano" }
     private var dica: String {
         switch estudio.pedido.partida {
-        case .atual: "O que mudar na sprite atual?"
+        case .atual: estudio.fala("O que mudar na sprite atual?", "O que mudar no dot atual?")
         case .rascunho: "O que mudar no rascunho?"
-        case .zero: "Cabelo, roupa, cores e o objeto que segura"
+        case .zero: estudio.fala("Cabelo, roupa, cores e o objeto que segura", "Forma, cor, acessório e jeito")
         }
     }
 }

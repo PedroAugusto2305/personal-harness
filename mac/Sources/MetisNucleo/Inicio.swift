@@ -513,9 +513,9 @@ extension Nucleo {
     public func grafoDoBrain() async throws -> GrafoDoBrain { try await get("/brain/graph") }
 
     /// A pose pintada do estado (v1.12.0) ou, sem ela, a sprite parada.
-    public func sprite(agente: Agente, estado: String) -> URL? {
-        guard agente.sprite == true else { return nil }
-        guard agente.poses?.contains(estado) == true else { return sprite(agente: agente) }
-        return endereco("/agents/\(Nucleo.codificar(agente.id))/pose/\(estado)", query: ["v": String(Int(agente.updated_at ?? 0))])
+    public func sprite(agente: Agente, estado: String, visual: VisualDoAgente = .arte) -> URL? {
+        guard agente.tem(visual) else { return nil }
+        guard agente.poses(visual).contains(estado) else { return sprite(agente: agente, visual: visual) }
+        return endereco("/agents/\(Nucleo.codificar(agente.id))/pose/\(estado)", query: visual.na(["v": String(Int(agente.updated_at ?? 0))]))
     }
 }

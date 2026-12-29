@@ -4,7 +4,7 @@ import MetisNucleo
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Um agente em edição (ou novo): o rascunho dos campos e o estúdio da sprite dele.
+/// Um agente em edição (ou novo): o rascunho dos campos e o estúdio da imagem dele em cada visual.
 @MainActor @Observable
 final class EditorEstado {
     enum Aba { case papel, sprite }
@@ -20,7 +20,9 @@ final class EditorEstado {
     private(set) var salvando = false
     var ideiaDeSprite = ""
     var resultado: Resultado?
-    let estudio: EstudioEstado
+    let estudios: [VisualDoAgente: EstudioEstado]
+    /// O do visual ligado neste Mac.
+    var estudio: EstudioEstado { estudios[Dots.ligados ? .dots : .arte]! }
 
     init(_ agente: Agente?, app: EstadoApp) {
         self.app = app
@@ -28,9 +30,8 @@ final class EditorEstado {
         let r = agente.map(RascunhoDeAgente.init) ?? RascunhoDeAgente()
         rascunho = r
         salvo = r
-        estudio = EstudioEstado(app: app)
-        estudio.editor = self
-        estudio.abrir(agente)
+        estudios = Dictionary(uniqueKeysWithValues: VisualDoAgente.allCases.map { ($0, EstudioEstado($0, app: app)) })
+        for e in estudios.values { e.editor = self; e.abrir(agente) }
     }
 
     var agente: Agente? { id.flatMap { id in app.agentes.first { $0.id == id } } }
@@ -42,7 +43,7 @@ final class EditorEstado {
         let r = RascunhoDeAgente(novo)
         if !mudou { rascunho = r }
         salvo = r
-        estudio.sincronizar(novo)
+        for e in estudios.values { e.sincronizar(novo) }
     }
 
     func rascunhar() {
@@ -55,7 +56,8 @@ final class EditorEstado {
                 let s = try await nucleo.rascunhar(descricao)
                 rascunho.aplicar(s)
                 ideiaDeSprite = s.sprite
-                if estudio.texto.isEmpty { estudio.texto = s.sprite }
+                // A ideia fala de roupa e armadura: só serve à arte pintada.
+                if let arte = estudios[.arte], arte.texto.isEmpty { arte.texto = s.sprite }
                 resultado = Resultado(feito: "Rascunho pronto: revise os campos, teste e crie.")
             } catch { resultado = Resultado(erro: error.localizedDescription) }
         }
@@ -73,12 +75,12 @@ final class EditorEstado {
                 salvo = RascunhoDeAgente(a)
                 rascunho = salvo
                 if criando {
-                    // A sprite escolhida antes de criar entra agora.
-                    if let t = estudio.emUso { try await nucleo.usarSprite(a.id, trabalho: t) }
+                    // A imagem escolhida antes de criar entra agora, em cada visual.
+                    for e in estudios.values { if let t = e.emUso { try await nucleo.usarSprite(a.id, trabalho: t) } }
                     id = a.id
                     app.casa.escolhido = a.id
                     if let lista = try? await nucleo.agentes() { app.agentes = lista }
-                    estudio.abrir(agente ?? a, novo: true)
+                    for e in estudios.values { e.abrir(agente ?? a, novo: true) }
                 }
                 resultado = Resultado(feito: criando ? "Agente criado." : "Salvo.")
             } catch { resultado = Resultado(erro: error.localizedDescription) }
@@ -99,7 +101,7 @@ final class EditorEstado {
     }
 }
 
-/// O estúdio da sprite: o palco, os rascunhos guardados, a conversa com o GPT, as poses e os efeitos vivos.
+/// O estúdio da imagem do agente num dos visuais (a sprite ou o dot de pelúcia): o palco, os rascunhos guardados, a conversa com o GPT, as poses e os efeitos vivos.
 @MainActor @Observable
 final class EstudioEstado {
     struct Mensagem: Identifiable {
@@ -115,6 +117,7 @@ final class EstudioEstado {
 
     enum Fundo: String, CaseIterable { case escuro, dia, noite }
 
+    let visual: VisualDoAgente
     @ObservationIgnored unowned let app: EstadoApp
     @ObservationIgnored weak var editor: EditorEstado?
     private(set) var agente: Agente?
@@ -127,7 +130,13 @@ final class EstudioEstado {
     /// O desenho que virou a sprite (no agente novo, entra ao criar).
     private(set) var emUso: String?
     var comparando = false
-    var fundo: Fundo { didSet { Preferencias.casa.set(fundo.rawValue, forKey: "estudio.fundo") } }
+    /// O fundo que a pessoa escolheu; sem escolha, o do dot acompanha o tema (que pode chegar do núcleo depois do editor).
+    private var fundoEscolhido: Fundo?
+    var fundo: Fundo {
+        get { fundoEscolhido ?? (visual == .dots && app.tema.claro ? .dia : .escuro) }
+        set { fundoEscolhido = newValue; Preferencias.casa.set(newValue.rawValue, forKey: chaveDoFundo) }
+    }
+    private var chaveDoFundo: String { visual == .dots ? "estudio.fundo.dots" : "estudio.fundo" }
 
     // O pedido
     var texto = ""
@@ -150,12 +159,20 @@ final class EstudioEstado {
     @ObservationIgnored private var gravar: Task<Void, Never>?
     @ObservationIgnored private var girar: Task<Void, Never>?
 
-    init(app: EstadoApp) {
+    init(_ visual: VisualDoAgente, app: EstadoApp) {
+        self.visual = visual
         self.app = app
-        fundo = Preferencias.casa.string(forKey: "estudio.fundo").flatMap(Fundo.init(rawValue:)) ?? .escuro
+        fundoEscolhido = Preferencias.casa.string(forKey: chaveDoFundo).flatMap(Fundo.init(rawValue:))
     }
 
-    var temSprite: Bool { agente?.sprite == true }
+    /// O texto de cada visual: a sprite é "ela" e o dot é "ele".
+    func fala(_ sprite: String, _ dot: String) -> String { visual == .dots ? dot : sprite }
+    /// O dot desenhado dele, que aparece enquanto não há o de pelúcia (o agente novo ainda não tem id: vale o nome).
+    var desenhado: Dot { Dot.de(id: agente?.id ?? NovoWorkspace.pasta(editor?.rascunho.name ?? ""), cor: editor?.rascunho.color ?? agente?.color) }
+    var cor: String { visual == .dots ? desenhado.cor ?? "#1A1A1E" : editor?.rascunho.color ?? "#82a0ff" }
+
+    /// Há imagem do GPT neste visual?
+    var temSprite: Bool { agente?.tem(visual) == true }
     var rascunhos: [TrabalhoDeSprite] { EstudioDaSprite.rascunhos(daConversa: mensagens.flatMap(\.trabalhos).compactMap { trabalhos[$0] }, guardados: guardados) }
     var desenhando: Int { mensagens.flatMap(\.trabalhos).count { trabalhos[$0]?.rodando == true } }
     var mostrado: TrabalhoDeSprite? { noPalco.flatMap { id in trabalhos[id] ?? guardados.first { $0.id == id } } }
@@ -166,7 +183,7 @@ final class EstudioEstado {
         if novo { noPalco = nil }
         partida = temSprite ? .atual : .zero
         guard let a, let nucleo = app.nucleo else { return }
-        Task { if let lidos = try? await nucleo.rascunhosDeSprite(a.id, nome: a.name) { guardados = lidos } }
+        Task { if let lidos = try? await nucleo.rascunhosDeSprite(a.id, nome: a.name, visual: visual) { guardados = lidos } }
     }
 
     func sincronizar(_ a: Agente) {
@@ -174,7 +191,7 @@ final class EstudioEstado {
         agente = a
         // A gravação dos efeitos volta pela lista: só troca o que está na tela se ninguém mexeu nisso.
         if gravar == nil { efeitos = EfeitosVivos(a) }
-        if antes?.sprite != true, a.sprite == true, partida == .zero { partida = .atual }
+        if antes?.tem(visual) != true, a.tem(visual), partida == .zero { partida = .atual }
     }
 
     // MARK: Pedir
@@ -184,7 +201,7 @@ final class EstudioEstado {
     func mandar() {
         let p = pedido
         guard !p.texto.isEmpty else { return }
-        mensagens.append(Mensagem(minha: p.texto, etiqueta: p.partida.etiqueta, referencias: p.referencias))
+        mensagens.append(Mensagem(minha: p.texto, etiqueta: p.partida.etiqueta(visual), referencias: p.referencias))
         (texto, tema, problema) = ("", nil, nil)
         referencias = []
         var resposta = Mensagem()
@@ -201,7 +218,7 @@ final class EstudioEstado {
         Task {
             for _ in 0..<vezes {
                 do {
-                    let t = try await nucleo.desenhar(p, rascunho: r, agente: agente?.id)
+                    let t = try await nucleo.desenhar(p, rascunho: r, agente: agente?.id, visual: visual)
                     if trabalhos[t.id] == nil { trabalhos[t.id] = t }
                     if let i = mensagens.firstIndex(where: { $0.id == mensagem }) { mensagens[i].trabalhos.append(t.id) }
                     acompanhar(t.id)
@@ -259,6 +276,8 @@ final class EstudioEstado {
         app.pedir { [self] nucleo in
             try await nucleo.usarSprite(a.id, trabalho: t.id)
             emUso = t.id
+            // Os efeitos vivos são da arte pintada.
+            guard visual == .arte else { return }
             let achados = EfeitosVivos.doPedido("\(t.prompt) \(t.note ?? "")")
             guard efeitos.quais.isEmpty, !achados.isEmpty else { return }
             mudar { $0.quais = achados }
@@ -285,16 +304,23 @@ final class EstudioEstado {
         feito(painel.urls.compactMap { try? Data(contentsOf: $0) })
     }
 
-    /// Uma imagem do Mac vira a sprite do agente.
+    /// O dot de pelúcia com a forma e a cor que ele já tem desenhado, sem precisar escrever nada.
+    func pelucia() {
+        texto = "O dot dele em pelúcia, com a forma e a cor que ele já tem e um acessório que lembre o papel."
+        partida = .zero
+        mandar()
+    }
+
+    /// Uma imagem do Mac vira a do agente.
     func enviarImagem() {
         guard let a = agente else { return }
         escolherArquivos(varios: false) { [self] dados in
             guard let png = dados.first.flatMap({ Self.reduzir($0, lado: 640, png: true) }) else { problema = "Não deu para ler a imagem."; return }
-            app.pedir { try await $0.porSprite(a.id, png: png) }
+            app.pedir { try await $0.porSprite(a.id, png: png, visual: self.visual) }
         }
     }
 
-    func usarPadrao() { if let a = agente { emUso = nil; app.pedir { try await $0.tirarSprite(a.id) } } }
+    func usarPadrao() { if let a = agente { emUso = nil; app.pedir { [visual] in try await $0.tirarSprite(a.id, visual: visual) } } }
 
     private static func reduzir(_ dados: Data, lado: Int, png: Bool) -> Data? {
         let opcoes = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: lado, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
@@ -309,20 +335,20 @@ final class EstudioEstado {
 
     /// A folha pronta que espera você conferir.
     var proposta: TrabalhoDeSprite? { folha?.pronto == true ? folha : nil }
-    var temPoses: Bool { !(agente?.poses ?? []).isEmpty }
+    var temPoses: Bool { agente?.poses(visual).isEmpty == false }
 
     func imagem(daPose estado: String) -> URL? {
         guard let nucleo = app.nucleo, let a = agente, temSprite else { return nil }
-        if estado == "idle" { return nucleo.sprite(agente: a) }
+        if estado == "idle" { return nucleo.sprite(agente: a, visual: visual) }
         if let p = proposta { return nucleo.imagem(daPose: estado, doTrabalho: p.id) }
-        return a.poses?.contains(estado) == true ? nucleo.sprite(agente: a, estado: estado) : nil
+        return a.poses(visual).contains(estado) ? nucleo.sprite(agente: a, estado: estado, visual: visual) : nil
     }
 
     func pintarPoses() {
         guard let a = agente else { return }
         let desejo = desejoDasPoses.trimmingCharacters(in: .whitespacesAndNewlines)
         app.pedir { [self] nucleo in
-            let t = try await nucleo.pintarPoses(a.id, pedido: desejo)
+            let t = try await nucleo.pintarPoses(a.id, pedido: desejo, visual: visual)
             folha = t
             desejoDasPoses = ""
             acompanhar(t.id)
@@ -338,7 +364,7 @@ final class EstudioEstado {
     }
 
     func descartarPoses() { (folha, pose, tocando) = (nil, nil, false) }
-    func tirarPoses() { if let a = agente { (pose, tocando) = (nil, false); app.pedir { try await $0.tirarPoses(a.id) } } }
+    func tirarPoses() { if let a = agente { (pose, tocando) = (nil, false); app.pedir { [visual] in try await $0.tirarPoses(a.id, visual: visual) } } }
 
     /// Um estado de cada vez no palco, em volta.
     private func tocar() {

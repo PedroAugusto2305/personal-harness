@@ -15,6 +15,8 @@
 
 Ficam em ~/.harness/agentes/. Tudo é editável e a sprite é um PNG em
 ~/.harness/agentes/sprites/<id>.png. Apagar manda o arquivo para .lixeira.
+O dot de pelúcia (o outro visual) fica à parte, em ~/.harness/agentes/dots/, com os mesmos nomes:
+trocar de visual não mexe na arte pintada, nem o contrário.
 
 v1.6.0: só os agentes da MÊTIS. O que veio do Maestri pela importação da v0.3 (`origem:
 maestri:<id>`) e não foi migrado não aparece na lista nem abre (maestri.py); o migrado guarda
@@ -124,6 +126,9 @@ class Agent:
     effects: list[str] = field(default_factory=list)
     effect_color: str = ""
     effect_strength: str = "normal"
+    #: O dot de pelúcia feito pelo GPT (sem ele, a tela desenha o dot) e os estados com pose própria.
+    dot: bool = False
+    dot_poses: list[str] = field(default_factory=list)
     updated_at: float = 0.0
     #: v0.9.8: argumentos extras da CLI (sintaxe de shell), variáveis (uma por linha,
     #: CHAVE=valor) e, quando cli é "outra", a linha de comando da CLI.
@@ -140,6 +145,10 @@ class Agent:
 #: v1.12.0: os estados que podem ter pose pintada própria (o GPT pinta as cinco numa folha só, a
 #: partir da sprite parada). Parado ("idle") é a própria sprite.
 POSES = ("working", "waiting", "sleeping", "done", "error")
+
+#: Os dois visuais do agente: a arte pintada ("arte") e o dot de pelúcia ("dots"). Cada um tem a
+#: própria imagem, as próprias poses e os próprios rascunhos.
+LOOKS = ("arte", "dots")
 
 
 def _strip_frames(path: Path) -> int:
@@ -200,6 +209,19 @@ class AgentStore:
     def __init__(self, home: Path) -> None:
         self.dir = home / "agentes"
         self.sprites = self.dir / "sprites"
+        self.dots = self.dir / "dots"
+
+    def _folder(self, look: str) -> Path:
+        if look not in LOOKS:
+            raise AgentError(f"visual desconhecido: {look} (use {' ou '.join(LOOKS)})")
+        return self.dots if look == "dots" else self.sprites
+
+    @staticmethod
+    def _poses_in(folder: Path, agent_id: str) -> list[Path]:
+        """As poses de um agente num dos visuais; sem a imagem parada, nenhuma vale."""
+        if not (folder / f"{agent_id}.png").is_file():
+            return []
+        return [path for path in (folder / f"{agent_id}-pose-{state}.png" for state in POSES) if path.is_file()]
 
     def _file(self, agent_id: str) -> Path:
         if not agent_id or agent_id != slugify(agent_id):
@@ -212,8 +234,9 @@ class AgentStore:
         sprite = self.sprites / f"{agent_id}.png"
         idle = self.sprites / f"{agent_id}-parado.png"
         frames = _strip_frames(idle) if sprite.is_file() else 0
-        poses = [self.sprites / f"{agent_id}-pose-{state}.png" for state in POSES] if sprite.is_file() else []
-        poses = [path for path in poses if path.is_file()]
+        poses = self._poses_in(self.sprites, agent_id)
+        dot = self.dots / f"{agent_id}.png"
+        dot_poses = self._poses_in(self.dots, agent_id)
         cli = meta.get("cli", "claude")
         cli = cli if cli in CLIS else "claude"
         tipo = meta.get("tipo", "")
@@ -241,12 +264,15 @@ class AgentStore:
             sprite=sprite.is_file(),
             sprite_frames=frames,
             poses=[pose.stem.rsplit("-pose-", 1)[1] for pose in poses],
+            dot=dot.is_file(),
+            dot_poses=[pose.stem.rsplit("-pose-", 1)[1] for pose in dot_poses],
             # A sprite conta: trocar só a imagem também muda a versão (a URL da imagem usa isso).
             updated_at=max(
                 path.stat().st_mtime,
                 sprite.stat().st_mtime if sprite.is_file() else 0,
                 idle.stat().st_mtime if frames else 0,
-                *(pose.stat().st_mtime for pose in poses),
+                dot.stat().st_mtime if dot.is_file() else 0,
+                *(pose.stat().st_mtime for pose in (*poses, *dot_poses)),
             ),
         )
 
@@ -365,17 +391,21 @@ class AgentStore:
         trash.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
         shutil.move(str(path), trash / f"{agent_id}-{stamp}.md")
-        for suffix in ("", "-parado", *(f"-pose-{state}" for state in POSES)):
-            sprite = self.sprites / f"{agent_id}{suffix}.png"
-            if sprite.exists():
-                shutil.move(str(sprite), trash / f"{agent_id}-{stamp}{suffix}.png")
+        for look in LOOKS:
+            for suffix in ("", "-parado", *(f"-pose-{state}" for state in POSES)):
+                sprite = self._folder(look) / f"{agent_id}{suffix}.png"
+                if sprite.exists():
+                    mark = "-dot" if look == "dots" else ""
+                    shutil.move(str(sprite), trash / f"{agent_id}-{stamp}{mark}{suffix}.png")
 
     # --- sprite ------------------------------------------------------------
 
-    def set_sprite(self, agent_id: str, png: bytes, idle: bytes | None = None) -> None:
+    def set_sprite(self, agent_id: str, png: bytes, idle: bytes | None = None, look: str = "arte") -> None:
         """A sprite parada e, se vier, a tira do movimento parado (quadros quadrados lado a lado).
-        Sem tira (um PNG enviado à mão), a animação antiga sai: as duas sempre são do mesmo desenho."""
+        Sem tira (um PNG enviado à mão), a animação antiga sai: as duas sempre são do mesmo desenho.
+        `look`: de qual visual é a imagem; o outro fica como está."""
         self.get(agent_id)
+        folder = self._folder(look)
         for data in (png, idle):
             if data is None:
                 continue
@@ -383,37 +413,37 @@ class AgentStore:
                 raise AgentError("a sprite precisa ser um PNG")
             if len(data) > MAX_SPRITE_BYTES:
                 raise AgentError("sprite grande demais (máximo 2 MB)")
-        self.sprites.mkdir(parents=True, exist_ok=True)
-        still = self.sprites / f"{agent_id}.png"
+        folder.mkdir(parents=True, exist_ok=True)
+        still = folder / f"{agent_id}.png"
         # v1.12.0: as poses foram pintadas a partir da sprite; outra sprite, outras poses. A mesma
         # imagem de novo (o `metis sprites` avisando a janela) mantém as poses.
         if not (still.is_file() and still.read_bytes() == png):
-            self.clear_poses(agent_id)
+            self.clear_poses(agent_id, look)
         still.write_bytes(png)
-        strip = self.sprites / f"{agent_id}-parado.png"
+        strip = folder / f"{agent_id}-parado.png"
         if idle is not None:
             strip.write_bytes(idle)
         else:
             strip.unlink(missing_ok=True)
 
-    def clear_sprite(self, agent_id: str) -> None:
-        agent_id = self.get(agent_id).id
-        (self.sprites / f"{agent_id}.png").unlink(missing_ok=True)
-        (self.sprites / f"{agent_id}-parado.png").unlink(missing_ok=True)
-        self.clear_poses(agent_id)
+    def clear_sprite(self, agent_id: str, look: str = "arte") -> None:
+        agent_id, folder = self.get(agent_id).id, self._folder(look)
+        (folder / f"{agent_id}.png").unlink(missing_ok=True)
+        (folder / f"{agent_id}-parado.png").unlink(missing_ok=True)
+        self.clear_poses(agent_id, look)
 
-    def sprite_path(self, agent_id: str, anim: bool = False) -> Path | None:
-        path = self.sprites / f"{self.get(agent_id).id}{'-parado' if anim else ''}.png"
+    def sprite_path(self, agent_id: str, anim: bool = False, look: str = "arte") -> Path | None:
+        path = self._folder(look) / f"{self.get(agent_id).id}{'-parado' if anim else ''}.png"
         return path if path.is_file() else None
 
     # --- poses dos estados (v1.12.0) -----------------------------------------
 
-    def set_poses(self, agent_id: str, poses: dict[str, bytes]) -> None:
+    def set_poses(self, agent_id: str, poses: dict[str, bytes], look: str = "arte") -> None:
         """As poses pintadas de cada estado (as que não vierem saem). Só para agente com sprite:
         as poses são pintadas a partir dela."""
-        agent_id = self.get(agent_id).id
-        if not (self.sprites / f"{agent_id}.png").is_file():
-            raise AgentError("o agente não tem sprite: as poses saem dela")
+        agent_id, folder = self.get(agent_id).id, self._folder(look)
+        if not (folder / f"{agent_id}.png").is_file():
+            raise AgentError("o agente não tem imagem neste visual: as poses saem dela")
         for state, data in poses.items():
             if state not in POSES:
                 raise AgentError(f"estado sem pose: {state}")
@@ -422,21 +452,21 @@ class AgentStore:
             if len(data) > MAX_SPRITE_BYTES:
                 raise AgentError("pose grande demais (máximo 2 MB)")
         for state in POSES:
-            path = self.sprites / f"{agent_id}-pose-{state}.png"
+            path = folder / f"{agent_id}-pose-{state}.png"
             if state in poses:
                 path.write_bytes(poses[state])
             else:
                 path.unlink(missing_ok=True)
 
-    def clear_poses(self, agent_id: str) -> None:
-        agent_id = self.get(agent_id).id
+    def clear_poses(self, agent_id: str, look: str = "arte") -> None:
+        agent_id, folder = self.get(agent_id).id, self._folder(look)
         for state in POSES:
-            (self.sprites / f"{agent_id}-pose-{state}.png").unlink(missing_ok=True)
+            (folder / f"{agent_id}-pose-{state}.png").unlink(missing_ok=True)
 
-    def pose_path(self, agent_id: str, state: str) -> Path | None:
+    def pose_path(self, agent_id: str, state: str, look: str = "arte") -> Path | None:
         if state not in POSES:
             raise AgentError(f"estado sem pose: {state}")
-        path = self.sprites / f"{self.get(agent_id).id}-pose-{state}.png"
+        path = self._folder(look) / f"{self.get(agent_id).id}-pose-{state}.png"
         return path if path.is_file() else None
 
 

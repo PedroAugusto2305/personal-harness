@@ -5,6 +5,7 @@
 `eventos <arquivo>` escreve a coluna Auto de mentira (uma tarefa rodando, uma na fila, um aviso e um lote).
 
 METIS_BANCADA_SPRITES=<pasta> usa as sprites `<id do agente>.png` dela; sem isso, a sprite modelo.
+METIS_BANCADA_DOTS=<pasta> põe os dots de pelúcia dela (os mesmos nomes); sem isso, ficam os desenhados.
 """
 
 import json
@@ -134,6 +135,11 @@ def nucleo() -> None:
             corpo |= {"pain": "O que ficava para depois e nunca saía.", "model": "opus" if nome == "Dédalo" else "", "tipo": "estudo" if papel == "Estudo" else "trabalho",
                       "prompt": f"# {nome}\n\nVocê é {nome}, da equipe do Pedro. {papel}, sempre com um resultado que dá para conferir.\n\n## Como trabalha\n\n1. Lê o pedido e o projeto.\n2. Faz o menor passo que resolve.\n3. Confere e conta o que fez.\n"}
         a = pedir("POST", "/agents", corpo)
+        pelucias = Path(os.environ["METIS_BANCADA_DOTS"]).expanduser() if os.environ.get("METIS_BANCADA_DOTS") else None
+        if pelucias and (pelucias / f"{a['id']}.png").exists():
+            pedir("POST", f"/agents/{a['id']}/sprite?look=dots", (pelucias / f"{a['id']}.png").read_bytes(), "image/png")
+            for pose in pelucias.glob(f"{a['id']}-pose-*.png"):
+                shutil.copy(pose, Path(os.environ["POSES"]).parent / "dots" / pose.name)
         if muitos and nome == "Ronda":
             continue  # sem sprite: o busto desenhado
         sprite = pasta / f"{a['id']}.png" if pasta else modelo

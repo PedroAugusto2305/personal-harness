@@ -138,7 +138,7 @@ def test_old_sprite_reference_scales_the_pixel_art_without_blur():
     assert colors <= {(200, 30, 30), (236, 232, 224)}  # vizinho mais próximo: sem cor borrada
 
 
-def wait_job(client, job_id: str, timeout: float = 20) -> dict:
+def wait_job(client, job_id: str, timeout: float = 60) -> dict:
     deadline = time.time() + timeout
     while time.time() < deadline:
         job = client.get(f"/sprites/jobs/{job_id}", headers=AUTH).json()

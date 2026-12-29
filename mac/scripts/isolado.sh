@@ -6,6 +6,7 @@
 #   mac/scripts/isolado.sh                                   # abre o app para mexer; fecha tudo ao sair
 #   mac/scripts/isolado.sh --foto /tmp/a.png --espera 6      # o que vier depois vai para o app
 #   METIS_BANCADA_SPRITES=~/.harness/agentes mac/scripts/isolado.sh --tela inicio   # com as suas sprites
+#   METIS_BANCADA_DOTS=<pasta> mac/scripts/isolado.sh --tela agentes                # com dots de pelúcia (<id>.png e <id>-pose-<estado>.png)
 #   METIS_BANCADA_KANBAN=1 mac/scripts/isolado.sh --tela kanban                     # com a coluna Auto cheia (de mentira)
 #   METIS_BANCADA_GIT=mudancas|conflito mac/scripts/isolado.sh --painel mudancas    # o git da worktree com o que mostrar
 #   METIS_BANCADA_AJUSTES=1 mac/scripts/isolado.sh --tela ajustes:contas            # com contas, 30 dias de uso, comandos e skills
@@ -59,7 +60,7 @@ AMBIENTE=(env -u HARNESS_SESSION_ID -u HARNESS_CORE_URL "HOME=$CASA" "HARNESS_HO
   "HARNESS_CLAUDE_JSON=$CASA/.claude.json" "BRAIN_VAULT=$TMP/Brain" METIS_TESTE_RAPIDO=1 "PATH=$TMP/bin:$PATH"
   # O cofre dos conectores é um arquivo daqui, nunca o Keychain do Mac.
   "PYTHONPATH=$AQUI/scripts/isolado" PYTHON_KEYRING_BACKEND=cofre_de_arquivo.Cofre "METIS_BANCADA_COFRE=$TMP/cofre.json")
-export METIS_BANCADA_SPRITES="${METIS_BANCADA_SPRITES:-}" POSES="$CASA/.harness/agentes/sprites"
+export METIS_BANCADA_SPRITES="${METIS_BANCADA_SPRITES:-}" METIS_BANCADA_DOTS="${METIS_BANCADA_DOTS:-}" POSES="$CASA/.harness/agentes/sprites"
 "${AMBIENTE[@]}" "$CORE" > "$TMP/nucleo.log" 2>&1 &
 NUCLEO=$!
 fim() {
