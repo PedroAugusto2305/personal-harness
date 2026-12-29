@@ -93,15 +93,65 @@ public struct PaginaDaConversa: Codable, Sendable {
     public var itens: [ItemDaConversa]
 }
 
-/// Onde a conversa se divide na tela: o que veio antes é montado só quando rola para lá; o fim, inteiro.
-/// Uma lista toda preguiçosa estima as alturas, e presa ao fim ela pula para um lugar sem nada desenhado.
+/// Quantas mensagens do começo ainda não estão montadas na tela. A conversa abre só com o fim e completa para
+/// cima aos pedaços, sempre com a altura de verdade: uma lista preguiçosa estima as alturas, e quando erra joga
+/// a tela para outro lugar.
 public enum CorteDaConversa {
-    static let inteiros = 24, passo = 12
+    static let abertura = 24, pedaco = 24, montadas = 96, maximo = 200
 
-    /// Lendo mais acima (`noFim` falso), o corte fica no mesmo bloco, para nada pular debaixo dos olhos.
-    public static func novo(_ ids: [String], noFim: Bool, ancora: String?) -> Int {
-        if !noFim, let ancora, let i = ids.firstIndex(of: ancora) { return i }
-        return max(0, (ids.count - inteiros) / passo * passo)
+    /// `ancora`: onde está agora o bloco que era o primeiro montado (nil: a conversa está abrindo).
+    public static func novo(_ total: Int, noFim: Bool, ancora: Int?) -> Int {
+        guard let ancora else { return max(0, total - abertura) }
+        // Uma sessão de horas: acompanhando o fim, as do alto saem da tela.
+        return noFim && total - ancora > maximo ? total - montadas : ancora
+    }
+
+    /// O próximo pedaço para cima, com a rolagem parada.
+    public static func completar(_ corte: Int, total: Int, pertoDoTopo: Bool) -> Int {
+        total - corte < montadas || pertoDoTopo ? max(0, corte - pedaco) : corte
+    }
+}
+
+/// A rolagem da conversa num instante: o topo do que se vê, a altura de tudo e a da parte à vista.
+public struct MedidaDaRolagem: Sendable, Equatable {
+    public var topo: Double, altura: Double, janela: Double
+    public init(topo: Double, altura: Double, janela: Double) { self.topo = topo; self.altura = altura; self.janela = janela }
+    public var ateOFim: Double { altura - topo - janela }
+}
+
+/// Quando a conversa acompanha o fim. Só a sua mão a solta, subindo: uma mensagem que chega com a rolagem no
+/// embalo também afasta o fim, e o SwiftUI às vezes joga a tela para cima ao trocar de lista. Tomar isso por
+/// "subiu" deixava a tela parada enquanto a conversa crescia.
+public enum FimDaConversa {
+    public enum Passo: Sendable { case nada, prende, solta, desce }
+    /// Até aqui ainda é o fim, e quanto é preciso subir para soltar.
+    static let folga = 48.0, subida = 24.0
+
+    /// `mao`: a rolagem é sua (trackpad, roda, barra ou tecla). `subiu` soma o que você já subiu desde o fim.
+    public static func decidir(antes: MedidaDaRolagem, agora: MedidaDaRolagem, noFim: Bool, mao: Bool, subiu: inout Double) -> Passo {
+        guard noFim else {
+            // Sem a sua mão é a busca indo a um achado: chegar perto do fim não é acompanhar.
+            guard mao, agora.ateOFim < folga else { return .nada }
+            subiu = 0
+            return .prende
+        }
+        guard mao else {
+            subiu = 0
+            return agora.ateOFim > 1 ? .desce : .nada
+        }
+        // Durante a rolagem quem manda é você; se a conversa cresceu nesse meio, `aoParar` leva ao fim.
+        guard antes.altura == agora.altura, antes.janela == agora.janela else {
+            // Cresceu com a tela esticada além do fim: a volta do elástico não é subida.
+            if antes.ateOFim < 0 { subiu = antes.ateOFim }
+            return .nada
+        }
+        if agora.ateOFim <= 0 { subiu = 0 } else { subiu = max(min(subiu, 0), subiu + antes.topo - agora.topo) }
+        return agora.ateOFim >= folga && subiu >= subida ? .solta : .nada
+    }
+
+    /// A rolagem parou: ainda acompanhando e longe do fim, foi a conversa que cresceu.
+    public static func aoParar(_ agora: MedidaDaRolagem, noFim: Bool) -> Passo {
+        noFim ? agora.ateOFim >= folga ? .desce : .nada : agora.ateOFim < folga ? .prende : .nada
     }
 }
 
@@ -138,7 +188,13 @@ public struct JanelaDaConversa: Sendable, Equatable {
             motivo = nil
             return
         }
-        if p.itens.contains(where: { $0.n - inicio > itens.count }) {
+        // As novas chegam em ordem, várias de uma vez: buraco é só a que não encosta na anterior.
+        var fim = inicio + itens.count
+        let falta = p.itens.contains { item in
+            if item.n == fim { fim += 1 }
+            return item.n > fim
+        }
+        if falta {
             fonte = ""
             seq = 0
             return
@@ -180,6 +236,21 @@ public enum BlocoDaConversa: Identifiable, Equatable, Sendable {
         switch self {
         case .item(let i): i.id
         case .ferramentas(let chave, _): "g:" + chave
+        }
+    }
+
+    /// O primeiro item do bloco: o grupo muda de id quando ganha uma ferramenta antes, o item não.
+    public var primeiro: String {
+        switch self {
+        case .item(let i): i.id
+        case .ferramentas(let chave, _): chave
+        }
+    }
+
+    public func tem(_ item: String) -> Bool {
+        switch self {
+        case .item(let i): i.id == item
+        case .ferramentas(_, let itens): itens.contains { $0.id == item }
         }
     }
 

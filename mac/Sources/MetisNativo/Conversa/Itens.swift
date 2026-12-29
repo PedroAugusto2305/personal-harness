@@ -133,6 +133,8 @@ struct FaixaDeImagens: View {
                     .help(i.nome ?? i.arquivo ?? "Abrir a imagem")
                 }
             }
+            // A altura não depende de a imagem ter chegado: senão a conversa cresce com você lendo.
+            .frame(height: altura, alignment: .topLeading)
         }
         .scrollIndicators(.never)
         .fixedSize(horizontal: false, vertical: true)

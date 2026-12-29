@@ -23,6 +23,17 @@ import Testing
         #expect(j.fonte.isEmpty && j.itens.count == 3)
     }
 
+    @Test func variasMensagensDeUmaVezNaoSaoBuraco() {
+        var j = JanelaDaConversa()
+        j.aplicar(pagina([item(10), item(11)], inicio: 10, reset: true))
+        // Uma que mudou e três novas na mesma leitura: a janela continua, sem reler tudo (e sem perder o começo).
+        j.aplicar(pagina([item(11, v: 2), item(12), item(13), item(14)], seq: 7, inicio: 11))
+        #expect(j.itens.map(\.n) == [10, 11, 12, 13, 14] && j.inicio == 10 && j.seq == 7 && !j.fonte.isEmpty)
+        // As duas primeiras encostam e a terceira não: falta um pedaço.
+        j.aplicar(pagina([item(15), item(16), item(18)], seq: 9, inicio: 15))
+        #expect(j.fonte.isEmpty)
+    }
+
     @Test func asAnterioresEntramNaFrenteEOutraFonteRecomeca() {
         var j = JanelaDaConversa()
         j.aplicar(pagina([item(5)], inicio: 5, reset: true))

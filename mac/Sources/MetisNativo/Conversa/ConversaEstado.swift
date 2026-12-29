@@ -8,7 +8,7 @@ import SwiftUI
 final class ConversaDaSessao {
     private(set) var janela = JanelaDaConversa()
     private(set) var blocos: [BlocoDaConversa] = []
-    /// Quantos blocos do começo são montados só ao rolar até eles.
+    /// Quantos blocos do começo ainda não estão montados (`CorteDaConversa`).
     private(set) var corte = 0
     private(set) var ultimoPlano: String?
     /// O cartão de cada artefato, na primeira vez que ele aparece (id do bloco → artefatos).
@@ -18,6 +18,8 @@ final class ConversaDaSessao {
     var gruposAbertos: Set<String> = []
     /// A tela acompanha o fim; só você a solta, rolando para cima.
     var noFim = true
+    /// Quanto você já subiu desde o fim (`FimDaConversa`); não redesenha a tela.
+    @ObservationIgnored var subiu = 0.0
     /// Sobe quando a barra manda uma mensagem: a tela vai para o fim e confere na hora.
     private(set) var pedidos = 0
     /// O que você acabou de mandar e o transcript ainda não mostrou.
@@ -76,12 +78,30 @@ final class ConversaDaSessao {
         janela = nova
         if let e = enviada, nova.itens.contains(where: { $0.n >= e.depoisDe && ($0.tipo == "voce" || $0.tipo == "evento") }) { enviada = nil }
         guard itensMudaram else { return }
-        let ancora = blocos.indices.contains(corte) ? blocos[corte].id : nil
+        let ancora = blocos.indices.contains(corte) ? blocos[corte].primeiro : nil
         blocos = BlocoDaConversa.agrupar(nova.itens)
-        corte = CorteDaConversa.novo(blocos.map(\.id), noFim: noFim, ancora: ancora)
+        corte = CorteDaConversa.novo(blocos.count, noFim: noFim, ancora: ancora.flatMap { a in blocos.firstIndex { $0.tem(a) } })
         ultimoPlano = nova.itens.last { $0.tipo == "plano" }?.id
         acharArtefatos()
         if !busca.isEmpty { procurar() }
+    }
+
+    /// Monta mais um pedaço para cima; devolve se havia o que montar. Quem chama espera a rolagem parar.
+    func completar(pertoDoTopo: Bool) -> Bool {
+        let novo = CorteDaConversa.completar(corte, total: blocos.count, pertoDoTopo: pertoDoTopo)
+        if novo != corte { corte = novo; return true }
+        return false
+    }
+
+    /// A busca achou uma mensagem que ainda não está montada.
+    func montarAte(_ id: String) {
+        if let i = blocos.firstIndex(where: { $0.id == id }), i < corte { corte = max(0, i - 4) }
+    }
+
+    /// A conversa saiu da tela: ela volta no fim, montando só ele.
+    func recolher() {
+        noFim = true
+        corte = CorteDaConversa.novo(blocos.count, noFim: true, ancora: nil)
     }
 
     func mandou(_ texto: String) {

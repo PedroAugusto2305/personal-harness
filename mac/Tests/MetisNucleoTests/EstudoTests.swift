@@ -61,17 +61,79 @@ import Testing
     }
 }
 
+@Suite struct FimDaConversaTests {
+    private func m(_ topo: Double, _ altura: Double, _ janela: Double = 600) -> MedidaDaRolagem { .init(topo: topo, altura: altura, janela: janela) }
+
+    /// Passa por uma sequência de medidas, como a tela faz, e devolve o que ela fez em cada uma.
+    private func passar(_ medidas: [MedidaDaRolagem], mao: Bool, noFim: Bool = true) -> [FimDaConversa.Passo] {
+        var subiu = 0.0, noFim = noFim
+        return zip(medidas, medidas.dropFirst()).map { antes, agora in
+            let p = FimDaConversa.decidir(antes: antes, agora: agora, noFim: noFim, mao: mao, subiu: &subiu)
+            if p == .solta { noFim = false } else if p == .prende { noFim = true }
+            return p
+        }
+    }
+
+    @Test func mensagemNovaNoEmbaloDaRolagemNaoSoltaDoFim() {
+        // As medidas do defeito: o trackpad ainda no embalo, a tela no mesmo lugar e a conversa 76 pontos mais alta.
+        #expect(passar([m(2550, 3129), m(2543, 3129), m(2543, 3205)], mao: true) == [.nada, .nada])
+        #expect(FimDaConversa.aoParar(m(2543, 3205), noFim: true) == .desce)
+        // O elástico ainda voltando quando ela cresce: 90 pontos para cima que não são subida.
+        #expect(passar([m(2619, 3129), m(2619, 3300), m(2560, 3300), m(2530, 3300)], mao: true) == [.nada, .nada, .nada])
+    }
+
+    @Test func soASuaMaoSoltaEVoltarAoFimPrende() {
+        #expect(passar([m(1400, 2000), m(1370, 2000), m(1340, 2000)], mao: true) == [.nada, .solta])
+        // De pouquinho em pouquinho também, mesmo com mensagem nova no meio.
+        #expect(passar([m(1400, 2000), m(1385, 2000), m(1385, 2100), m(1370, 2100)], mao: true) == [.nada, .nada, .solta])
+        // Descendo até o fim novo.
+        #expect(passar([m(1400, 2100), m(1420, 2100), m(1440, 2100)], mao: true) == [.nada, .nada])
+        #expect(passar([m(900, 2000), m(900, 2300)], mao: false, noFim: false) == [.nada])
+        #expect(FimDaConversa.aoParar(m(900, 2300), noFim: false) == .nada)
+        #expect(passar([m(1600, 2300), m(1690, 2300)], mao: true, noFim: false) == [.prende])
+        #expect(FimDaConversa.aoParar(m(1690, 2300), noFim: false) == .prende)
+        // A busca que passa perto do fim não volta a acompanhar.
+        #expect(passar([m(1700, 2300), m(1690, 2300)], mao: false, noFim: false) == [.nada])
+    }
+
+    @Test func semASuaMaoATelaVoltaAoFim() {
+        #expect(passar([m(1400, 2000), m(1400, 2090), m(1490, 2090)], mao: false) == [.desce, .nada])
+        // A barra de entrada cresceu: a parte à vista encolheu.
+        #expect(passar([m(1400, 2000), m(1400, 2000, 540)], mao: false) == [.desce])
+        // O pulo do SwiftUI para o começo, sem a altura mudar.
+        #expect(passar([m(4998, 5598), m(738, 5598)], mao: false) == [.desce])
+    }
+}
+
 @Suite struct CorteDaConversaTests {
-    @Test func oFimFicaInteiroEQuemLeNaoPula() {
-        let ids = (0..<100).map { "b\($0)" }
-        #expect(CorteDaConversa.novo(Array(ids.prefix(20)), noFim: true, ancora: nil) == 0)
-        let corte = CorteDaConversa.novo(ids, noFim: true, ancora: "b10")
-        #expect(corte == 72 && ids.count - corte >= 24)
-        // Anda de 12 em 12: uma mensagem nova não troca a divisão a cada vez.
-        #expect(CorteDaConversa.novo(ids + ["x"], noFim: true, ancora: nil) == 72)
-        // Lendo acima, chegaram 40 antigas: o corte segue no mesmo bloco.
-        #expect(CorteDaConversa.novo((0..<40).map { "a\($0)" } + ids, noFim: false, ancora: "b72") == 112)
-        #expect(CorteDaConversa.novo(ids, noFim: false, ancora: "sumiu") == 72)
+    @Test func abreNoFimECompletaParaCimaAosPedacos() {
+        #expect(CorteDaConversa.novo(20, noFim: true, ancora: nil) == 0)
+        var corte = CorteDaConversa.novo(107, noFim: true, ancora: nil)
+        #expect(corte == 83)
+        var vistos: [Int] = []
+        while true {
+            let novo = CorteDaConversa.completar(corte, total: 107, pertoDoTopo: false)
+            if novo == corte { break }
+            vistos.append(novo)
+            corte = novo
+        }
+        #expect(vistos == [59, 35, 11])
+        // Dali para cima, só com você chegando perto.
+        #expect(CorteDaConversa.completar(11, total: 107, pertoDoTopo: true) == 0)
+    }
+
+    @Test func mensagemNovaNaoMexeNoQueEstaMontado() {
+        #expect(CorteDaConversa.novo(150, noFim: true, ancora: 10) == 10)
+        // Uma sessão de horas: só acompanhando o fim as do alto saem da tela.
+        #expect(CorteDaConversa.novo(230, noFim: true, ancora: 10) == 134)
+        #expect(CorteDaConversa.novo(230, noFim: false, ancora: 10) == 10)
+    }
+
+    @Test func aAncoraEOItemENaoOGrupo() {
+        func f(_ n: Int) -> ItemDaConversa { ItemDaConversa(id: "i\(n)", n: n, v: 1, tipo: "ferramenta") }
+        // Chegou uma ferramenta antes: o grupo muda de id e continua sendo o mesmo lugar.
+        let antes = BlocoDaConversa.agrupar([f(3), f(4)])[0], depois = BlocoDaConversa.agrupar([f(2), f(3), f(4)])[0]
+        #expect(antes.id != depois.id && depois.tem(antes.primeiro))
     }
 }
 

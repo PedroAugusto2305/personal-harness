@@ -12,69 +12,71 @@ struct ConversaView: View {
     let conversa: ConversaDaSessao
     let acoes: AcoesDaConversa
     @Environment(\.tema) private var tema
-    @State private var posicao = ScrollPosition(edge: .bottom)
     @State private var mexendo = false
+    @State private var pertoDoTopo = false
+    @State private var rolagemDoMac = RolagemDoMac()
 
     private struct Leitura: Hashable {
         var sessao: String, status: String, atencao: String?, transcript: String?, nucleo: String?, pedidos: Int
     }
 
-    private struct Medida: Equatable { var ateOFim: CGFloat, topo: CGFloat }
+    /// A conversa inteira, para ir ao fim dela.
+    private static let tudo = "conversa.tudo"
 
     var body: some View {
+        // Rolagem por comando: o `scrollPosition` guarda uma posição, e ao trocar mensagens de lista ele voltava a ela a cada atualização.
+        ScrollViewReader { rolagem in tela(rolagem) }
+    }
+
+    private func tela(_ rolagem: ScrollViewProxy) -> some View {
         let blocos = conversa.blocos
         let trabalhando = sessao.status == "working"
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 4) {
                 if conversa.janela.inicio > 0 || conversa.corte > 0 {
-                    LazyVStack(alignment: .leading, spacing: 4) {
-                        if conversa.janela.inicio > 0 {
-                            Button { anteriores() } label: {
-                                Text(conversa.lendoAnteriores ? "Carregando…" : "Carregar \(min(ConversaDaSessao.pagina, conversa.janela.inicio)) anteriores")
-                                    .font(.metis(12, .medium)).foregroundStyle(tema.cor("mut")).frame(maxWidth: .infinity).padding(.vertical, 8)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        ForEach(blocos.prefix(conversa.corte)) { linha($0, aoVivo: false) }
+                    Button { anteriores() } label: {
+                        Text(conversa.lendoAnteriores || conversa.corte > 0 ? "Carregando…" : "Carregar \(min(ConversaDaSessao.pagina, conversa.janela.inicio)) anteriores")
+                            .font(.metis(12, .medium)).foregroundStyle(tema.cor("mut")).frame(maxWidth: .infinity).padding(.vertical, 8)
                     }
-                    .scrollTargetLayout()
+                    .buttonStyle(.plain)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(blocos.dropFirst(conversa.corte)) { linha($0, aoVivo: trabalhando && $0.id == blocos.last?.id) }
-                    if let e = conversa.enviada {
-                        MensagemSua(item: ItemDaConversa(id: "enviada", n: -1, tipo: "voce", texto: e.texto), fonte: "", nucleo: nil).opacity(0.55)
-                    }
-                    PeDaConversa(sessao: sessao, agente: estado.agentes.first { $0.id == sessao.agent }, estado: estado,
-                                 fazendo: trabalhando ? fazendoAgora : nil, mostrarTerminal: acoes.mostrarTerminal)
-                    if let erro = conversa.erro {
-                        Text("Não deu para ler a conversa: \(erro)").font(.metis(12)).foregroundStyle(tema.cor("err")).padding(.vertical, 6)
-                    }
+                ForEach(blocos.dropFirst(conversa.corte)) { linha($0, aoVivo: trabalhando && $0.id == blocos.last?.id) }
+                if let e = conversa.enviada {
+                    MensagemSua(item: ItemDaConversa(id: "enviada", n: -1, tipo: "voce", texto: e.texto), fonte: "", nucleo: nil).opacity(0.55)
                 }
-                .scrollTargetLayout()
+                PeDaConversa(sessao: sessao, agente: estado.agentes.first { $0.id == sessao.agent }, estado: estado,
+                             fazendo: trabalhando ? fazendoAgora : nil, mostrarTerminal: acoes.mostrarTerminal)
+                if let erro = conversa.erro {
+                    Text("Não deu para ler a conversa: \(erro)").font(.metis(12)).foregroundStyle(tema.cor("err")).padding(.vertical, 6)
+                }
             }
             .padding(.horizontal, 28).padding(.top, 16).padding(.bottom, 18)
             .frame(maxWidth: 880)
             .frame(maxWidth: .infinity)
             .background { Color.clear.contentShape(Rectangle()).onTapGesture { acoes.focarBarra() } }
+            .background { AchaRolagem(rolagem: rolagemDoMac) }
+            .id(Self.tudo)
         }
-        .scrollPosition($posicao)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(conversa.noFim ? .bottom : .top, for: .sizeChanges)
         .defaultScrollAnchor(.top, for: .alignment)
-        .onScrollPhaseChange { _, fase in mexendo = fase == .interacting || fase == .decelerating || fase == .tracking }
-        .onScrollGeometryChange(for: Medida.self) { g in
-            Medida(ateOFim: (g.contentSize.height + g.contentInsets.bottom - g.visibleRect.maxY).rounded(), topo: g.visibleRect.minY.rounded())
-        } action: { _, m in
-            // Só você solta a tela do fim: um diagrama que cresce depois também muda a medida.
-            if m.ateOFim < 48 { if !conversa.noFim { conversa.noFim = true } } else if mexendo { if conversa.noFim { conversa.noFim = false } }
-            if mexendo, m.topo < 160, conversa.janela.inicio > 0 { anteriores() }
+        .onScrollPhaseChange { antes, fase, contexto in
+            mexendo = fase == .interacting || fase == .decelerating || fase == .tracking
+            // Vindo de uma rolagem sua, e não de uma por comando (a busca).
+            if fase == .idle, antes == .interacting || antes == .decelerating || antes == .tracking {
+                acompanhar(FimDaConversa.aoParar(Self.medida(contexto.geometry), noFim: conversa.noFim), rolagem)
+            }
+        }
+        .onScrollGeometryChange(for: MedidaDaRolagem.self, of: Self.medida) { antes, m in
+            acompanhar(FimDaConversa.decidir(antes: antes, agora: m, noFim: conversa.noFim, mao: mexendo || Self.pelaTeclaOuBarra, subiu: &conversa.subiu), rolagem)
+            if pertoDoTopo != (m.topo < 900) { pertoDoTopo = m.topo < 900 }
         }
         // A rolagem nasce de novo quando a conversa chega: a medida de quando estava vazia não serve mais.
         .id(blocos.isEmpty)
         .overlay { if blocos.isEmpty { vazia } }
         .overlay(alignment: .bottom) {
             if !conversa.noFim {
-                Button { conversa.noFim = true; posicao.scrollTo(edge: .bottom) } label: {
+                Button { conversa.noFim = true; rolagem.scrollTo(Self.tudo, anchor: .bottom) } label: {
                     Image(systemName: "arrow.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(tema.cor("tx"))
                         .frame(width: 30, height: 30).background(tema.cor("elev"), in: Circle())
                         .overlay(Circle().stroke(tema.cor("line2"), lineWidth: 1)).shadow(color: .black.opacity(0.25), radius: 8, y: 3)
@@ -83,6 +85,12 @@ struct ConversaView: View {
             }
         }
         .background(tema.cor("bg"))
+        .onDisappear { conversa.recolher() }
+        .task(id: Completar(corte: conversa.corte, inicio: conversa.janela.inicio, mexendo: mexendo, pertoDoTopo: pertoDoTopo, noFim: conversa.noFim, vazia: blocos.isEmpty)) {
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled, !mexendo, !blocos.isEmpty else { return }
+            if conversa.corte > 0 { completar() } else if pertoDoTopo, !conversa.noFim { anteriores() }
+        }
         .environment(\.acoesDaConversa, acoes)
         .environment(\.buscaDaConversa, conversa.buscaAberta ? conversa.busca : "")
         .task(id: Leitura(sessao: sessao.id, status: sessao.status, atencao: sessao.atencao, transcript: sessao.statusline?.transcript,
@@ -90,10 +98,13 @@ struct ConversaView: View {
             guard let nucleo = estado.nucleo else { return }
             await conversa.acompanhar(sessao.id, nucleo: nucleo, trabalhando: trabalhando)
         }
-        .onChange(of: conversa.pedidos) { posicao.scrollTo(edge: .bottom) }
-        .onChange(of: AlvoDaBusca(busca: conversa.busca, atual: conversa.atual)) { irAoAchado() }
+        .onChange(of: conversa.pedidos) { rolagem.scrollTo(Self.tudo, anchor: .bottom) }
+        .onChange(of: AlvoDaBusca(busca: conversa.busca, atual: conversa.atual)) { irAoAchado(rolagem) }
         .onChange(of: conversa.janela.cwd, initial: true) { acoes.pasta = conversa.janela.cwd.isEmpty ? sessao.cwd : conversa.janela.cwd }
     }
+
+    /// O que falta montar ou ler para cima, sempre com a rolagem parada: no meio dela o macOS não segura a tela no lugar.
+    private struct Completar: Equatable { var corte: Int, inicio: Int, mexendo: Bool, pertoDoTopo: Bool, noFim: Bool, vazia: Bool }
 
     private struct AlvoDaBusca: Equatable { var busca: String, atual: Int }
 
@@ -126,21 +137,50 @@ struct ConversaView: View {
         conversa.janela.itens.last { $0.tipo == "ferramenta" && $0.estado == "rodando" }.flatMap { $0.rotulo ?? $0.nome }
     }
 
-    private func anteriores() {
-        guard let nucleo = estado.nucleo, !conversa.lendoAnteriores else { return }
-        let primeiro = conversa.blocos.first?.id
-        Task {
-            // As antigas entram em cima sem a tela pular: o que você lia continua no lugar.
-            if await conversa.lerAnteriores(sessao.id, nucleo), let primeiro { posicao.scrollTo(id: primeiro, anchor: .top) }
+    nonisolated private static func medida(_ g: ScrollGeometry) -> MedidaDaRolagem {
+        MedidaDaRolagem(topo: g.visibleRect.minY.rounded(), altura: (g.contentSize.height + g.contentInsets.bottom).rounded(), janela: g.visibleRect.height.rounded())
+    }
+
+    /// Subir pelo teclado ou arrastando a barra pode não ter fase de rolagem: vale o evento de agora há pouco.
+    private static var pelaTeclaOuBarra: Bool {
+        guard let e = NSApp.currentEvent, ProcessInfo.processInfo.systemUptime - e.timestamp < 0.4 else { return false }
+        // Home, Page Up e seta para cima.
+        return e.type == .leftMouseDragged || (e.type == .keyDown && [115, 116, 126].contains(e.keyCode))
+    }
+
+    private func acompanhar(_ passo: FimDaConversa.Passo, _ rolagem: ScrollViewProxy) {
+        switch passo {
+        case .nada: break
+        case .prende: conversa.noFim = true
+        case .solta: conversa.noFim = false
+        case .desce: rolagem.scrollTo(Self.tudo, anchor: .bottom)
         }
     }
 
-    private func irAoAchado() {
+    private func completar() {
+        // Acompanhando o fim, quem segura a tela é a âncora de baixo.
+        if !conversa.noFim { rolagemDoMac.segurar() }
+        guard conversa.completar(pertoDoTopo: pertoDoTopo && !conversa.noFim) else { return rolagemDoMac.soltar() }
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            rolagemDoMac.soltar()
+        }
+    }
+
+    /// As antigas chegam sem montar; `Completar` as põe na tela aos pedaços, sem o que você lia sair do lugar.
+    private func anteriores() {
+        guard let nucleo = estado.nucleo, !conversa.lendoAnteriores, conversa.janela.inicio > 0 else { return }
+        Task { _ = await conversa.lerAnteriores(sessao.id, nucleo) }
+    }
+
+    private func irAoAchado(_ rolagem: ScrollViewProxy) {
         guard conversa.achados.indices.contains(conversa.atual) else { return }
         let id = conversa.achados[conversa.atual]
         if id.hasPrefix("g:") { conversa.gruposAbertos.insert(String(id.dropFirst(2))) }
         conversa.noFim = false
-        posicao.scrollTo(id: id, anchor: .center)
+        conversa.montarAte(id)
+        // Depois de montar: o achado pode ter acabado de entrar na tela.
+        DispatchQueue.main.async { rolagem.scrollTo(id, anchor: .center) }
     }
 
     @ViewBuilder

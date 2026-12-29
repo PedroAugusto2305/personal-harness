@@ -77,7 +77,9 @@ Quem tem pelúcia aparece com ela em todo lugar; quem não tem continua desenhad
 
 `ConversaComBarra` põe uma conversa fora dos Terminais sem tomar o terminal de quem o tem aberto: lê o transcript e escreve pelo núcleo.
 
-**O fim da conversa não é preguiçoso** (`CorteDaConversa`): os últimos 24 a 35 blocos são montados inteiros e só o que veio antes fica numa `LazyVStack`. Uma lista toda preguiçosa, presa ao fim, estimava as alturas e às vezes abria em branco.
+**A conversa é montada de verdade, sem `LazyVStack`** (`CorteDaConversa`): ela abre com os últimos 24 blocos e completa para cima em pedaços, só com a rolagem parada. A lista preguiçosa estimava as alturas e, quando errava, jogava a tela para outro lugar; montar 140 blocos custa o mesmo por atualização que montar 20. Quando entram mensagens por cima, `RolagemDoMac` anda a diferença exata na `NSScrollView`, na mesma passada.
+
+**Quem solta a conversa do fim é só a sua mão** (`FimDaConversa`). Mensagem que chega com o trackpad ainda no embalo afasta o fim sem você ter subido: não conta, e ao parar a tela vai ao fim. Não use `scrollPosition` aqui: ele guarda uma posição e volta a ela quando a lista muda.
 
 ### Brain (etapa 9c)
 
