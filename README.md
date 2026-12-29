@@ -6,6 +6,8 @@ OS pessoal e ADE no Mac: os agentes (Claude Code, Codex) rodam em terminais de v
 
 ## O que já faz
 
+**Na 2.3.0:** o **kanban e o Notion ficam na mesma etapa**, nos dois sentidos. Cada projeto pode ser ligado a uma página do banco de projetos do Notion: a tarefa criada de um lado (por você ou pelo Gerente de Projetos) aparece no outro, e título, etapa, prioridade e datas se acompanham em cerca de um minuto. Se os dois lados mudaram, vale a mudança mais recente. Tarefa que some de um lado vira Cancelada no outro; nada é apagado. Usa a conta do Notion ligada em Conectores, com chamadas fixas, sem modelo. Só entra o projeto que você ligar com `metis notion ligar`.
+
 **Na 2.2.0:** o **GPT faz e ajusta os dots dos agentes**, em pelúcia 3D. A aba Dot do editor é o estúdio que já servia à arte pintada: você conversa, anexa referências, compara rascunhos e pede as poses dos estados. O dot nasce da forma e da cor do desenhado e fica guardado à parte da arte pintada; quem ainda não tem pelúcia continua com o desenhado. Cada desenho sai pelo Codex, com o seu plano.
 
 Também na 2.2.0: a **conversa acompanha o fim de verdade**. Mensagem que chega com a rolagem no embalo não solta mais a tela, a conversa longa não é relida do zero a cada resposta, e carregar as mensagens antigas não tira do lugar o que você está lendo. E o Codex aposentar o modelo padrão do seu `config.toml` não derruba mais as imagens.
@@ -306,6 +308,9 @@ metis tarefa mover 4ea9e8ea em-teste
 metis worktree nova personal-harness corrige-login  # worktree nova (--base, --sem-env)
 metis worktree nova personal-harness --branch origin/ajuste  # a partir de um branch que já existe (ou --commit <sha>)
 metis agente codex "rode os testes" # abre outro agente num terminal (claude, codex ou um agente salvo)
+metis notion ver                   # os projetos ligados ao Notion, com a última volta e o erro, se houver
+metis notion ligar "Projeto" --conta notion-pessoal --pagina <id> --banco <id> --contexto "Seller Pro"
+metis notion desligar "Projeto"    # para de sincronizar; as tarefas ficam dos dois lados
 metis versao                       # a versão em uso e se há uma nova
 metis atualizar                    # instala a versão nova neste terminal (ou: metis atualizar v0.9.4)
 metis lancar                       # lança a versão nova: main verde, versão, CHANGELOG, tag e push (--simular só mostra)
