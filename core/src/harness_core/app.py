@@ -63,6 +63,7 @@ from .kanban import Kanban, task_brief
 from .roadmap import ROLES, RoadmapError, Roadmaps, agent_prompt, objective_of
 from .task_log import TaskLog, TaskLogError
 from .clickup_rest import ClickupBoard, ClickupError
+from .notion_sync import NotionSync, NotionSyncError
 from .vault import Vault, VaultError, link_target, split_frontmatter, write_atomic
 from .agents import POSES
 from .sprites import MAX_REFERENCES, SpriteStudio, model_image, user_reference
@@ -351,6 +352,13 @@ class ClickupLink(BaseModel):
 
 class ClickupStatus(BaseModel):
     status: str = Field(min_length=1, max_length=100)
+
+
+class NotionLink(BaseModel):
+    conta: str = Field(min_length=1, max_length=80)
+    pagina: str = Field(min_length=32, max_length=300)
+    banco: str = Field(min_length=32, max_length=300)
+    contexto: str = Field(min_length=1, max_length=60)
 
 
 class TaskMove(BaseModel):
@@ -1129,6 +1137,43 @@ def create_app(
                 manager.events.publish({"type": "artefatos.erro", "error": str(exc)})
             await asyncio.sleep(10)
 
+    #: Voltas seguidas com erro por projeto, e quando foi a última tentativa.
+    notion_state: dict[str, dict] = {}
+
+    async def notion_watch() -> None:
+        """O kanban e o Notion: a mudança na nota sai em segundos; a do Notion entra em até 1 min.
+        Com erro, espera mais a cada volta e avisa uma vez, na terceira seguida."""
+        while True:
+            await asyncio.sleep(5)
+            sync = app.state.notion_sync
+            try:
+                projetos = sync.projetos()
+            except NotionSyncError as exc:
+                manager.events.publish({"type": "notion.erro", "projeto": "", "erro": str(exc)})
+                await asyncio.sleep(60)
+                continue
+            for projeto in projetos:
+                state = notion_state.setdefault(projeto, {"falhas": 0, "vez": 0.0, "nota": 0.0})
+                try:
+                    changed = vault.project(projeto).path.stat().st_mtime
+                except (VaultError, OSError):
+                    changed = state["nota"]
+                waited = time.monotonic() - state["vez"]
+                if waited < min(60 * 2 ** state["falhas"], 1800) and (state["falhas"] or changed == state["nota"]):
+                    continue
+                state["nota"] = changed
+                try:
+                    await asyncio.to_thread(sync.sincronizar, projeto)
+                    state["falhas"] = 0
+                except Exception as exc:  # noqa: BLE001 - o Notion fora do ar nunca derruba o núcleo
+                    state["falhas"] = min(state["falhas"] + 1, 10)
+                    manager.events.publish({"type": "notion.erro", "projeto": projeto, "erro": str(exc)})
+                    notices = manager.prefs.get()["avisos"]
+                    if state["falhas"] == 3 and not notices["silencio"]:
+                        notice = avisos.aviso_notion(projeto, str(exc))
+                        mac_notify(notice["titulo"], notice["texto"], notices["som"], "kanban:", "notion", notice["subtitulo"])
+                state["vez"] = time.monotonic()
+
     async def hibernate_watch() -> None:
         """A cada 30 s: agente parado esperando há mais que o combinado em Ajustes é pausado
         (SIGSTOP); qualquer tecla, o Acordar ou fechar a sessão o acorda (v0.9.8)."""
@@ -1337,6 +1382,7 @@ def create_app(
             pollers.append(asyncio.create_task(apply_report()))  # A4
             pollers.append(asyncio.create_task(hibernate_watch()))
             pollers.append(asyncio.create_task(artifact_watch()))
+            pollers.append(asyncio.create_task(notion_watch()))
         yield
         for poller in pollers:
             poller.cancel()
@@ -3452,8 +3498,20 @@ def create_app(
     auto = AutoQueue(settings.home / "kanban-auto.json", start=auto_start, move=auto_move, publish=auto_publish)
     auto_seen.update({i.id: i.status for i in auto.items})  # o que já estava no arquivo não vira evento de novo
     auto.update_task_ids(kanban.current_ids)  # fila gravada antes da v1.0, com o id que contava os rótulos
-    kanban.on_rename = auto.rename_task
-    kanban.on_delete = auto.forget_task
+    # O kanban e o Notion: os pares seguem a tarefa que muda de id ou sai da nota.
+    notion_sync = NotionSync(settings.home, connectors, kanban, mudou=lambda projeto: brain_changed(projeto))
+    app.state.notion_sync = notion_sync
+
+    def task_renamed(projeto: str, antes: str, depois: str) -> None:
+        auto.rename_task(projeto, antes, depois)
+        notion_sync.renomeou(projeto, antes, depois)
+
+    def task_deleted(projeto: str, tarefa: str) -> None:
+        auto.forget_task(projeto, tarefa)
+        notion_sync.excluiu(projeto, tarefa)
+
+    kanban.on_rename = task_renamed
+    kanban.on_delete = task_deleted
     manager.events.listen(auto.on_bus_event)
     app.state.auto = auto
 
@@ -3893,6 +3951,34 @@ def create_app(
             return await asyncio.to_thread(clickup.set_status, conta, task_id, body.status)
         except (ClickupError, ConnectorError) as exc:
             raise clickup_fail(exc) from exc
+
+    # --- o kanban e o Notion na mesma etapa (notion_sync.py) ------------------------------
+
+    def notion_fail(exc: Exception) -> HTTPException:
+        return HTTPException(status_code=404 if "desconhecid" in str(exc) else 400, detail=str(exc))
+
+    @app.get("/kanban/notion", dependencies=[Depends(require_token)])
+    def notion_links() -> list[dict]:
+        out = []
+        try:
+            for projeto in notion_sync.projetos():
+                item = notion_sync.ligacao(projeto) or {}
+                out.append({"projeto": projeto, "tarefas": len(item.get("pares", {})), **{k: item.get(k) for k in ("conta", "pagina", "contexto", "erro", "ultima")}})
+        except NotionSyncError as exc:
+            raise notion_fail(exc) from exc
+        return out
+
+    @app.put("/kanban/{projeto}/notion", dependencies=[Depends(require_token)])
+    def notion_link(projeto: str, body: NotionLink) -> dict:
+        try:
+            item = notion_sync.ligar(projeto, body.conta, body.pagina, body.banco, body.contexto)
+        except (NotionSyncError, ConnectorError, VaultError) as exc:
+            raise notion_fail(exc) from exc
+        return {"projeto": projeto, "tarefas": len(item["pares"])}
+
+    @app.delete("/kanban/{projeto}/notion", dependencies=[Depends(require_token)], status_code=204)
+    def notion_unlink(projeto: str) -> None:
+        notion_sync.desligar(projeto)
 
     @app.get("/kanban/{projeto}/clickup", dependencies=[Depends(require_token)])
     async def kanban_clickup(projeto: str) -> dict:

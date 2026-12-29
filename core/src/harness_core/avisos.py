@@ -111,6 +111,11 @@ def aviso_lote(titulo: str, texto: str) -> dict:
     return aviso(titulo, f"Kanban{SEP}coluna Auto", texto)
 
 
+def aviso_notion(projeto: str, erro: str) -> dict:
+    """A sincronização do kanban com o Notion parou."""
+    return aviso("O kanban parou de sincronizar com o Notion", f"Kanban{SEP}{projeto}", f"{erro} Se for o login, conecte o Notion de novo em Conectores.")
+
+
 def aviso_lancamento(state: dict) -> dict | None:
     """v1.17.0: o fim de um lançamento da MÊTIS (`lancar.py`). None quando não há o que avisar."""
     versao = state.get("versao") or "a versão nova"

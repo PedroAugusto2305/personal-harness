@@ -405,7 +405,7 @@ class Kanban:
         tasks = parse_tasks(self.vault.project(name).path.read_text(encoding="utf-8"))
         return {**{t.old_id: t.id for t in tasks}, **{t.id: t.id for t in tasks}}
 
-    def move(self, name: str, task_id: str, state: str, quem: str = "Pedro") -> dict:
+    def move(self, name: str, task_id: str, state: str, quem: str = "Pedro", avisar: bool = True) -> dict:
         if state not in STATES:
             raise KanbanError(f"estado desconhecido: {state} (use {', '.join(STATES)})")
         note = self.vault.project(name)
@@ -421,12 +421,24 @@ class Kanban:
         moved = self._task_at(note.path, task.line)
         if task.state != state:
             self._record(name, moved["id"], quem, "moveu", {"de": task.state, "para": state})
-        if task.state != state and self.on_move is not None:
+        if avisar and task.state != state and self.on_move is not None:
             try:
                 self.on_move({"projeto": name, "id": moved["id"], "texto": moved.get("texto") or moved["text"], "de": task.state, "para": state})
             except Exception:  # noqa: BLE001 - o gatilho nunca atrapalha mover a tarefa
                 pass
         return moved
+
+    def cancel(self, name: str, task_id: str, quem: str = "Pedro") -> dict:
+        """Marca a tarefa como cancelada ([-], do plugin Tasks). Ela continua na nota, entre as concluídas."""
+        note = self.vault.project(name)
+        text, lines, task = self._find(note.path, task_id)
+        match = _TASK.match(lines[task.line])
+        assert match is not None
+        if match.group("mark") != "-":
+            lines[task.line] = f"{match.group('indent')}- [-] {_clean(match.group('text'))}"
+            self._write(note.path, text, lines)
+            self._record(name, task.id, quem, "moveu", {"de": task.state, "para": "cancelada"})
+        return self._task_at(note.path, task.line)
 
     def add(self, name: str, text: str, state: str = "pendente", labels: list[str] | None = None, subtasks: list[str] | None = None,
             quem: str = "Pedro", *, descricao: str | None = None, prioridade: str | None = None, inicio: str | None = None,

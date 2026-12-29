@@ -55,6 +55,7 @@ import json
 import os
 import shutil
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -364,6 +365,35 @@ def _core_running(home) -> bool:
     except (OSError, ValueError, KeyError, TypeError):
         return False
     return True
+
+
+def _notion_command(home, args) -> int:
+    """metis notion ver | ligar <projeto> --pagina … --banco … --contexto … | desligar <projeto>."""
+    if args.acao == "ver":
+        items = _core(home, "GET", "/kanban/notion")
+        if args.json:
+            print(json.dumps(items, ensure_ascii=False))
+        elif not items:
+            print("nenhum projeto ligado ao Notion")
+        else:
+            for item in items:
+                when = time.strftime("%d/%m %H:%M", time.localtime(item["ultima"])) if item["ultima"] else "ainda não"
+                print(f"{item['projeto']}: {item['tarefas']} tarefa(s), última volta: {when}" + (f"\n  erro: {item['erro']}" if item["erro"] else ""))
+        return 0
+    if not args.projeto:
+        print("diga o projeto", file=sys.stderr)
+        return 1
+    path = f"/kanban/{urllib.parse.quote(args.projeto, safe='')}/notion"
+    if args.acao == "desligar":
+        _core(home, "DELETE", path)
+        print(f"{args.projeto} desligado do Notion; as tarefas ficam nos dois lados")
+        return 0
+    if not (args.pagina and args.banco and args.contexto):
+        print("faltou --pagina, --banco ou --contexto", file=sys.stderr)
+        return 1
+    _core(home, "PUT", path, {"conta": args.conta, "pagina": args.pagina, "banco": args.banco, "contexto": args.contexto})
+    print(f"{args.projeto} ligado ao Notion; a primeira volta sai em segundos")
+    return 0
 
 
 def _projects_command(home, args) -> int:
@@ -678,6 +708,13 @@ def main(argv: list[str] | None = None) -> int:
     lote.add_argument("acao", choices=("ver", "historico", "marcar", "concluir"))
     lote.add_argument("resto", nargs="*", help="ver: [lote]; historico: nada; marcar: <lote> <tarefa> integrada|conflito; concluir: <lote>")
     lote.add_argument("--nota", default="", help="marcar: o porquê (obrigatório no conflito)")
+    notion = sub.add_parser("notion", help="o kanban ligado ao Notion: ver, ligar e desligar um projeto")
+    notion.add_argument("acao", choices=("ver", "ligar", "desligar"))
+    notion.add_argument("projeto", nargs="?", default="")
+    notion.add_argument("--conta", default="notion-pessoal", help="ligar: id da conta em Conectores")
+    notion.add_argument("--pagina", default="", help="ligar: endereço da página do projeto no Notion")
+    notion.add_argument("--banco", default="", help="ligar: id da fonte de dados das tarefas (collection://…)")
+    notion.add_argument("--contexto", default="", help="ligar: o Contexto das tarefas novas (ex.: Seller Pro)")
     reminder = sub.add_parser("lembrete", help="agenda um lembrete no Slack (toca no iPhone)")
     reminder.add_argument("texto")
     reminder.add_argument("quando", nargs="+", help="ex.: sexta 9h, amanhã 14:30, em 20 min, 13/11 9h")
@@ -897,10 +934,12 @@ def main(argv: list[str] | None = None) -> int:
             print(text)
         return 0
 
-    if args.command in ("brain", "tarefas", "tarefa", "lote"):
+    if args.command in ("brain", "tarefas", "tarefa", "lote", "notion"):
         try:
             if args.command == "lote":
                 return _lote_command(home, args)
+            if args.command == "notion":
+                return _notion_command(home, args)
             return _brain_command(home, args) if args.command == "brain" else _tasks_command(home, args)
         except CoreRefused as exc:
             print(str(exc), file=sys.stderr)
