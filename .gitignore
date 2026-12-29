@@ -8,3 +8,6 @@ core/.venv/
 # app (Swift)
 mac/.build/
 mac/build/
+
+# o que sobra em app/ das versões em Tauri (até a 1.21): node_modules e a compilação do Rust
+/app/
