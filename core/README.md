@@ -24,6 +24,7 @@ Núcleo da MÊTIS (antes Personal Harness). Roda em `127.0.0.1` e é dono dos te
 - `kanban.py`: estágio do projeto (`estagio:` no frontmatter) e tarefas das "Próximas ações" (`#em-andamento`, `#em-teste`, `[x]` com `✅ data`).
 - `brain_index.py`: índice SQLite FTS5 em `~/.harness/brain.db` (cache, refeito do vault, com trava de escrita entre processos), busca, backlinks, vetores dos registros, precedentes híbridos (palavra + significado), conflitos antes de decidir, projetos vizinhos de um registro e o texto do hook de início de sessão.
 - `semantic.py`: busca por significado com o potion-multilingual-128M (model2vec) em `~/.harness/modelos`: baixa, carrega sob demanda e solta parado; a régua é o z (quanto um vizinho se destaca da média da consulta).
+- `modelo_leve.py`: o mesmo modelo lido do disco (mmap), com resultado igual ao do model2vec: o núcleo fica em ~100 MB em vez de ~1 GB. A árvore do tokenizador é montada uma vez, em `leve/`, ao lado do modelo.
 - `suggestions.py`: sugestões entre projetos em `~/.harness/sugestoes.db`: registro novo → projetos vizinhos (z >= 3,3) → juiz (`claude -p --model haiku`, teto de 25 por dia) → aceitar pelo `brain.py registrar`.
 - `brain_tools.py`: as ferramentas do Brain para agentes (buscar, ler, precedentes, conflitos, sugestões), as mesmas na central e no MCP de fora.
 - `brain_mcp.py`: `metis brain mcp` (MCP por stdio para sessões fora da MÊTIS, vazio dentro dela) e `metis brain contexto` (hook SessionStart).

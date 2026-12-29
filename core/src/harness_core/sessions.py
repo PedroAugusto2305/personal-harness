@@ -73,6 +73,10 @@ IDLE_NOTICE = "claude is waiting for your input"
 KINDS = ("claude", "codex", "shell")
 CODEX_POLL_SECONDS = 180
 PORTS_POLL_SECONDS = 4
+#: O Claude pode parar numa pergunta antes de abrir (confiar na pasta, retomar pelo resumo): nenhum
+#: hook roda até você responder. De quanto em quanto o núcleo olha a tela, e quanto ela precisa parar.
+OPENING_LOOK = 0.5
+OPENING_QUIET = 0.8
 #: Pedido inicial de uma CLI "outra": entra digitado quando a saída dela para por este tempo
 #: (a tela já se desenhou), ou no limite, se ela não disser nada.
 OTHER_PROMPT_QUIET = 1.5
@@ -135,6 +139,12 @@ MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,79}$")
 
 
 ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[@-Z\\\]^_=>78]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+#: A CLI pula colunas em vez de escrever espaços, e pula linhas em vez de quebrá-las.
+COLUMN_RE = re.compile(r"\x1b\[\d*[GC]")
+PLACE_RE = re.compile(r"\x1b\[[\d;]*[Hf]")
+#: Uma pergunta na tela: a opção marcada ("❯ No, exit", "❯ 1. Yes") e, no fim, a dica do Enter.
+OPTION_RE = re.compile(r"^\s*[❯›▶]\s*\S")
+CONFIRM_RE = re.compile(r"\benter to (confirm|select|submit|continue)\b", re.I)
 
 
 class EventBus:
@@ -185,6 +195,12 @@ class EventBus:
                 pass
 
 
+def question_on_screen(lines: list[str]) -> bool:
+    """A tela termina numa pergunta com opções? A dica do Enter fecha o menu: precisa ser a última linha,
+    senão a pergunta já foi respondida e a CLI escreveu outra coisa embaixo."""
+    return bool(lines) and bool(CONFIRM_RE.search(lines[-1])) and any(OPTION_RE.match(line) for line in lines[:-1])
+
+
 @dataclass
 class Session:
     id: str
@@ -221,6 +237,8 @@ class Session:
     #: ficou pronta para receber texto uma vez.
     menus: dict[int, bool] = field(default_factory=dict)
     menu_mudou: float = 0.0
+    #: O Claude parou numa pergunta antes de abrir, vista pelo núcleo na tela. Vale até o primeiro hook.
+    pergunta_abertura: bool = False
     entrega: asyncio.Lock | None = None
     pronta: bool = False
     #: A2: a sessão voltou depois de o núcleo reiniciar ("conversa", "nova", "shell") ou voltou
@@ -240,7 +258,8 @@ class Session:
 
     @property
     def menu_aberto(self) -> bool:
-        return any(self.menus.values())
+        """O que a janela disse vale mais; sem ela (fechada, ou sem ver o menu), o que o núcleo leu."""
+        return any(self.menus.values()) if self.menus else self.pergunta_abertura
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -511,6 +530,8 @@ class SessionManager:
             # A CLI "outra" não tem flag conhecida para o pedido: ele entra digitado, como se viesse
             # da barra, quando ela terminar de se desenhar (antes, ele sumia sem aviso).
             asyncio.get_running_loop().call_later(0.25, self._type_prompt, session_id, prompt, time.time() + OTHER_PROMPT_WAIT)
+        if kind == "claude":
+            asyncio.get_running_loop().call_later(OPENING_LOOK, self._watch_opening, session_id)
         self.events.publish({"type": "session.created", "session": session.to_dict()})
         self._activity(session, "inicio")
         return session
@@ -532,7 +553,7 @@ class SessionManager:
     #: O que vai na `meta` de cada sessão (o resto vem do próprio terminal: pasta, tamanho, pid).
     META_FIELDS = ("kind", "title", "created_at", "account", "tag", "agent", "status", "statusline", "exit_code",
                    "atencao", "status_desde", "conversa", "modelo", "esforco", "permissao", "pronta", "reaberta",
-                   "mcp_token", "dono")  # fmt: skip
+                   "mcp_token", "dono", "pergunta_abertura")  # fmt: skip
 
     def meta(self, session: Session) -> dict:
         return {name: getattr(session, name) for name in self.META_FIELDS}
@@ -570,6 +591,7 @@ class SessionManager:
             session.status = str(meta.get("status") or ("starting" if kind == "claude" else "running"))
             session.status_desde = float(meta.get("status_desde") or session.created_at)
             session.pronta = bool(meta.get("pronta"))
+            session.pergunta_abertura = bool(meta.get("pergunta_abertura"))
             session.hibernando = pty.paused
             # F2: o app que tinha o terminal aberto segura a sessão até religar (ou desistir).
             if meta.get("dono") in CLIENTES:
@@ -584,6 +606,8 @@ class SessionManager:
             if session.mcp_token and self.mcp_adopt is not None:
                 self.mcp_adopt(session_id, session.mcp_token)
             self.sessions[session_id] = session
+            if kind == "claude" and session.status == "starting" and pty._loop is not None:
+                pty._loop.call_soon_threadsafe(self._watch_opening, session_id)
             self.events.publish({"type": "session.created", "session": session.to_dict()})
             for item in state.get("fila") or []:
                 if isinstance(item, dict) and item.get("id") and pty.alive:
@@ -716,7 +740,7 @@ class SessionManager:
             settled = (
                 time.time() - pty.last_output >= DELIVER_QUIET
                 or time.time() - session.created_at >= DELIVER_SETTLED_AFTER
-                or (session.kind == "claude" and session.status != "starting")
+                or (session.kind == "claude" and session.status != "starting" and not session.pergunta_abertura)
             )
             if pty.input_raw and pty.modes.get(BRACKETED_PASTE) and settled:
                 break
@@ -743,6 +767,31 @@ class SessionManager:
                 and time.monotonic() < calm
             ):
                 await asyncio.sleep(0.05)
+
+    def _watch_opening(self, session_id: str, seen: float = 0.0) -> None:
+        """O Claude que ainda não abriu pode estar parado numa pergunta (confiar na pasta). Nenhum hook
+        roda antes da resposta, então quem percebe é o núcleo, lendo a tela quando ela para: a sessão
+        passa a esperar você, e a mensagem da barra não cai na pergunta (o Enter escolheria "No, exit")."""
+        session = self.sessions.get(session_id)
+        if session is None or not session.pty.alive or session.pty._loop is None or session.status != "starting":
+            return
+        last = session.pty.last_output
+        if last != seen and time.time() - last >= OPENING_QUIET:
+            seen = last
+            if question_on_screen(self.tail_lines(session_id, 24)):
+                session.pergunta_abertura = True
+                session.atencao = "pergunta"
+                self._set_status(session, "waiting")
+                return
+        session.pty._loop.call_later(OPENING_LOOK, self._watch_opening, session_id, seen)
+
+    def _opened(self, session: Session) -> bool:
+        """O primeiro sinal do Claude depois da pergunta da abertura: ela foi respondida."""
+        if not session.pergunta_abertura:
+            return False
+        session.pergunta_abertura = False
+        session.menu_mudou = time.monotonic()  # a mensagem que esperava ainda espera a tela parar
+        return True
 
     def note_menu(self, session_id: str, viewer: int, open_: bool | None) -> None:
         """O que a janela vê na tela do agente: menu aberto ou não (None: a janela se desligou)."""
@@ -823,10 +872,11 @@ class SessionManager:
         if session is None:
             return []
         raw = bytes(session.pty._buffer[-24000:]).decode("utf-8", errors="replace")
-        text = ANSI_RE.sub("", raw)
+        text = ANSI_RE.sub("", PLACE_RE.sub("\n", COLUMN_RE.sub(" ", raw)))
         lines = []
-        for line in text.replace("\r\n", "\n").split("\n"):
-            line = line.rsplit("\r", 1)[-1].rstrip()
+        for line in text.split("\n"):
+            # O terminal põe um \r a mais quando a CLI já manda \r\n: só conta o que vem no meio da linha.
+            line = line.rstrip("\r").rsplit("\r", 1)[-1].rstrip()
             if line.strip() and not set(line.strip()) <= set("─━═-_│ "):
                 lines.append(line[:200])
         return lines[-count:]
@@ -916,11 +966,21 @@ class SessionManager:
         if status == "exited":
             self._activity(session, "saiu")
 
+    def _publish_attention(self, session: Session) -> None:
+        """O estado é o mesmo, mas mudou o que o agente espera de você."""
+        session.status_desde = time.time()
+        self._sync(session)
+        self.events.publish(
+            {"type": "session.status", "id": session.id, "status": session.status, "atencao": session.atencao, "status_desde": session.status_desde}
+        )
+
     def _on_exit(self, session_id: str, code: int | None) -> None:
         session = self.sessions.get(session_id)
         if session is None:
             return
         session.exit_code = code
+        if self._opened(session):
+            session.atencao = None  # saiu pela pergunta da abertura ("No, exit"): não espera mais nada
         self._set_status(session, "exited")
 
     # --- telemetria do Claude Code -----------------------------------------
@@ -934,6 +994,9 @@ class SessionManager:
         session.statusline = parsed
         if session.status == "starting":
             self._set_status(session, "waiting")
+        elif self._opened(session):
+            session.atencao = None
+            self._publish_attention(session)
         elif (before_line.get("session_id"), before_line.get("transcript")) != (parsed.get("session_id"), parsed.get("transcript")):
             self._sync(session)  # A5: a conversa do Claude, para continuar depois de reiniciar
         self.events.publish({"type": "session.statusline", "id": session_id, "statusline": parsed})
@@ -962,6 +1025,7 @@ class SessionManager:
         thread = (payload or {}).get("thread-id")
         if session.kind == "codex" and isinstance(thread, str) and thread:
             session.conversa = thread  # o notify do Codex diz qual conversa é a deste terminal
+        self._opened(session)
         changed = False
         idle = name == "Notification" and (message or "").lower().startswith(IDLE_NOTICE)
         if name in HOOK_ATTENTION and not idle and session.atencao != HOOK_ATTENTION[name]:
@@ -971,10 +1035,7 @@ class SessionManager:
         if status and status != session.status:
             self._set_status(session, status)  # o evento já leva a atenção nova
         elif changed:
-            session.status_desde = time.time()
-            self.events.publish(
-                {"type": "session.status", "id": session.id, "status": session.status, "atencao": session.atencao, "status_desde": session.status_desde}
-            )
+            self._publish_attention(session)
         if changed or (session.kind == "codex" and isinstance(thread, str) and thread):
             self._sync(session)
         event = {"type": "session.hook", "id": session_id, "name": name, "message": message, "atencao": session.atencao}
