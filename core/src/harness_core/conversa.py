@@ -35,6 +35,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 from .attachments import kind_of
+from .tempo_conversa import Relogio
 from .transcript import _short_path
 
 IMAGE_TYPES = {
@@ -109,6 +110,8 @@ class _State:
         #: item pronto que as completa (por tipo), e as linhas de cada chamada (pelo call_id).
         self.pending: dict[str, list[str]] = {}
         self.call_slots: dict[str, list[str]] = {}
+        #: O tempo de trabalho, contado na mesma leitura.
+        self.relogio = Relogio()
         self.lock = threading.Lock()
 
     @property
@@ -212,6 +215,10 @@ def _line(state: _State, raw: bytes, offset: int) -> None:
         return
     if not isinstance(entry, dict):
         return
+    try:
+        state.relogio.linha(entry, state.cli)
+    except (TypeError, AttributeError, ValueError):
+        pass  # formato novo da CLI: a linha não conta, e continua na conversa
     try:
         if state.cli == "codex":
             _codex(state, entry, offset)
@@ -947,6 +954,12 @@ def page(state: _State, fonte: str = "", apos: int = 0, antes: int | None = None
             return {**answer, "reset": True, "inicio": start, "itens": items[start:]}
         changed = [item for item in items if item["v"] > apos]
         return {**answer, "reset": False, "inicio": changed[0]["n"] if changed else len(items), "itens": changed}
+
+
+def tempo(state: _State, agora: float, trabalhando: bool, desde: float, viva: bool = True) -> dict:
+    """O tempo de trabalho da conversa até agora (a regra está em `tempo_conversa`)."""
+    with state.lock:
+        return state.relogio.ate(agora, trabalhando, desde, viva)
 
 
 def imagem(fonte_path: str, ref: str) -> tuple[bytes, str] | None:

@@ -420,6 +420,7 @@ struct Painel: View {
             Text(s.title).font(.metis(12.5, .medium)).foregroundStyle(tema.cor("tx")).lineLimit(1).help(s.title)
             if largura >= 620 { ondeFica(s, largura) }
             Spacer(minLength: 4)
+            if s.kind != "shell" { ContadorDaConversa(estado: estado, sessao: s, icone: largura >= 420) }
             if s.hibernando == true {
                 Group { if largura >= 500 { Text("hibernando").font(.metis(11)).fixedSize() } else { Image(systemName: "moon.zzz").font(.system(size: 11)) } }.foregroundStyle(tema.cor("fnt"))
                     .help("Pausado por estar parado há muito tempo (Ajustes → Agentes e avisos). Acorda ao focar ou escrever.")

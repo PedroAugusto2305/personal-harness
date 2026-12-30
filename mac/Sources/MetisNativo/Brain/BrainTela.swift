@@ -384,6 +384,7 @@ private struct LadoDoBrain: View {
                 }
                 .scrollIndicators(.never)
                 Spacer(minLength: 0)
+                if let s = brain.conversa, brain.conversaEscolhida != "nova" { ContadorDaConversa(estado: estado, sessao: s) }
                 if brain.conversa != nil { BotaoDeSimbolo(simbolo: "plus", ajuda: "Nova conversa sobre o Brain", tamanho: 26) { brain.conversaEscolhida = "nova" } }
                 BotaoDeSimbolo(simbolo: "xmark", ajuda: "Fechar a conversa", tamanho: 26) { brain.conversando = false }
             }

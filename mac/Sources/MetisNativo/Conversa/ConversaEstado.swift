@@ -24,6 +24,8 @@ final class ConversaDaSessao {
     private(set) var pedidos = 0
     /// O que você acabou de mandar e o transcript ainda não mostrou.
     private(set) var enviada: (texto: String, depoisDe: Int)?
+    /// O tempo de trabalho da conversa (`ContadorDaConversa`); nil enquanto ela não começa.
+    private(set) var tempo: TempoDaConversa?
 
     // A busca (⌘F).
     var buscaAberta = false
@@ -39,6 +41,21 @@ final class ConversaDaSessao {
         while !Task.isCancelled {
             await ler(id, nucleo)
             try? await Task.sleep(for: .milliseconds(trabalhando || enviada != nil ? 900 : 2500))
+        }
+    }
+
+    /// Lê o tempo ao mudar o estado da sessão, de novo 2 s depois (a CLI pode gravar a linha depois do aviso) e a
+    /// cada 20 s; entre as leituras quem anda é a tela.
+    func acompanharTempo(_ id: String, nucleo: Nucleo) async {
+        var espera = 2.0
+        while !Task.isCancelled {
+            do {
+                let novo = try await nucleo.tempoDaConversa(id).map { tempo?.trocar(por: $0) ?? $0 }
+                // Sem tempo (/clear) a conta é outra, e some até a primeira mensagem.
+                if !Task.isCancelled, novo != tempo { tempo = novo }
+            } catch {}  // o núcleo está reiniciando: fica o que estava
+            try? await Task.sleep(for: .seconds(espera))
+            espera = 20
         }
     }
 
