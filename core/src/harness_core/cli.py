@@ -746,7 +746,7 @@ def main(argv: list[str] | None = None) -> int:
     agent.add_argument("pedido", nargs="*", help="o que pedir ao agente (opcional)")
     agent.add_argument("--pasta", default="", help="pasta da sessão (padrão: a atual)")
     agent.add_argument("--modelo", default="", help="modelo só desta sessão")
-    agent.add_argument("--esforco", default="", choices=("", "low", "medium", "high", "xhigh"), help="esforço (só no Codex)")
+    agent.add_argument("--esforco", default="", choices=("", "low", "medium", "high", "xhigh", "max", "ultra"), help="força do raciocínio (ultra: só no Codex)")
     agent.add_argument("--titulo", default="", help="título da aba")
     sprites = sub.add_parser("sprites", help="repinta as sprites dos agentes no estilo atual ou pinta as poses dos estados")
     sprites.add_argument("acao", choices=("repintar", "poses"))

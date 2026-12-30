@@ -108,7 +108,7 @@ struct FormularioDoPasso: View {
         .onChange(of: passo.saida.map { "\($0.campo):\($0.tipo)" }) { _, novas in if novas != saidas.filter({ !$0.campo.isEmpty }).map({ "\($0.campo):\($0.tipo)" }) { saidas = passo.saida.map { .init(campo: $0.campo, tipo: $0.tipo) } } }
         Rotulado(rotulo: "Onde roda") { Segmentado(opcoes: [("segundo-plano", "Em segundo plano"), ("visivel", "Numa aba")], escolhida: escolha("onde", "segundo-plano")) }
         HStack(alignment: .top, spacing: 10) {
-            Rotulado(rotulo: "Modelo") { LinhaDeTexto(dica: "padrão", texto: liga("modelo"), mono: true) }
+            Rotulado(rotulo: "Modelo") { CampoDeModelo(estado: estado, cli: passo.cli, dica: "padrão", texto: liga("modelo"), mono: true) }
             numero("tempo_limite_min", "Limite (min)", dica: "20")
         }
         Rotulado(rotulo: "Pasta") { LinhaDeTexto(dica: "a do agente ou a pessoal", texto: liga("pasta"), mono: true) }

@@ -11,6 +11,7 @@ struct PainelDeRodar: View {
 
     var body: some View {
         let agente = estado.agentes.first { $0.id == jeito.agente }
+        let conta = agente?.account ?? "", modelos = estado.modelos(jeito.cli, conta: conta)
         VStack(alignment: .leading, spacing: 14) {
             FlowDeAnexos(espaco: 6) {
                 ForEach(["claude", "codex"], id: \.self) { cli in
@@ -21,9 +22,10 @@ struct PainelDeRodar: View {
                 }
             }
             HStack(alignment: .top, spacing: 14) {
-                escolha("Modelo", $jeito.modelo, JeitoDeRodar.modelos(jeito.cli).map { ($0.valor, $0.valor.isEmpty && agente?.model?.isEmpty == false ? "o do agente (\(agente!.model!))" : $0.rotulo) })
-                escolha("Raciocínio", $jeito.esforco, JeitoDeRodar.esforcos.map { ($0.valor, $0.rotulo) })
+                escolha("Modelo", $jeito.modelo, jeito.opcoesDeModelo(modelos, agente: agente))
+                escolha("Raciocínio", $jeito.esforco, jeito.opcoesDeForca(modelos, agente: agente))
             }
+            if modelos?.foraDaLista(jeito.modelo) == true { AvisoDeModelo(modelo: jeito.modelo) }
             escolha("Permissões", $jeito.permissao, JeitoDeRodar.permissoes.map { ($0.valor, $0.rotulo) })
             if escolheOnde {
                 HStack(spacing: 8) {
@@ -33,6 +35,8 @@ struct PainelDeRodar: View {
             }
         }
         .font(.metis(13)).foregroundStyle(tema.cor("tx"))
+        .task(id: "\(jeito.cli)/\(conta)") { await estado.lerModelos(jeito.cli, conta: conta) }
+        .onChange(of: "\(jeito.cli)/\(jeito.agente)/\(jeito.modelo)/\(modelos == nil)") { jeito = jeito.comForcaAceita(modelos, agente: agente) }
     }
 
     private func opcao(_ quem: JeitoDeRodar, _ nome: String, ligada: Bool, _ acao: @escaping () -> Void) -> some View {
@@ -49,10 +53,10 @@ struct PainelDeRodar: View {
         .buttonStyle(.plain).accessibilityAddTraits(ligada ? .isSelected : [])
     }
 
-    private func escolha(_ nome: String, _ valor: Binding<String>, _ opcoes: [(String, String)]) -> some View {
+    private func escolha(_ nome: String, _ valor: Binding<String>, _ opcoes: [(valor: String, rotulo: String)]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(nome).font(.metis(12)).foregroundStyle(tema.cor("mut"))
-            Picker(nome, selection: valor) { ForEach(opcoes, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden()
+            Picker(nome, selection: valor) { ForEach(opcoes, id: \.valor) { Text($0.rotulo).tag($0.valor) } }.labelsHidden()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -155,7 +159,11 @@ struct RodarEmLote: View {
                             Text("Codex").tag("codex")
                             ForEach(estado.agentes.filter { $0.cli == "claude" || $0.cli == "codex" }) { Text($0.name).tag("a:\($0.id)") }
                         }
-                        Picker("Modelo do orquestrador", selection: $pedido.orquestrador.modelo) { ForEach(JeitoDeRodar.modelos(pedido.orquestrador.cli), id: \.valor) { Text($0.rotulo).tag($0.valor) } }
+                        let agente = estado.agentes.first { $0.id == pedido.orquestrador.agente }, conta = agente?.account ?? ""
+                        Picker("Modelo do orquestrador", selection: $pedido.orquestrador.modelo) {
+                            ForEach(pedido.orquestrador.opcoesDeModelo(estado.modelos(pedido.orquestrador.cli, conta: conta), agente: agente), id: \.valor) { Text($0.rotulo).tag($0.valor) }
+                        }
+                        .task(id: "\(pedido.orquestrador.cli)/\(conta)") { await estado.lerModelos(pedido.orquestrador.cli, conta: conta) }
                     }
                 }
             }

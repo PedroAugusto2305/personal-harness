@@ -118,7 +118,7 @@ class NewSession(BaseModel):
     agent: str | None = None
     draft: DraftAgent | None = None
     #: v0.9.8: modelo e esforço só desta sessão e o pedido que já entra no agente.
-    model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:/-]{1,80}$")
+    model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:/\[\]-]{1,80}$")
     effort: str | None = Field(default=None, pattern="^(minimal|low|medium|high|xhigh|max|ultra)$")
     prompt: str | None = Field(default=None, max_length=8000)
 
@@ -391,8 +391,8 @@ class AutoEnqueue(BaseModel):
     tarefa: str = Field(min_length=1, max_length=80)
     cli: str = Field(default="claude", pattern="^(claude|codex)$")
     agente: str = Field(default="", max_length=80)
-    modelo: str = Field(default="", pattern=r"^[A-Za-z0-9._:/-]{0,80}$")
-    esforco: str = Field(default="", pattern="^(|low|medium|high|xhigh)$")
+    modelo: str = Field(default="", pattern=r"^[A-Za-z0-9._:/\[\]-]{0,80}$")
+    esforco: str = Field(default="", pattern="^(|low|medium|high|xhigh|max|ultra)$")
     permissao: str = Field(default="auto", pattern="^(padrao|manual|auto|yolo)$")
     onde: str = Field(default="worktree", pattern="^(worktree|pasta)$")
 
@@ -404,8 +404,8 @@ class AutoLimit(BaseModel):
 class LoteOrquestrador(BaseModel):
     cli: str = Field(default="claude", pattern="^(claude|codex)$")
     agente: str = Field(default="", max_length=80)
-    modelo: str = Field(default="", pattern=r"^[A-Za-z0-9._:/-]{0,80}$")
-    esforco: str = Field(default="", pattern="^(|low|medium|high|xhigh)$")
+    modelo: str = Field(default="", pattern=r"^[A-Za-z0-9._:/\[\]-]{0,80}$")
+    esforco: str = Field(default="", pattern="^(|low|medium|high|xhigh|max|ultra)$")
 
 
 class LoteNovo(BaseModel):
@@ -417,8 +417,8 @@ class LoteNovo(BaseModel):
     paralelo: int = Field(default=3, ge=1, le=4)
     cli: str = Field(default="claude", pattern="^(claude|codex)$")
     agente: str = Field(default="", max_length=80)
-    modelo: str = Field(default="", pattern=r"^[A-Za-z0-9._:/-]{0,80}$")
-    esforco: str = Field(default="", pattern="^(|low|medium|high|xhigh)$")
+    modelo: str = Field(default="", pattern=r"^[A-Za-z0-9._:/\[\]-]{0,80}$")
+    esforco: str = Field(default="", pattern="^(|low|medium|high|xhigh|max|ultra)$")
     permissao: str = Field(default="auto", pattern="^(padrao|manual|auto|yolo)$")
     orquestrador: LoteOrquestrador = Field(default_factory=LoteOrquestrador)
 
@@ -875,6 +875,46 @@ def create_app(
 
         # BRAIN_REGISTRAR=off: o pedido pontual não dispara os hooks de registro do Brain.
         return {**clean_env(), **manager.accounts.env("claude", manager.accounts.active("claude")), "BRAIN_REGISTRAR": "off"}
+
+    claude_catalog = modelos.ClaudeCatalog(settings.home)
+
+    def models_of(kind: str, account_id: str | None = None, force: bool = False) -> dict:
+        """Os modelos e as forças de uma CLI para uma conta (sem ela, ou se ela saiu, a ativa)."""
+        from .sessions import clean_env
+
+        try:
+            account = manager.accounts.get(kind, account_id) if account_id else manager.accounts.active(kind)
+        except UnknownAccount:
+            account = manager.accounts.active(kind)
+        home = cli_home(kind, account.id)
+        if kind != "claude":
+            return modelos.catalog(kind, home)
+        env = {**clean_env(), **manager.accounts.env("claude", account), "BRAIN_REGISTRAR": "off"}
+        return modelos.catalog(kind, home, claude_catalog.get(account.id, env, force))
+
+    def model_problem(kind: str, account_id: str | None, modelo: str | None, esforco: str | None) -> str | None:
+        """Por que uma escolha nova de modelo e força não serve. Antes de recusar, lê a lista de novo."""
+        if kind not in ("claude", "codex") or not (modelo or esforco):
+            return None
+        reason = modelos.problem(models_of(kind, account_id), kind, modelo, esforco)
+        if reason and kind == "claude":
+            reason = modelos.problem(models_of(kind, account_id, force=True), kind, modelo, esforco)
+        return reason
+
+    def run_problem(cli: str, agente: str, modelo: str, esforco: str) -> str | None:
+        """O mesmo, para quem roda sozinho (coluna Auto e lote): só a escolha feita ali. O modelo do
+        próprio agente fica como está; a CLI pode aceitar uma versão que deixou de listar."""
+        agent = None
+        if agente:
+            try:
+                agent = agents.get(agente)
+            except AgentError:
+                return None  # quem chama já diz que o agente não existe
+        kind = agent.cli if agent is not None else cli
+        if agent is not None and agent.model and not modelo:
+            data = models_of(kind, agent.account or None) if kind in ("claude", "codex") and esforco else None
+            return modelos.problem(data, kind, agent.model, esforco) if data and not modelos.missing(data, kind, agent.model) else None
+        return model_problem(kind, (agent.account or None) if agent is not None else None, modelo or None, esforco or None)
 
     def judge(prompt: str) -> dict:
         """O juiz das sugestões: Haiku pelo plano, sem ferramentas; uma segunda tentativa se o JSON quebrar."""
@@ -1986,14 +2026,14 @@ def create_app(
         return await reopen_saved(reabrir.ordered(body.sessoes))
 
     @app.get("/sessions/{session_id}/modelos", dependencies=[Depends(require_token)])
-    def session_models(session_id: str) -> dict:
+    def session_models(session_id: str, atualizar: bool = False) -> dict:
         """v1.7.0: os modelos e as forças que a barra oferece para esta conversa, e o que vale agora."""
         session = manager.get(session_id)
         if session is None:
             raise HTTPException(status_code=404, detail="sessão não encontrada")
         if session.kind not in ("claude", "codex"):
             raise HTTPException(status_code=400, detail="só o Claude e o Codex têm modelo e força")
-        data = modelos.catalog(session.kind, cli_home("codex", session.account) if session.kind == "codex" else None)
+        data = models_of(session.kind, session.account, force=atualizar)
         if session.agent:
             try:
                 agent = agents.get(session.agent)
@@ -2001,7 +2041,15 @@ def create_app(
                 agent = None
             if agent is not None and agent.model:
                 data["padrao"] = {**data["padrao"], "modelo": agent.model, "do_agente": True}
-        return {"cli": session.kind, **data, "atual": {"modelo": session.modelo, "esforco": session.esforco}}
+        return {"cli": session.kind, **data, "atual": {"modelo": session.modelo, "esforco": session.esforco},
+                "aviso": modelos.notice(data, session.kind, session.modelo)}  # fmt: skip
+
+    @app.get("/modelos/{cli}", dependencies=[Depends(require_token)])
+    def cli_models(cli: str, conta: str | None = None, atualizar: bool = False) -> dict:
+        """Os modelos e as forças de uma CLI fora de uma conversa (Rodar sozinha, agente, automação)."""
+        if cli not in ("claude", "codex"):
+            raise HTTPException(status_code=404, detail="só o Claude e o Codex têm modelo e força")
+        return {"cli": cli, **models_of(cli, conta or None, force=atualizar)}
 
     @app.post("/sessions/{session_id}/ajustes", dependencies=[Depends(require_token)])
     async def session_settings(session_id: str, body: AjustesBody) -> dict:
@@ -2017,6 +2065,11 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if (modelo, esforco) == (old.modelo, old.esforco):
             return {"sessao": old.to_dict(), "reabriu": False}
+        # Mexer só na força de uma conversa que já usa uma versão fora da lista continua valendo.
+        kept = modelo is not None and modelo == old.modelo and modelos.missing(await asyncio.to_thread(models_of, old.kind, old.account), old.kind, modelo)
+        reason = None if kept else await asyncio.to_thread(model_problem, old.kind, old.account, modelo, esforco)
+        if reason:
+            raise HTTPException(status_code=409, detail=reason)
         if old.status == "exited" or not old.pty.alive:
             raise HTTPException(status_code=409, detail="o agente saiu: reinicie ou continue a conversa antes de trocar")
         if old.status == "working":
@@ -3435,6 +3488,9 @@ def create_app(
         kind = agent.cli if agent is not None and agent.cli in ("claude", "codex") else item.cli
         if not shutil.which(kind):
             raise AutoError(f"o {kind} não está instalado (comando {kind} não encontrado)")
+        # A versão escolhida pode ter saído de linha enquanto a tarefa esperava na fila.
+        if reason := await asyncio.to_thread(run_problem, item.cli, item.agente, item.modelo, item.esforco):
+            raise AutoError(reason)
         cwd = await asyncio.to_thread(project_directory, item.projeto)
         created = None
         project = None
@@ -3550,6 +3606,8 @@ def create_app(
         kind = agent.cli if agent is not None and agent.cli in ("claude", "codex") else who.get("cli") or "claude"
         if not shutil.which(kind):
             raise LoteError(f"o {kind} não está instalado (comando {kind} não encontrado)")
+        if reason := await asyncio.to_thread(run_problem, kind, who.get("agente") or "", who.get("modelo") or "", who.get("esforco") or ""):
+            raise LoteError(f"orquestrador: {reason}")
         session = manager.create(kind, lote.pasta, title=f"Lote · {lote.projeto}", agent=agent, permission=who.get("permissao") or "auto", prompt=prompt,
                                  model=who.get("modelo") or None, effort=who.get("esforco") or None, tag="lote")  # fmt: skip
         return session.id
@@ -3612,6 +3670,9 @@ def create_app(
                 agents.get(who)
             except AgentError as exc:
                 raise HTTPException(status_code=400, detail=f"o agente {who} não existe mais") from exc
+        for who, label in ((body, ""), (body.orquestrador, "orquestrador: ")):
+            if reason := await asyncio.to_thread(run_problem, who.cli, who.agente, who.modelo, who.esforco):
+                raise HTTPException(status_code=400, detail=label + reason)
         run = {"cli": body.cli, "agente": body.agente, "modelo": body.modelo, "esforco": body.esforco, "permissao": body.permissao}
         try:
             lote = await lotes.create(body.projeto, chosen, estrategia=body.estrategia, paralelo=body.paralelo, run=run,
@@ -3665,6 +3726,8 @@ def create_app(
                 agents.get(body.agente)
             except AgentError as exc:
                 raise HTTPException(status_code=400, detail=f"o agente {body.agente} não existe mais") from exc
+        if reason := run_problem(body.cli, body.agente, body.modelo, body.esforco):
+            raise HTTPException(status_code=400, detail=reason)
         try:
             item = auto.enqueue(body.projeto, body.tarefa, task.get("texto") or task["text"], cli=body.cli, agente=body.agente, modelo=body.modelo,
                                 esforco=body.esforco, permissao=body.permissao, onde=body.onde)  # fmt: skip

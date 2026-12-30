@@ -72,6 +72,8 @@ final class EstadoApp {
     var barra = BarraLateral()
     var uso: Uso = [:]
     var contas: Contas = [:]
+    /// Os modelos de cada CLI e conta, para escolher fora de uma conversa (`lerModelos`).
+    private var modelosDasCLIs: [String: ModelosDaSessao] = [:]
     var perfis: EstadoDosPerfis?
     var ajustes: Ajustes?
     var temas: [TemaDoNucleo] = []
@@ -491,6 +493,13 @@ final class EstadoApp {
             try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled { recado = nil }
         }
+    }
+
+    func modelos(_ cli: String, conta: String = "") -> ModelosDaSessao? { modelosDasCLIs["\(cli)/\(conta)"] }
+
+    func lerModelos(_ cli: String, conta: String = "") async {
+        guard let nucleo, cli == "claude" || cli == "codex", let lidos = try? await nucleo.modelos(cli: cli, conta: conta) else { return }
+        modelosDasCLIs["\(cli)/\(conta)"] = lidos
     }
 
     /// Um pedido ao núcleo a partir de um botão: o erro vira recado.

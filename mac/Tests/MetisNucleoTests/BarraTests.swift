@@ -45,8 +45,67 @@ import Testing
         #expect(RegrasDaBarra.escolha(s, m) == ("Opus 4.9", "Baixa"))
         s.modelo = "haiku"
         s.esforco = "max"
+        #expect(RegrasDaBarra.escolha(s, m) == ("Opus 4.9", "Baixa"))  // o que a CLI diz que está em uso
+        s.statusline = nil  // acabou de trocar: a CLI ainda não disse nada
         #expect(RegrasDaBarra.escolha(s, m) == ("Haiku", "Máxima"))
         #expect(m.forcas(nil) == ["low", "high"] && m.forcas("haiku") == ["low", "medium"])
+    }
+
+    /// O que o núcleo devolve com a lista do Claude Code.
+    private func versoes(atual: String = "null", aviso: String = "null") throws -> ModelosDaSessao {
+        let todas = #"["low","medium","high","xhigh","max"]"#
+        let json = """
+        {"cli":"claude","da_cli":true,"esforcos":\(todas),"padrao":{"modelo":"claude-opus-5-5","esforco":"xhigh"},"atual":{"modelo":\(atual),"esforco":null},"aviso":\(aviso),"modelos":[
+        {"id":"opus","nome":"Opus","familia":"Opus","resolve":"claude-opus-5-6","sem_forca":false,"esforcos":\(todas),"esforco_padrao":null},
+        {"id":"claude-opus-5-6","nome":"Opus 5.6","familia":"Opus","resolve":null,"sem_forca":false,"esforcos":\(todas),"esforco_padrao":null},
+        {"id":"claude-opus-5-5","nome":"Opus 5.5","familia":"Opus","resolve":null,"sem_forca":false,"esforcos":\(todas),"esforco_padrao":null},
+        {"id":"claude-opus-4-6","nome":"Opus 4.6","familia":"Opus","resolve":null,"sem_forca":false,"esforcos":["low","medium","high","max"],"esforco_padrao":null},
+        {"id":"claude-haiku-4-5-20251001","nome":"Haiku 4.5","familia":"Haiku","resolve":null,"sem_forca":true,"esforcos":[],"esforco_padrao":null}]}
+        """
+        return try JSONDecoder().decode(ModelosDaSessao.self, from: Data(json.utf8))
+    }
+
+    @Test func cadaVersaoEUmaOpcao() throws {
+        let m = try versoes()
+        #expect(m.modelos.map(\.rotulo) == ["Opus, sempre a mais nova (hoje 5.6)", "Opus 5.6", "Opus 5.5", "Opus 4.6", "Haiku 4.5"])
+        #expect(m.familias.map(\.count) == [4, 1])
+        #expect(m.nome("opus") == "Opus 5.6" && m.nome("Opus") == "Opus 5.6" && m.nome("claude-opus-4-1") == "Opus 4.1")
+        #expect(m.forcas("claude-opus-4-6") == ["low", "medium", "high", "max"] && m.forcas("claude-haiku-4-5").isEmpty && m.forcas(nil).count == 5)
+        #expect(m.foraDaLista("claude-opus-4-1") && m.foraDaLista("fable") && !m.foraDaLista("opusplan") && !m.foraDaLista("OPUS") && !m.foraDaLista(""))
+        #expect(RegrasDaBarra.nomeDoModelo("claude-sonnet-4-20250514") == "Sonnet 4" && RegrasDaBarra.nomeDoModelo("gpt-6.2-sol") == "gpt-6.2-sol")
+    }
+
+    @Test func avisaQuandoAVersaoNaoEAEscolhida() throws {
+        var s = Sessao(id: "s", title: "t", kind: "claude", status: "waiting", cwd: "/")
+        s.modelo = "claude-opus-4-1"
+        let m = try versoes(atual: #""claude-opus-4-1""#, aviso: #""fora da lista""#)
+        #expect(RegrasDaBarra.avisoDoModelo(s, m) == "fora da lista")
+        // A CLI trocou a aposentada pela mais nova sem dizer nada.
+        s.statusline = LinhaDeEstado(model: "Opus 5.6", model_id: "claude-opus-5-6")
+        #expect(RegrasDaBarra.avisoDoModelo(s, m) == "Você escolheu o Opus 4.1, mas quem está respondendo é o Opus 5.6.")
+        s.modelo = "claude-opus-5-6"
+        #expect(RegrasDaBarra.avisoDoModelo(s, m) == nil)  // o aviso lido era o da escolha anterior
+        s.statusline?.model_id = "claude-opus-5-6[1m]"
+        #expect(RegrasDaBarra.avisoDoModelo(s, m) == nil)
+        s.modelo = "opus"
+        s.statusline?.model_id = "claude-opus-7"
+        #expect(RegrasDaBarra.avisoDoModelo(s, m) == nil)  // o apelido acompanha a mais nova
+        s.modelo = "claude-haiku-4-5-20251001"
+        s.esforco = "high"
+        s.statusline = nil
+        #expect(RegrasDaBarra.escolha(s, m) == ("Haiku 4.5", ""))
+    }
+
+    @Test func oKanbanOfereceAsVersoesEAsForcasDeCadaUma() throws {
+        let m = try versoes()
+        var jeito = JeitoDeRodar(modelo: "claude-opus-4-6", esforco: "xhigh")
+        #expect(jeito.opcoesDeModelo(m).first?.rotulo == "padrão da CLI (Opus 5.5)" && jeito.opcoesDeModelo(m).count == 6)
+        #expect(jeito.opcoesDeModelo(nil).map(\.rotulo) == ["padrão da CLI", "Opus 4.6"])  // a lista ainda não chegou
+        #expect(jeito.comForcaAceita(m).esforco.isEmpty && jeito.comForcaAceita(nil).esforco == "xhigh")
+        jeito.esforco = "max"
+        #expect(jeito.comForcaAceita(m) == jeito && jeito.opcoesDeForca(m).map(\.valor) == ["", "low", "medium", "high", "max"])
+        jeito.modelo = "claude-opus-4-1"
+        #expect(jeito.opcoesDeModelo(m).last?.rotulo == "Opus 4.1 (indisponível)" && jeito.modeloPorExtenso([]) == "Claude · Opus 4.1 · máximo")
     }
 
     @Test func wavDe16BitsMono() {

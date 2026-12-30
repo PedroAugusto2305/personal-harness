@@ -88,6 +88,14 @@ struct BarraView: View {
                 if barra.fila != nil { Button("Não mandar") { barra.desistirDaFila() }.buttonStyle(.plain).foregroundStyle(tema.cor("acct")) }
             }.font(.metis(12)).padding(.horizontal, 6))
         }
+        if let texto = barra.avisoDoModelo {
+            return AnyView(HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(tema.cor("warn"))
+                Text(texto).foregroundStyle(tema.cor("tx")).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button("Fechar") { barra.fecharAvisoDoModelo() }.buttonStyle(.plain).foregroundStyle(tema.cor("mut"))
+            }.font(.metis(12)).padding(.horizontal, 6))
+        }
         return nil
     }
 
@@ -148,14 +156,22 @@ struct BarraView: View {
         Menu {
             if let m = barra.modelos {
                 let padrao = m.padrao.modelo.map { m.nome($0) } ?? (sessao.kind == "claude" ? "o que o Claude Code escolher" : "o do config do Codex")
-                item((m.padrao.do_agente == true ? "O do agente" : "Padrão da CLI") + " (\(padrao))", ligado: sessao.modelo == nil) { barra.escolherModelo(nil) }
-                Divider()
-                ForEach(m.modelos.filter { !(m.padrao.do_agente == true && $0.id == m.padrao.modelo) }) { x in
-                    item(x.nome, ligado: sessao.modelo == x.id) { barra.escolherModelo(x.id) }
+                // A sessão de um agente nasce com o modelo dele escolhido.
+                let noPadrao = sessao.modelo == nil || (m.padrao.do_agente == true && sessao.modelo == m.padrao.modelo)
+                item((m.padrao.do_agente == true ? "O do agente" : "Padrão da CLI") + " (\(padrao))", ligado: noPadrao) { barra.escolherModelo(nil) }
+                ForEach(m.familias, id: \.first?.id) { familia in
+                    Divider()
+                    ForEach(familia) { x in item(x.rotulo, ligado: !noPadrao && m.achar(sessao.modelo)?.id == x.id) { barra.escolherModelo(x.id) } }
+                }
+                if sessao.kind == "claude" {
+                    Divider()
+                    Button("Atualizar a lista") { barra.atualizarModelos() }
                 }
             }
         } label: { rotulo("cpu", simbolo ? "" : modelo.isEmpty ? "Modelo" : modelo) }
             .modifier(MenuDePilula(ajuda: trava ?? "Modelo desta conversa\(simbolo && !modelo.isEmpty ? ": \(modelo)" : "") (vale a partir da próxima resposta)", ligado: trava == nil))
+        let semForca = barra.modelos.map { $0.forcas(sessao.modelo).isEmpty } == true
+        let travaDaForca = trava ?? (semForca ? "O \(modelo.isEmpty ? "modelo" : modelo) não tem ajuste de força" : nil)
         Menu {
             if let m = barra.modelos {
                 item("Padrão" + (m.padrao.esforco.map { " (\(RegrasDaBarra.nomeDaForca($0).lowercased()))" } ?? ""), ligado: sessao.esforco == nil) { barra.escolherForca(nil) }
@@ -166,7 +182,7 @@ struct BarraView: View {
                 }
             }
         } label: { rotulo("gauge.with.needle", simbolo ? "" : forca.isEmpty ? "Força" : forca) }
-            .modifier(MenuDePilula(ajuda: trava ?? "Força do raciocínio desta conversa\(simbolo && !forca.isEmpty ? ": \(forca)" : "")", ligado: trava == nil))
+            .modifier(MenuDePilula(ajuda: travaDaForca ?? "Força do raciocínio desta conversa\(simbolo && !forca.isEmpty ? ": \(forca)" : "")", ligado: travaDaForca == nil))
     }
 
     private func item(_ titulo: String, ligado: Bool, _ acao: @escaping () -> Void) -> some View {

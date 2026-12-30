@@ -16,6 +16,17 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
+@pytest.fixture(autouse=True)
+def sem_o_claude_de_verdade(monkeypatch):
+    """A lista de modelos vem do `claude` instalado: nos testes ele não é chamado (ficam os apelidos)."""
+    from harness_core import modelos
+
+    def refuse(env, cwd):
+        raise modelos.AjusteError("sem o Claude nos testes")
+
+    monkeypatch.setattr(modelos, "read_claude_models", refuse)
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     # Pasta com espaço de propósito: o caminho do relay precisa sobreviver às aspas.

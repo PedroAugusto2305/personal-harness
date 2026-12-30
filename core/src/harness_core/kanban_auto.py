@@ -25,7 +25,7 @@ from typing import Awaitable, Callable
 CLIS = ("claude", "codex")
 INTERRUPTED = "o núcleo reiniciou com a tarefa rodando"
 PERMISSIONS = ("padrao", "manual", "auto", "yolo")
-EFFORTS = ("", "low", "medium", "high", "xhigh")
+EFFORTS = ("", "low", "medium", "high", "xhigh", "max", "ultra")
 PLACES = ("worktree", "pasta")
 #: Quantos itens terminados ficam na lista (o resto sai do arquivo).
 KEEP_DONE = 40

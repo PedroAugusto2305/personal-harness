@@ -30,6 +30,19 @@ public struct ModeloDaBarra: Codable, Sendable, Equatable, Identifiable {
     public var nome: String
     public var esforcos: [String]
     public var esforco_padrao: String?
+    /// Opus, Fable, Sonnet… (nil no Codex).
+    public var familia: String?
+    /// A versão não tem ajuste de força (o Haiku 4.5).
+    public var sem_forca: Bool?
+    /// Só no apelido (`opus`): a versão para a qual ele aponta hoje.
+    public var resolve: String?
+
+    /// O nome numa lista: "Opus 5.5" ou, no apelido, "Opus, sempre a mais nova (hoje 5.6)".
+    public var rotulo: String {
+        guard let resolve else { return nome }
+        let hoje = RegrasDaBarra.nomeDoModelo(resolve)
+        return "\(nome), sempre a mais nova (hoje \(hoje.hasPrefix(nome + " ") ? String(hoje.dropFirst(nome.count + 1)) : hoje))"
+    }
 }
 
 /// Modelos e forças da conversa, o padrão da CLI (ou do agente) e o escolhido.
@@ -43,16 +56,44 @@ public struct ModelosDaSessao: Codable, Sendable, Equatable {
     public var modelos: [ModeloDaBarra]
     public var esforcos: [String]
     public var padrao: Escolha
-    public var atual: Escolha
+    /// A escolha da conversa (nil na lista pedida fora de uma conversa).
+    public var atual: Escolha?
+    /// A lista é a que a CLI informou (dá para dizer que uma versão não está nela).
+    public var da_cli: Bool?
+    /// A versão desta conversa saiu da lista.
+    public var aviso: String?
 
+    public func achar(_ id: String?) -> ModeloDaBarra? {
+        guard let id, !id.isEmpty else { return nil }
+        return modelos.first { $0.id == id } ?? modelos.first { RegrasDaBarra.mesmoModelo($0.id, id) }
+    }
+
+    /// A versão por extenso: o apelido aparece com a versão de hoje.
     public func nome(_ id: String?) -> String {
         guard let id, !id.isEmpty else { return "" }
-        return modelos.first { $0.id == id }?.nome ?? id
+        guard let m = achar(id) else { return RegrasDaBarra.nomeDoModelo(id) }
+        return m.resolve.map(RegrasDaBarra.nomeDoModelo) ?? m.nome
+    }
+
+    /// Os modelos por família, na ordem da CLI (o Codex vem num grupo só).
+    public var familias: [[ModeloDaBarra]] {
+        var grupos: [[ModeloDaBarra]] = []
+        for m in modelos {
+            if let ultimo = grupos.last?.first, ultimo.familia == m.familia { grupos[grupos.count - 1].append(m) } else { grupos.append([m]) }
+        }
+        return grupos
+    }
+
+    /// A versão não está na lista que a CLI informou. Um nome que ela resolve sozinha (`opusplan`, o de outro provedor) não conta.
+    public func foraDaLista(_ id: String) -> Bool {
+        guard da_cli == true, !id.isEmpty, achar(id) == nil else { return false }
+        return cli == "claude" ? id.lowercased().hasPrefix("claude-") || RegrasDaBarra.apelidos.contains(id.lowercased()) : !id.contains("/")
     }
 
     /// As forças que valem para um modelo (nil: o padrão).
     public func forcas(_ modelo: String?) -> [String] {
-        let achado = modelos.first { $0.id == (modelo ?? padrao.modelo) }
+        let achado = achar(modelo ?? padrao.modelo)
+        if achado?.sem_forca == true { return [] }
         return achado.flatMap { $0.esforcos.isEmpty ? nil : $0.esforcos } ?? esforcos
     }
 }
@@ -93,11 +134,38 @@ public enum RegrasDaBarra {
         return forcas.first { $0.id == id }?.nome ?? id
     }
 
-    /// O que os botões mostram: a escolha da conversa; sem ela, o que a CLI informa ou o padrão dela.
+    public static let apelidos = ["fable", "opus", "sonnet", "haiku"]
+
+    /// `claude-opus-5-5` → "Opus 5.5"; `opus` → "Opus"; o resto fica como está.
+    public static func nomeDoModelo(_ id: String) -> String {
+        if apelidos.contains(id.lowercased()) { return id.capitalized }
+        guard let r = id.wholeMatch(of: /claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?/) else { return id }
+        return "\(r.1.capitalized) \(r.2)" + (r.3.map { ".\($0)" } ?? "")
+    }
+
+    /// O mesmo modelo, sem contar maiúscula, a data do lançamento nem a variação de contexto (`[1m]`).
+    public static func mesmoModelo(_ a: String, _ b: String) -> Bool {
+        func base(_ id: String) -> String { id.lowercased().replacing(/\[[^\]]*\]$/, with: "").replacing(/-\d{8}$/, with: "") }
+        return base(a) == base(b)
+    }
+
+    /// O que os botões mostram: o que a CLI diz que está em uso; antes disso, a escolha da conversa ou o padrão.
     public static func escolha(_ s: Sessao, _ m: ModelosDaSessao?) -> (modelo: String, forca: String) {
         let linha = s.kind == "claude" ? s.statusline : nil
-        let modelo = s.modelo.map { m?.nome($0) ?? $0 } ?? linha?.model ?? m?.nome(m?.padrao.modelo) ?? ""
-        return (modelo, nomeDaForca(s.esforco ?? linha?.effort ?? m?.padrao.esforco))
+        let modelo = linha?.model ?? s.modelo.map { m?.nome($0) ?? nomeDoModelo($0) } ?? m?.nome(m?.padrao.modelo) ?? ""
+        let escolhido = s.modelo ?? m?.padrao.modelo
+        if m?.achar(linha?.model_id ?? escolhido)?.sem_forca == true { return (modelo, "") }
+        return (modelo, nomeDaForca(linha?.effort ?? s.esforco ?? m?.padrao.esforco))
+    }
+
+    /// A versão escolhida não é a que responde (a CLI troca uma aposentada pela mais nova sem dizer nada), ou saiu da lista.
+    public static func avisoDoModelo(_ s: Sessao, _ m: ModelosDaSessao?) -> String? {
+        guard let escolhido = s.modelo else { return nil }
+        if s.kind == "claude", let usando = s.statusline?.model_id, escolhido.lowercased().hasPrefix("claude-"), !mesmoModelo(escolhido, usando) {
+            return "Você escolheu o \(nomeDoModelo(escolhido)), mas quem está respondendo é o \(s.statusline?.model ?? nomeDoModelo(usando))."
+        }
+        // O aviso é da leitura feita com esta escolha: logo depois de uma troca ele ainda é o da anterior.
+        return m?.atual?.modelo == escolhido ? m?.aviso : nil
     }
 
     private static let extensoes: [String: String] = {
@@ -229,7 +297,15 @@ extension Formato {
 }
 
 extension Nucleo {
-    public func modelos(_ id: String) async throws -> ModelosDaSessao { try await get("/sessions/\(Nucleo.codificar(id))/modelos") }
+    /// `atualizar`: pergunta de novo à CLI quais versões ela tem.
+    public func modelos(_ id: String, atualizar: Bool = false) async throws -> ModelosDaSessao {
+        try await get("/sessions/\(Nucleo.codificar(id))/modelos" + (atualizar ? "?atualizar=true" : ""))
+    }
+
+    /// Os modelos de uma CLI fora de uma conversa (conta vazia: a em uso).
+    public func modelos(cli: String, conta: String = "") async throws -> ModelosDaSessao {
+        try await get("/modelos/\(Nucleo.codificar(cli))" + (conta.isEmpty ? "" : "?conta=\(Nucleo.codificar(conta))"))
+    }
 
     /// Troca o modelo e a força (nil: o padrão). O núcleo reabre a mesma conversa; a sessão nova toma o lugar desta.
     public func ajustar(_ id: String, modelo: String?, esforco: String?) async throws -> (sessao: Sessao, reabriu: Bool) {

@@ -12,6 +12,7 @@
 #   METIS_BANCADA_AJUSTES=1 mac/scripts/isolado.sh --tela ajustes:contas            # com contas, 30 dias de uso, comandos e skills
 #   METIS_BANCADA_WORKTREES=1 mac/scripts/isolado.sh --tela terminais                # com worktrees: fixada, apelido, cor, mudança sem commit
 #   METIS_BANCADA_AUTOMACOES=1 mac/scripts/isolado.sh --tela automacoes               # com automações: publicada, na aprovação, com erro
+#   METIS_BANCADA_MODELO=claude-opus-4-1 mac/scripts/isolado.sh                     # a 1ª conversa nessa versão (a 4.1 não existe mais: aparece o aviso)
 #   METIS_BANCADA_ANTES='curl …' mac/scripts/isolado.sh …    # roda depois de criar as sessões ($URL, $TOKEN, $S1)
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
@@ -77,9 +78,9 @@ for p in loja vazia; do pedir POST /projects "{\"path\":\"$TMP/projetos/$p\"}" >
 python3 "$AQUI/scripts/isolado/semear.py" nucleo || echo "aviso: agentes e rotinas não entraram"
 # Sem o agendador (METIS_TESTE_RAPIDO) o núcleo não procura artefatos sozinho.
 pedir GET "/artefatos?atualizar=true" >/dev/null || echo "aviso: artefatos não entraram"
-criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"${4:+,\"agent\":\"$4\"}}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
+criar() { pedir POST /sessions "{\"kind\":\"$1\",\"cwd\":\"$2\",\"title\":\"$3\"${4:+,\"agent\":\"$4\"}${5:+,\"model\":\"$5\"}}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])'; }
 export S1 S2 S3
-S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
+S1=$(criar claude "$TMP/projetos/loja" "Entrega da mensagem" "${METIS_BANCADA_AGENTE:-}" "${METIS_BANCADA_MODELO:-}"); S2=$(criar shell "$TMP/projetos/loja" "Terminal"); S3=$(criar claude "$TMP/projetos/vazia" "Conversa nova")
 [[ "${METIS_BANCADA_QUADROS:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" quadros "$TMP/Brain" || echo "aviso: os quadros não entraram"
 [[ "${METIS_BANCADA_AUTOMACOES:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" automacoes "$CASA" || echo "aviso: as automações não entraram"
 [[ "${METIS_BANCADA_ESTUDO:-}" != 1 ]] || python3 "$AQUI/scripts/isolado/semear.py" estudo "$TMP/Brain" "$CASA" || echo "aviso: o estudo não entrou"

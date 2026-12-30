@@ -40,6 +40,7 @@ final class BarraDoAgente {
     @ObservationIgnored private var escolheuNoMenu = false
     private(set) var aplicando: String?
     private(set) var modelos: ModelosDaSessao?
+    private var avisoFechado: String?
     var sugestao: Sugestao?
     let ditado = Ditado()
 
@@ -382,10 +383,26 @@ final class BarraDoAgente {
 
     // MARK: - Modelo e força
 
-    func lerModelos() async {
+    func lerModelos(atualizar: Bool = false) async {
         guard let nucleo = app.nucleo else { return }
-        if let lidos = try? await nucleo.modelos(sessao) { modelos = lidos }
+        let id = sessao
+        if let lidos = try? await nucleo.modelos(id, atualizar: atualizar), id == sessao { modelos = lidos }
     }
+
+    /// Pergunta de novo à CLI quais versões ela tem (saiu uma nova).
+    func atualizarModelos() {
+        Task {
+            await lerModelos(atualizar: true)
+            app.avisarAqui(modelos?.da_cli == true ? "Lista de modelos atualizada." : "A CLI não informou os modelos: ficam os nomes gerais.")
+        }
+    }
+
+    /// A versão em uso não é a escolhida, ou saiu da lista. Fechado, só volta se mudar.
+    var avisoDoModelo: String? {
+        guard let s = dados, let texto = RegrasDaBarra.avisoDoModelo(s, modelos), texto != avisoFechado else { return nil }
+        return texto
+    }
+    func fecharAvisoDoModelo() { avisoFechado = avisoDoModelo }
 
     /// Por que não dá para trocar o modelo agora (nil: dá).
     var travaDoModelo: String? {

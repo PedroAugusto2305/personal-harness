@@ -21,7 +21,7 @@ A regra mora em `MetisNucleo` (`Conversa`, `Markdown`, `RealceDeCodigo`, `TelaDo
 
 - **Conversa** (`Conversa/`): lê `GET /sessions/{id}/conversa` a cada 0,9 s com o agente trabalhando e 2,5 s parado. Markdown por `AttributedString`, texto selecionável em `NSTextView`, código pintado, tabelas, ferramentas agrupadas, diff, plano, imagens e anexos com zoom e Quick Look, cartão do artefato publicado, busca (⌘F). ⌘⇧T alterna conversa e terminal, por sessão.
 - **Mermaid:** um `WKWebView` escondido desenha e devolve PDF vetorial; o que aparece é imagem nativa. Desliga depois de 60 s sem uso (`Recursos/mermaid.min.js`).
-- **Barra** (`Barra/`): rascunho por sessão, `/` comandos, `@` notas do Brain, anexos por botão, colagem ou arrastar, ditado (⌘⇧M), modelo e força. Quem entrega a mensagem é o núcleo.
+- **Barra** (`Barra/`): rascunho por sessão, `/` comandos, `@` notas do Brain, anexos por botão, colagem ou arrastar, ditado (⌘⇧M), modelo (cada versão, de `GET /sessions/{id}/modelos`) e força. Quem entrega a mensagem é o núcleo. Fora de uma conversa, a lista vem de `estado.lerModelos(cli, conta:)` e o campo é o `CampoDeModelo`.
 - **Menu do agente:** com um menu aberto no terminal, a mensagem espera e o terminal aparece na frente da conversa, com **Voltar à conversa**. A leitura (`TelaDoAgente`) conta da última linha escrita, e não do pé da tela.
 - **Barra de status:** janelas de 5 horas e 7 dias, contexto, custo da sessão e o núcleo.
 

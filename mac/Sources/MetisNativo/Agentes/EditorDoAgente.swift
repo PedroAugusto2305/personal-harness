@@ -156,7 +156,7 @@ private struct PapelDoAgente: View {
                 Rotulado(rotulo: "Comando", texto: "A CLI e os argumentos de sempre, como você digitaria no terminal.") { LinhaDeTexto(dica: "opencode, aider --model sonnet…", texto: $editor.rascunho.command, mono: true) }
             } else {
                 HStack(alignment: .top, spacing: 14) {
-                    Rotulado(rotulo: "Modelo") { LinhaDeTexto(dica: "o padrão da CLI", texto: $editor.rascunho.model) }
+                    Rotulado(rotulo: "Modelo") { CampoDeModelo(estado: estado, cli: cli, conta: editor.rascunho.account, dica: "o padrão da CLI", texto: $editor.rascunho.model) }
                     Rotulado(rotulo: "Conta") {
                         Picker("Conta", selection: $editor.rascunho.account) {
                             Text("a conta em uso").tag("")

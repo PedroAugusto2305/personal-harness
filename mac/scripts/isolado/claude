@@ -24,6 +24,19 @@ if "--version" in sys.argv:
     print("0.0.0 (Claude de mentira)")
     sys.exit(0)
 
+MODELO = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else "opus"
+FORCA = sys.argv[sys.argv.index("--effort") + 1] if "--effort" in sys.argv else "high"
+VERSOES = [("opus", "claude-opus-5-6", "Opus 5.6"), ("sonnet", "claude-sonnet-5-6", "Sonnet 5.6"), ("haiku", "claude-haiku-5-5", "Haiku 5.5"),
+           ("claude-opus-5-5", "claude-opus-5-5", "Opus 5.5"), ("claude-opus-4-6", "claude-opus-4-6", "Opus 4.6"), ("claude-haiku-4-5-20251001", "claude-haiku-4-5-20251001", "Haiku 4.5")]
+if "-p" in sys.argv and "stream-json" in sys.argv:
+    # A lista de modelos que o núcleo pede (`initialize`), no formato do Claude Code.
+    forcas = lambda i: {} if "haiku-4" in i else {"supportsEffort": True, "supportedEffortLevels": ["low", "medium", "high", *(["xhigh"] if "4-6" not in i else []), "max"]}  # noqa: E731
+    lista = [{"value": v, "resolvedModel": i, "displayName": n, **forcas(i)} for v, i, n in [("default", *VERSOES[0][1:]), *VERSOES]]
+    print(json.dumps({"type": "control_response", "response": {"subtype": "success", "request_id": "metis", "response": {"models": lista}}}))
+    sys.exit(0)
+# Como o de verdade: a versão que não existe mais vira a mais nova, sem aviso.
+_, MODELO_ID, MODELO_NOME = next((v for v in VERSOES if MODELO.lower() in v[:2]), VERSOES[0])
+
 URL, SESSAO, TOKEN = (os.environ.get(k, "") for k in ("HARNESS_CORE_URL", "HARNESS_SESSION_ID", "HARNESS_TOKEN"))
 CWD = os.getcwd()
 AQUI = Path(__file__).resolve().parent
@@ -50,9 +63,9 @@ def gancho(nome: str, **corpo) -> None:
 
 def linha_de_estado() -> None:
     avisar(f"/hooks/statusline?session={SESSAO}", {
-        "transcript_path": str(ARQUIVO), "cwd": CWD, "model": {"id": "claude-opus-de-mentira", "display_name": "Opus de mentira"},
+        "transcript_path": str(ARQUIVO), "cwd": CWD, "model": {"id": MODELO_ID, "display_name": MODELO_NOME},
         "context_window": {"used_percentage": estado["ctx"] / 2000, "context_window_size": 200_000, "current_usage": {"input_tokens": estado["ctx"]}},
-        "cost": {"total_cost_usd": estado["custo"]}, "effort": {"level": "high"},
+        "cost": {"total_cost_usd": estado["custo"]}, "effort": {"level": FORCA},
         "rate_limits": {"five_hour": {"used_percentage": int(os.environ.get("METIS_BANCADA_LIMITE") or 37), "resets_at": time.time() + 9000}, "seven_day": {"used_percentage": 84, "resets_at": time.time() + 260_000}},
     })
 

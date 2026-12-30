@@ -101,7 +101,7 @@ public struct JeitoDeRodar: Codable, Sendable, Equatable {
     public var cli = "claude"
     public var agente = ""
     public var modelo = ""
-    /// Vazio (o padrão), `low`, `medium`, `high` ou `xhigh`.
+    /// Vazio (o padrão), `low`, `medium`, `high`, `xhigh`, `max` ou `ultra` (o que o modelo aceitar).
     public var esforco = ""
     /// `auto`, `manual`, `padrao` ou `yolo`.
     public var permissao = "auto"
@@ -117,11 +117,34 @@ public struct JeitoDeRodar: Codable, Sendable, Equatable {
         self.onde = onde
     }
 
-    public static func modelos(_ cli: String) -> [(valor: String, rotulo: String)] {
-        cli == "codex" ? [("", "padrão da CLI"), ("gpt-5.5", "GPT-5.5"), ("gpt-5.5-codex", "GPT-5.5 Codex"), ("gpt-5.5-mini", "GPT-5.5 mini")]
-            : [("", "padrão da CLI"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
+    /// As versões para escolher. A guardada que saiu da lista (ou a lista que ainda não chegou) continua aparecendo.
+    public func opcoesDeModelo(_ lista: ModelosDaSessao?, agente: Agente? = nil) -> [(valor: String, rotulo: String)] {
+        let padrao = lista?.nome(lista?.padrao.modelo) ?? ""
+        var opcoes = [("", agente?.model.flatMap(\.nadaSeVazio).map { "o do agente (\(lista?.nome($0) ?? RegrasDaBarra.nomeDoModelo($0)))" } ?? (padrao.isEmpty ? "padrão da CLI" : "padrão da CLI (\(padrao))"))]
+        opcoes += lista?.modelos.map { ($0.id, $0.rotulo) } ?? []
+        if !modelo.isEmpty, !opcoes.contains(where: { $0.0 == modelo }) {
+            opcoes.append((modelo, RegrasDaBarra.nomeDoModelo(modelo) + (lista?.foraDaLista(modelo) == true ? " (indisponível)" : "")))
+        }
+        return opcoes
     }
-    public static let esforcos: [(valor: String, rotulo: String)] = [("", "padrão"), ("low", "baixo"), ("medium", "médio"), ("high", "alto"), ("xhigh", "máximo")]
+
+    /// As forças que o modelo escolhido (ou o do agente, ou o padrão) aceita.
+    public func opcoesDeForca(_ lista: ModelosDaSessao?, agente: Agente? = nil) -> [(valor: String, rotulo: String)] {
+        let aceitas = lista?.forcas(modelo.nadaSeVazio ?? agente?.model?.nadaSeVazio) ?? ["low", "medium", "high", "xhigh"]
+        return Self.esforcos.filter { $0.valor.isEmpty || aceitas.contains($0.valor) || $0.valor == esforco }
+    }
+
+    /// Depois de trocar o modelo: a força que ele não aceita volta ao padrão.
+    public func comForcaAceita(_ lista: ModelosDaSessao?, agente: Agente? = nil) -> JeitoDeRodar {
+        guard let lista, !esforco.isEmpty, !lista.forcas(modelo.nadaSeVazio ?? agente?.model?.nadaSeVazio).contains(esforco) else { return self }
+        var novo = self
+        novo.esforco = ""
+        return novo
+    }
+
+    public static let esforcos: [(valor: String, rotulo: String)] = [
+        ("", "padrão"), ("minimal", "mínimo"), ("low", "baixo"), ("medium", "médio"), ("high", "alto"), ("xhigh", "extra alto"), ("max", "máximo"), ("ultra", "ultra"),
+    ]
     public static let permissoes: [(valor: String, rotulo: String)] = [
         ("auto", "Automático (a CLI decide o que é seguro)"), ("manual", "Pedir aprovação (para no meio, à sua espera)"),
         ("padrao", "Como está configurado na CLI"), ("yolo", "Acesso total, sem perguntar"),
@@ -141,7 +164,7 @@ public struct JeitoDeRodar: Codable, Sendable, Equatable {
     }
 
     func nomeDoModelo(_ agente: Agente?) -> String {
-        modelo.isEmpty ? agente?.model ?? "" : Self.modelos(cli).first { $0.valor == modelo }?.rotulo ?? modelo
+        RegrasDaBarra.nomeDoModelo(modelo.nadaSeVazio ?? agente?.model ?? "")
     }
 
     /// Quem roda: o agente ou a CLI.
