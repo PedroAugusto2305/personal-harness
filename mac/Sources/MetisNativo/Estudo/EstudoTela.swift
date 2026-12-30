@@ -342,6 +342,7 @@ struct ConversaDeEstudo: View {
             }
             .scrollIndicators(.never)
             Spacer(minLength: 0)
+            if let s = estudo.conversa { ContadorDaConversa(estado: estado, sessao: s) }
             if estudo.quemFala != nil { BotaoDeSimbolo(simbolo: "plus", ajuda: "Nova conversa de estudo", tamanho: 26) { estudo.estudar(.conversa) }.disabled(estudo.abrindo != nil) }
             MenuDeSimbolo(simbolo: "ellipsis", ajuda: "Mais", tamanho: 26) {
                 if let s = estudo.conversa {

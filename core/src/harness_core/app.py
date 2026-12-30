@@ -3317,6 +3317,21 @@ def create_app(
         answer = conversa.page(state, fonte, apos, antes, limite)
         return {"disponivel": True, "cli": session.kind, **answer, "cwd": answer["cwd"] or session.cwd}
 
+    @app.get("/sessions/{session_id}/conversa/tempo", dependencies=[Depends(require_token)])
+    async def session_conversation_time(session_id: str) -> dict:
+        """O tempo de trabalho da conversa: `segundos` até agora e se o contador está `correndo`.
+        Sem conversa ainda, `segundos` vem nulo."""
+        session = manager.get(session_id)
+        if session is None:
+            raise HTTPException(status_code=404, detail="sessão não encontrada")
+        if session.kind not in ("claude", "codex"):
+            raise HTTPException(status_code=400, detail="só o Claude e o Codex têm conversa")
+        transcript = await asyncio.to_thread(transcript_of, session)
+        if not transcript or not os.path.exists(os.path.expanduser(transcript)):
+            return {"segundos": None, "correndo": False}
+        state = await asyncio.to_thread(conversa.read, transcript, session.kind)
+        return conversa.tempo(state, time.time(), session.status == "working", session.status_desde, session.status != "exited")
+
     @app.get("/conversa/imagem", dependencies=[Depends(require_token_or_query)])
     def conversation_image(fonte: str, ref: str) -> Response:
         """Imagem que mora dentro do transcript (colada por você, devolvida por uma ferramenta)."""

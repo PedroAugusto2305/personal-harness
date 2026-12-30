@@ -179,3 +179,25 @@ import Testing
         #expect(!ArtefatoCitado.publica("ArtifactComments") && !ArtefatoCitado.publica("Bash") && !ArtefatoCitado.publica(nil))
     }
 }
+
+@Suite struct TempoDaConversaTests {
+    @Test func oTextoVaiDeMinutosAHoras() {
+        #expect([0, 59, 60, 754, 3600, 5100, 90_000].map { TempoDaConversa.texto($0) } == ["<1min", "<1min", "1min", "12min", "1h", "1h 25min", "25h"])
+    }
+
+    @Test func correndoAndaSozinhoEParadoNao() {
+        let lido = Date(timeIntervalSince1970: 1_790_000_000)
+        #expect(TempoDaConversa(segundos: 100, correndo: true, lidoEm: lido).total(em: lido.addingTimeInterval(20)) == 120)
+        #expect(TempoDaConversa(segundos: 100, correndo: false, lidoEm: lido).total(em: lido.addingTimeInterval(9000)) == 100)
+    }
+
+    @Test func leituraIgualNaoTrocaEDiferenteTroca() {
+        let lido = Date(timeIntervalSince1970: 1_790_000_000)
+        let antes = TempoDaConversa(segundos: 100, correndo: true, lidoEm: lido)
+        #expect(antes.trocar(por: .init(segundos: 121, correndo: true, lidoEm: lido.addingTimeInterval(20))) == antes)
+        let parou = TempoDaConversa(segundos: 110, correndo: false, lidoEm: lido.addingTimeInterval(20))
+        #expect(antes.trocar(por: parou) == parou)
+        let pulou = TempoDaConversa(segundos: 300, correndo: true, lidoEm: lido.addingTimeInterval(20))
+        #expect(antes.trocar(por: pulou) == pulou)
+    }
+}
