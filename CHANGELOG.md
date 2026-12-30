@@ -2,6 +2,12 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v2.3.2 · página do navegador não aparece mais por cima do app nem sai cortada
+
+Lançada pelo `metis lancar`, com os commits desde a v2.3.1.
+
+- **Correções:** página do navegador não aparece mais por cima do app nem sai cortada.
+
 ## v2.3.1 · a sincronização lê uma visão do Notion e não esgota mais a cota do plano gratuito
 
 Lançada pelo `metis lancar`, com os commits desde a v2.3.0.
