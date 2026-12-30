@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from harness_core.notion_sync import BLOQUEADA, NotionSync, NotionSyncError, ler_corpo
+from harness_core.notion_sync import BLOQUEADA, NotionSync, NotionSyncError, ler_corpo, montar_corpo
 
 from .test_v098a import FakeCore, run_cli
 from .test_v098c_kanban import AUTH, core  # noqa: F401
@@ -19,6 +19,7 @@ from .test_v110_cartao import make, note
 
 BANCO = "445e44d8-b1a4-813c-8d3a-000b4397cf51"
 PAGINA = "445e44d8b1a4818ca124c6f564310260"
+VISAO = "446e44d8-b1a4-810f-91df-000c813cf6a1"
 
 
 class FakeNotion:
@@ -28,6 +29,8 @@ class FakeNotion:
         self.chamadas: list[str] = []
         self.quebra: Exception | None = None
         self.mais = False
+        self.por_vez = 100
+        self.filtro = ""
 
     # --- o que o Pedro faz no Notion
     def nova(self, titulo: str, status: str = "Pendente", corpo: str = "", **props) -> str:
@@ -58,10 +61,16 @@ class FakeNotion:
         return {"content": [{"type": "text", "text": json.dumps(getattr(self, nome.replace("-", "_"))(args))}]}
 
     def notion_query_data_sources(self, args: dict) -> dict:
-        assert args["data"]["data_source_url"] == f"collection://{BANCO}"
-        assert PAGINA in args["data"]["filter"]["filters"][0]["value"]["value"]
-        linhas = [{**{k: v for k, v in p.items() if v is not None}, "url": f"https://app.notion.com/p/{k}"} for k, p in self.paginas.items()]
-        return {"results": linhas, "has_more": self.mais}
+        dados = args["data"]
+        assert (dados["mode"], dados["view_url"]) == ("view", f"view://{VISAO}")  # as outras gastam a cota do plano
+        outra = {"Tarefa": "De outro projeto", "Status": "Pendente", "Projeto": f'["https://app.notion.com/p/{"9" * 32}"]', "url": f"https://app.notion.com/p/{'8' * 32}"}
+        dona = f'["https://app.notion.com/p/{PAGINA}"]'
+        linhas = [{**{k: v for k, v in p.items() if v is not None}, "Projeto": dona, "url": f"https://app.notion.com/p/{k}"} for k, p in self.paginas.items()]
+        linhas.insert(0, outra)
+        inicio = int(dados.get("start_cursor", 0))
+        fim = inicio + self.por_vez
+        resposta = {"results": linhas[inicio:fim], "has_more": self.mais or fim < len(linhas)}
+        return resposta | ({"next_cursor": str(fim)} if fim < len(linhas) else {})
 
     def notion_create_pages(self, args: dict) -> dict:
         assert args["parent"]["data_source_id"] == BANCO
@@ -76,6 +85,8 @@ class FakeNotion:
         return {"page_id": args["page_id"]}
 
     def notion_fetch(self, args: dict) -> dict:
+        if args["id"] == f"view://{VISAO}":
+            return {"text": f'<view url="x">\n{{"name":"MÊTIS (não filtrar)",{self.filtro}"type":"table"}}\n</view>'}
         return {"text": f"<page>\n<content>\n{self.corpos[args['id']]}\n</content>\n</page>"}
 
 
@@ -85,7 +96,7 @@ def par(settings):
     notion = FakeNotion()
     sync = NotionSync(settings.home, notion, kanban)
     kanban.on_rename, kanban.on_delete = sync.renomeou, sync.excluiu
-    sync.ligar("Alfa", "notion-pessoal", f"https://app.notion.com/p/{PAGINA}?pvs=204", f"collection://{BANCO}", "Seller Pro")
+    sync.ligar("Alfa", "notion-pessoal", f"https://app.notion.com/p/{PAGINA}?pvs=204", f"collection://{BANCO}", "Seller Pro", f"view://{VISAO}")
     return SimpleNamespace(kanban=kanban, notion=notion, sync=sync, volta=lambda: sync.sincronizar("Alfa"), settings=settings)
 
 
@@ -267,6 +278,47 @@ def test_an_empty_or_partial_answer_cancels_nothing(par):
     assert all(p["Status"] != "Cancelada" for p in paginas.values())
 
 
+def test_every_page_of_the_view_is_read(par):
+    par.notion.por_vez = 1
+    for n in range(4):
+        par.notion.nova(f"Do Notion {n}")
+    assert par.volta()["aqui"] == 4
+    assert not any(t["texto"] == "De outro projeto" for t in par.kanban.tasks("Alfa"))
+    assert par.volta() == {"aqui": 0, "la": 0, "erros": []}
+
+
+def test_a_filter_on_the_view_cancels_nothing(par):
+    par.volta()
+    chave = next(k for k, p in par.notion.paginas.items() if p["Tarefa"] == "Revisar o PR")
+    par.notion.paginas.pop(chave)
+    par.notion.filtro = '"advancedFilter":{"operator":"and"},'
+    par.volta()
+    par.volta()
+    for _ in range(2):
+        with pytest.raises(NotionSyncError, match="filtro"):
+            par.volta()
+    assert not tarefa(par, "Revisar o PR")["cancelled"]
+    par.notion.filtro = ""
+    par.volta()
+    assert tarefa(par, "Revisar o PR")["cancelled"]
+
+
+def test_a_link_from_2_3_0_asks_for_the_view_and_keeps_the_pairs(par):
+    par.volta()
+    dados = json.loads(par.sync.path.read_text(encoding="utf-8"))
+    dados["projetos"]["Alfa"].pop("visao")
+    par.sync.path.write_text(json.dumps(dados), encoding="utf-8")
+    with pytest.raises(NotionSyncError, match="--visao"):
+        par.volta()
+    par.sync.ligar("Alfa", "notion-pessoal", PAGINA, BANCO, "Seller Pro", VISAO)
+    parado(par)
+
+
+def test_angle_brackets_reach_notion_and_come_back():
+    corpo = montar_corpo({"descricao": "Custa $5, em docs/<andar>-nota.md e `<nome>`", "subtarefas": [{"texto": "criar <nome>", "feita": False}]})
+    assert corpo == "Custa \\$5, em docs/\\<andar>-nota.md e `<nome>`\n\n## Passos\n\n- [ ] criar \\<nome>"
+
+
 def test_errors_are_kept_and_a_broken_file_stops_everything(par):
     par.notion.quebra = RuntimeError("login vencido")
     with pytest.raises(RuntimeError):
@@ -284,7 +336,7 @@ def test_errors_are_kept_and_a_broken_file_stops_everything(par):
 
 def test_only_a_notion_account_links(par):
     with pytest.raises(NotionSyncError, match="não é uma conta do Notion"):
-        par.sync.ligar("Alfa", "slack-x", PAGINA, BANCO, "Seller Pro")
+        par.sync.ligar("Alfa", "slack-x", PAGINA, BANCO, "Seller Pro", VISAO)
 
 
 def test_page_body_drops_what_is_not_text():
@@ -295,7 +347,7 @@ def test_page_body_drops_what_is_not_text():
 def test_routes_and_cli(core, settings, monkeypatch, capsys):  # noqa: F811
     client, app, *_ = core
     make(settings)
-    corpo = {"conta": "notion-pessoal", "pagina": PAGINA, "banco": BANCO, "contexto": "Seller Pro"}
+    corpo = {"conta": "notion-pessoal", "pagina": PAGINA, "banco": BANCO, "contexto": "Seller Pro", "visao": VISAO}
     assert client.put("/kanban/Alfa/notion", json=corpo, headers=AUTH).status_code == 404  # sem a conta
     app.state.notion_sync.connectors = FakeNotion()
     assert client.put("/kanban/Alfa/notion", json=corpo, headers=AUTH).json() == {"projeto": "Alfa", "tarefas": 0}
@@ -311,7 +363,7 @@ def test_routes_and_cli(core, settings, monkeypatch, capsys):  # noqa: F811
     assert client.get("/kanban/notion", headers=AUTH).json() == []
 
     fake = FakeCore({("PUT", "/kanban/Seller%20Agents/notion"): {}, ("GET", "/kanban/notion"): [{**ligado, "erro": "login vencido"}]})
-    argv = ["notion", "ligar", "Seller Agents", "--pagina", PAGINA, "--banco", BANCO, "--contexto", "Seller Pro"]
+    argv = ["notion", "ligar", "Seller Agents", "--pagina", PAGINA, "--banco", BANCO, "--visao", VISAO, "--contexto", "Seller Pro"]
     assert run_cli(monkeypatch, settings, fake, argv) == 0 and fake.calls[-1][2] == corpo
     assert run_cli(monkeypatch, settings, fake, ["notion", "ver"]) == 0
     assert re.search(r"Alfa: 2 tarefa.*\n  erro: login vencido", capsys.readouterr().out)

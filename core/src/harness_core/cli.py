@@ -368,7 +368,7 @@ def _core_running(home) -> bool:
 
 
 def _notion_command(home, args) -> int:
-    """metis notion ver | ligar <projeto> --pagina … --banco … --contexto … | desligar <projeto>."""
+    """metis notion ver | ligar <projeto> --pagina … --banco … --visao … --contexto … | desligar <projeto>."""
     if args.acao == "ver":
         items = _core(home, "GET", "/kanban/notion")
         if args.json:
@@ -388,10 +388,10 @@ def _notion_command(home, args) -> int:
         _core(home, "DELETE", path)
         print(f"{args.projeto} desligado do Notion; as tarefas ficam nos dois lados")
         return 0
-    if not (args.pagina and args.banco and args.contexto):
-        print("faltou --pagina, --banco ou --contexto", file=sys.stderr)
+    if not (args.pagina and args.banco and args.visao and args.contexto):
+        print("faltou --pagina, --banco, --visao ou --contexto", file=sys.stderr)
         return 1
-    _core(home, "PUT", path, {"conta": args.conta, "pagina": args.pagina, "banco": args.banco, "contexto": args.contexto})
+    _core(home, "PUT", path, {"conta": args.conta, "pagina": args.pagina, "banco": args.banco, "contexto": args.contexto, "visao": args.visao})
     print(f"{args.projeto} ligado ao Notion; a primeira volta sai em segundos")
     return 0
 
@@ -714,6 +714,7 @@ def main(argv: list[str] | None = None) -> int:
     notion.add_argument("--conta", default="notion-pessoal", help="ligar: id da conta em Conectores")
     notion.add_argument("--pagina", default="", help="ligar: endereço da página do projeto no Notion")
     notion.add_argument("--banco", default="", help="ligar: id da fonte de dados das tarefas (collection://…)")
+    notion.add_argument("--visao", default="", help="ligar: a visão sem filtro do banco, que a MÊTIS lê (view://…)")
     notion.add_argument("--contexto", default="", help="ligar: o Contexto das tarefas novas (ex.: Seller Pro)")
     reminder = sub.add_parser("lembrete", help="agenda um lembrete no Slack (toca no iPhone)")
     reminder.add_argument("texto")

@@ -359,6 +359,7 @@ class NotionLink(BaseModel):
     pagina: str = Field(min_length=32, max_length=300)
     banco: str = Field(min_length=32, max_length=300)
     contexto: str = Field(min_length=1, max_length=60)
+    visao: str = Field(min_length=32, max_length=300)
 
 
 class TaskMove(BaseModel):
@@ -3971,7 +3972,7 @@ def create_app(
     @app.put("/kanban/{projeto}/notion", dependencies=[Depends(require_token)])
     def notion_link(projeto: str, body: NotionLink) -> dict:
         try:
-            item = notion_sync.ligar(projeto, body.conta, body.pagina, body.banco, body.contexto)
+            item = notion_sync.ligar(projeto, body.conta, body.pagina, body.banco, body.contexto, body.visao)
         except (NotionSyncError, ConnectorError, VaultError) as exc:
             raise notion_fail(exc) from exc
         return {"projeto": projeto, "tarefas": len(item["pares"])}

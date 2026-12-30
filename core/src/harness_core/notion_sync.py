@@ -10,6 +10,9 @@ dois lados concordaram. A cada volta, campo a campo:
 - tarefa que só existe de um lado (e está aberta): é criada no outro, com descrição e subtarefas;
 - tarefa que sumiu de um lado: vira Cancelada no outro. Nada é apagado.
 
+A leitura é por uma visão salva do banco, sem filtro e só para isto: o plano gratuito do Notion
+limita as consultas por SQL e por linhas, e as de visão não entram nessa cota.
+
 Descrição, subtarefas e etiquetas vão só na criação. "Bloqueada" não existe na MÊTIS: vira Em
 andamento com o rótulo `bloqueada`. O que vem do Notion não dispara a automação "tarefa.moveu",
 para um cartão movido no celular nunca pôr um agente para rodar.
@@ -60,9 +63,13 @@ EVENTOS = {"titulo": ("titulo",), "etapa": ("moveu", "rotulos"), "prioridade": (
 #: Voltas seguidas sem achar a tarefa antes de cancelar o par (uma leitura ruim não cancela nada).
 VOLTAS_SUMIDA = 3
 LIMITE = 100
+#: Páginas de 100 tarefas por volta; passou disso, a lista conta como incompleta.
+PAGINAS = 20
 
 _ESCAPE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!$~|<>])")
 _ESPECIAL = re.compile(r"([\\`*_\[\]$~<>|])")
+_CODIGO = re.compile(r"(```.*?```|`[^`\n]*`)", re.S)
+_FILTRO = re.compile(r'"\w*filter\w*"\s*:', re.I)
 _SUBTAREFA = re.compile(r"^\s*- \[([ xX])\]\s+(.*)$")
 
 
@@ -126,12 +133,18 @@ def ler_corpo(texto: str) -> tuple[str, list[tuple[str, bool]]]:
     return re.sub(r"\n{3,}", "\n\n", descricao).strip(), subtarefas
 
 
+def _para_notion(texto: str) -> str:
+    """Fora de código, `<nome>` viraria tag e sumiria, e `$` abriria uma fórmula."""
+    partes = _CODIGO.split(texto)
+    return "".join(p if i % 2 else re.sub(r"(?<!\\)([<${}])", r"\\\1", p) for i, p in enumerate(partes))
+
+
 def montar_corpo(tarefa: dict) -> str:
     partes = [tarefa["descricao"]] if tarefa.get("descricao") else []
     passos = [f"- [{'x' if s['feita'] else ' '}] {s['texto']}" for s in tarefa.get("subtarefas") or []]
     if passos:
         partes.append("## Passos\n\n" + "\n".join(passos))
-    return "\n\n".join(partes)
+    return _para_notion("\n\n".join(partes))
 
 
 def daqui(tarefa: dict) -> dict:
@@ -218,11 +231,11 @@ class NotionSync:
         with self._arquivo:
             return self._load()["projetos"].get(projeto)
 
-    def ligar(self, projeto: str, conta: str, pagina: str, banco: str, contexto: str) -> dict:
+    def ligar(self, projeto: str, conta: str, pagina: str, banco: str, contexto: str, visao: str) -> dict:
         self.kanban.tasks(projeto)  # o projeto existe no Brain
         if self.connectors.get(conta).kind != "notion":
             raise NotionSyncError(f"{conta} não é uma conta do Notion")
-        nova = {"conta": conta, "pagina": _id(pagina), "banco": _id(banco), "contexto": contexto, "pares": {}, "erro": "", "ultima": 0}
+        nova = {"conta": conta, "pagina": _id(pagina), "banco": _id(banco), "visao": _id(visao), "contexto": contexto, "pares": {}, "erro": "", "ultima": 0}
         with self._arquivo:
             data = self._load()
             antiga = data["projetos"].get(projeto)
@@ -276,35 +289,29 @@ class NotionSync:
 
     def _linhas(self, item: dict) -> tuple[dict[str, dict], bool]:
         """(linhas do projeto por id, a lista veio inteira?)."""
-        dados = self._call(
-            item["conta"],
-            "notion-query-data-sources",
-            {
-                "data": {
-                    "mode": "rows",
-                    "data_source_url": f"collection://{_uuid(item['banco'])}",
-                    "filter": {
-                        "type": "group",
-                        "operator": "and",
-                        "filters": [
-                            {
-                                "type": "property",
-                                "property": "Projeto",
-                                "propertyType": "relation",
-                                "operator": "relation_contains",
-                                "value": {"type": "exact", "value": f"https://app.notion.com/p/{item['pagina']}"},
-                            }
-                        ],
-                    },
-                    "sort": [{"property": "Última edição", "direction": "descending"}],
-                    "limit": LIMITE,
-                }
-            },
-        )
-        linhas = dados.get("results")
-        if not isinstance(linhas, list):
-            raise NotionSyncError("o Notion não devolveu a lista de tarefas")
-        return {_id(linha["url"]): linha for linha in linhas}, not dados.get("has_more")
+        if not item.get("visao"):
+            raise NotionSyncError("falta a visão do banco; ligue o projeto de novo com --visao")
+        linhas: dict[str, dict] = {}
+        pedido = {"mode": "view", "view_url": f"view://{_uuid(item['visao'])}", "page_size": LIMITE, "archive_status": "all", "filter_properties": "all"}
+        for _ in range(PAGINAS):
+            dados = self._call(item["conta"], "notion-query-data-sources", {"data": pedido})
+            if not isinstance(dados.get("results"), list):
+                raise NotionSyncError("o Notion não devolveu a lista de tarefas")
+            for linha in dados["results"]:
+                if item["pagina"] in str(linha.get("Projeto") or "").replace("-", ""):
+                    linhas[_id(linha["url"])] = linha
+            if not dados.get("has_more"):
+                return linhas, True
+            if not dados.get("next_cursor"):
+                break
+            pedido = {**pedido, "start_cursor": dados["next_cursor"]}
+        return linhas, False
+
+    def _conferir_visao(self, item: dict) -> None:
+        """Antes de cancelar o que sumiu: um filtro posto na visão também faz a tarefa sumir."""
+        texto = self._call(item["conta"], "notion-fetch", {"id": f"view://{_uuid(item['visao'])}"}).get("text", "")
+        if _FILTRO.search(texto):
+            raise NotionSyncError("a visão da MÊTIS no Notion está com filtro; tire o filtro (nada foi cancelado)")
 
     def _criar_la(self, item: dict, tarefa: dict, campos: dict) -> str:
         etiquetas = sorted({ETIQUETAS[r] for r in tarefa["rotulos"] if r in ETIQUETAS})
@@ -411,6 +418,9 @@ class NotionSync:
 
         self._reencontrar(projeto, pares, tarefas, linhas)
 
+        if inteira and any(p["tarefa"] in tarefas and k not in linhas and p.get("sumida", 0) + 1 >= VOLTAS_SUMIDA for k, p in pares.items()):
+            self._conferir_visao(item)
+
         # Antes de mexer: um título vindo do Notion troca o id no meio da volta.
         ligadas = {p["tarefa"] for p in pares.values()}
         for pagina, par in list(pares.items()):
@@ -420,7 +430,7 @@ class NotionSync:
                     self._comparar(projeto, item, pagina, par, tarefa, linha, conta)
                 elif tarefa or linha:
                     if linha is None and not inteira:
-                        continue  # mais de 100 tarefas: a que falta pode só não ter vindo
+                        continue  # a lista veio cortada: a que falta pode só não ter vindo
                     self._sumiu(projeto, item, pagina, par, tarefa, linha, conta)
                 elif inteira:
                     self._guardar(projeto, pagina, None)
