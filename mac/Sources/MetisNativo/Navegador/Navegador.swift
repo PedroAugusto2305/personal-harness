@@ -7,7 +7,7 @@ import WebKit
 /// painel ao lado dos terminais e os comandos `navegador_*` dos agentes (em `ComandosDoAgente.swift`).
 ///
 /// Uma aba que não está no painel continua viva (o agente pode estar usando): a página fica numa
-/// janela fora da tela, o "estacionamento", e volta ao painel quando a aba aparece.
+/// janela que ninguém vê, o "estacionamento", e volta ao painel quando a aba aparece.
 @MainActor @Observable
 final class Navegador {
     var abas: [AbaWeb] = []
@@ -39,17 +39,7 @@ final class Navegador {
     @ObservationIgnored private var contador = 0
     @ObservationIgnored private var downloads: [ObjectIdentifier: URL] = [:]
     @ObservationIgnored private var avisoTarefa: Task<Void, Never>?
-    @ObservationIgnored private lazy var estacionamento: NSWindow = {
-        // Fora da tela, mas na frente: o WebKit segue desenhando, a foto sai e os timers não dormem.
-        let janela = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: 1280, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
-        janela.isReleasedWhenClosed = false
-        janela.ignoresMouseEvents = true
-        janela.collectionBehavior = [.transient, .ignoresCycle, .stationary]
-        janela.hasShadow = false
-        janela.contentView = NSView(frame: NSRect(x: 0, y: 0, width: 1280, height: 900))
-        janela.orderBack(nil)
-        return janela
-    }()
+    @ObservationIgnored private lazy var estacionamento = Estacionamento()
 
     static func lerScript() -> String {
         let candidatos = [
@@ -251,4 +241,29 @@ final class Navegador {
             return false
         }
     }
+}
+
+/// A janela das páginas fora do painel. Fica longe da tela, mas o macOS pode trazê-la de volta (na 2.3.0
+/// ela apareceu por cima do app, em tela cheia, e sem mouse não havia como tirá-la). Por isso é transparente:
+/// onde quer que pare, ninguém a vê nem clica nela. A página segue carregada, os comandos dos agentes e a
+/// foto funcionam; fora da tela o WebKit a trata como escondida (sem animação, timers de 1 em 1 segundo).
+final class Estacionamento: NSWindow {
+    init() {
+        let tamanho = NSRect(x: 0, y: 0, width: 1280, height: 900)
+        super.init(contentRect: tamanho.offsetBy(dx: -30000, dy: -30000), styleMask: [.borderless], backing: .buffered, defer: false)
+        alphaValue = 0
+        isOpaque = false
+        backgroundColor = .clear
+        isReleasedWhenClosed = false
+        ignoresMouseEvents = true
+        collectionBehavior = [.transient, .ignoresCycle, .stationary]
+        hasShadow = false
+        contentView = NSView(frame: tamanho)
+        orderBack(nil)
+    }
+}
+
+extension NSApplication {
+    /// As janelas que a pessoa vê (sem o estacionamento das páginas).
+    var janelasAVista: [NSWindow] { windows.filter { $0.isVisible && !($0 is Estacionamento) } }
 }

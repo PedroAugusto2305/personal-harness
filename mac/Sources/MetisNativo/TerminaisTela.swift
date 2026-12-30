@@ -16,8 +16,12 @@ struct TerminaisTela: View {
 
     private var t: TerminaisEstado { estado.terminais }
 
-    /// Janela estreita com o painel aberto: a coluna das worktrees dá lugar aos terminais e volta quando couber.
-    private var cabeAColuna: Bool { !estado.painel.aberto || largura - 283 - estado.painel.largura >= 420 }
+    /// Janela estreita com o painel ou o navegador aberto: a coluna das worktrees dá lugar aos terminais e volta
+    /// quando couber. Sem isso o navegador era empurrado para fora da janela e a página saía cortada.
+    private var cabeAColuna: Bool {
+        guard estado.painel.aberto || estado.navegador.aberto else { return true }
+        return largura - 283 - (estado.painel.aberto ? estado.painel.largura : 0) >= 420
+    }
 
     var body: some View {
         HStack(spacing: 0) {

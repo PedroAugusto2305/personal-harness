@@ -181,7 +181,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
         let pedido = Pedido.daLinhaDeComando()
         if let novo = pedido.mudarPara {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                for janela in NSApp.windows where janela.isVisible {
+                for janela in NSApp.janelasAVista {
                     janela.setContentSize(novo)
                 }
             }
@@ -199,7 +199,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
             // Atrás das outras janelas: o Stage Manager não encolhe a janela nesse nível e a foto não fica na
             // frente de quem está usando o Mac (a captura pega a janela mesmo coberta).
             DispatchQueue.main.async {
-                for janela in NSApp.windows where janela.isVisible {
+                for janela in NSApp.janelasAVista {
                     if pedido.mudarPara == nil { janela.setContentSize(NSSize(width: pedido.largura, height: pedido.altura)) }
                     janela.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.normalWindow)) - 1)
                     janela.collectionBehavior.formUnion([.stationary, .ignoresCycle])
@@ -209,7 +209,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
             // principal (outro monitor); a captura só pega o que aparece. Centraliza antes.
             // Um balão aberto é janela filha e anda com a mãe: centralizado sozinho, sairia longe do botão dele.
             DispatchQueue.main.asyncAfter(deadline: .now() + max(0.5, pedido.espera - 1)) {
-                for janela in NSApp.windows where janela.isVisible && janela.parent == nil {
+                for janela in NSApp.janelasAVista where janela.parent == nil {
                     if let tela = NSScreen.screens.first?.visibleFrame {  // a tela da barra de menus
                         janela.setFrameOrigin(NSPoint(x: tela.midX - janela.frame.width / 2, y: tela.midY - janela.frame.height / 2))
                     }
@@ -244,7 +244,7 @@ enum Foto {
     static func paginas() async -> [(vista: WKWebView, imagem: CGImage)] {
         func dentro(_ v: NSView) -> [WKWebView] { v.isHidden ? [] : (v as? WKWebView).map { [$0] } ?? v.subviews.flatMap(dentro) }
         var prontas: [(vista: WKWebView, imagem: CGImage)] = []
-        for web in NSApp.windows.filter(\.isVisible).compactMap(\.contentView).flatMap(dentro) where web.bounds.width > 1 {
+        for web in NSApp.janelasAVista.compactMap(\.contentView).flatMap(dentro) where web.bounds.width > 1 {
             if let foto = try? await web.takeSnapshot(configuration: nil), let imagem = foto.cgImage(forProposedRect: nil, context: nil, hints: nil) { prontas.append((web, imagem)) }
         }
         return prontas
@@ -253,7 +253,7 @@ enum Foto {
     @MainActor
     static func tirar(para destino: URL, paginas: [(vista: WKWebView, imagem: CGImage)] = []) {
         // A maior janela visível: dicas e painéis do sistema também são janelas do app.
-        let janelas = NSApp.windows.filter(\.isVisible).sorted { $0.frame.width * $0.frame.height > $1.frame.width * $1.frame.height }
+        let janelas = NSApp.janelasAVista.sorted { $0.frame.width * $0.frame.height > $1.frame.width * $1.frame.height }
         if ProcessInfo.processInfo.environment["METIS_DEPURAR"] == "1" {
             for j in NSApp.windows { FileHandle.standardError.write(Data("janela: \(type(of: j)) \(j.frame) visível=\(j.isVisible) filha=\(j.parent != nil) tela=\(j.screen?.frame ?? .zero) app escondido=\(NSApp.isHidden)\n".utf8)) }
         }

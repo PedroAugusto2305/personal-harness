@@ -393,7 +393,8 @@ extension AbaWeb: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
         alerta.informativeText = texto
         botoes.forEach { alerta.addButton(withTitle: $0) }
         alerta.accessoryView = acessorio
-        guard let janela = web.window, janela.isVisible, janela.frame.intersects(NSScreen.main?.frame ?? .zero) else {
+        // Página no estacionamento: a folha sairia numa janela que ninguém vê.
+        guard let janela = web.window, NSApp.janelasAVista.contains(janela), janela.frame.intersects(NSScreen.main?.frame ?? .zero) else {
             return alerta.runModal()
         }
         return await withCheckedContinuation { fim in
