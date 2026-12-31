@@ -2,6 +2,14 @@
 
 Cada versão, da mais nova para a mais velha. O detalhe de cada uma está no [`README.md`](README.md), o plano em [`docs/MAPA.md`](docs/MAPA.md) e o porquê das decisões no Brain, em `01-PROJETOS/Personal Harness/`. Versões no formato `MAIOR.MENOR.CORREÇÃO`, uma tag `v*` por versão.
 
+## v2.4.0 · 2 novidades
+
+Lançada pelo `metis lancar`, com os commits desde a v2.3.2.
+
+- **Novidades:**
+  - escolher a versão específica do modelo (Opus 5.5, Opus 5.6…) na conversa, no kanban, nos agentes e nas automações
+  - contador do tempo de trabalho em cada conversa, no cabeçalho da conversa e do terminal
+
 ## v2.3.2 · página do navegador não aparece mais por cima do app nem sai cortada
 
 Lançada pelo `metis lancar`, com os commits desde a v2.3.1.
